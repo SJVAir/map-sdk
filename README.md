@@ -890,8 +890,9 @@ The root entry exports the types a plugin needs (`MapPlugin`, `PluginContext`, `
 ## Selection
 
 Each plugin has a mode: `none`, `single`, or `multiple` (set it with `addPlugin`'s
-`selectionMode` or `map.setSelectionMode(id, mode)`). Click or tap picks; Shift/Cmd/Ctrl-click adds
-or removes in `multiple`, and a tap does the same on touch, on the map or on a list row. The
+`selectionMode` or `map.setSelectionMode(id, mode)`). Click or tap picks; in `multiple`,
+Cmd/Ctrl-click adds or removes, and a tap does the same on touch, on the map or on a list row.
+Shift-click does too on a list row, but on the map only with `pickWith: "modifier"` (below). The
 selection is a `SpatialSelection`,
 `{ kind: "monitors" | "regions", ids: string[] }` (region ids are `<type>:<code>`), and the host
 owns it:

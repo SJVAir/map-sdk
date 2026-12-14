@@ -4,18 +4,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Where this fits
 
-map-sdk is part of the SJVAir Dashboard project. **Its plan and direction live in
-data-dashboard's docs, not here** (`/home/alex/workspace/sjvair/data-dashboard`):
+map-sdk is the shared map library of the SJVAir apps: the data-dashboard's Map widget and monitor-map
+are built on it, and the mobile app uses it through monitor-map. Each milestone's and feature's spec
+and plan are in `docs/superpowers/specs/` and `plans/`.
 
-- `TODO.md` → "Start here" (which sessions run where) and "Release 1, step 5" (map-sdk's status
-  and what's next).
-- `ROADMAP.md` item 5, and `ARCHITECTURE.md` → "Map SDK".
-- `DEFERRED.md` → "Map plugins" and "Map & selection" (milestone 2, deferred features).
-
-Read those before starting new work. This repo holds each milestone's own spec and plan
-(`docs/superpowers/specs/` and `plans/`); milestone 1 (both dated 2026-11-03) is built and merged
-(#1). Milestone 2 (monitor-map parity) starts with the monitor-map 5.0 rebuild and gets its own
-spec.
+- **`DEFERRED.md` holds this repo's deferred work.** Search it for due triggers before starting work, and
+  record every deferral there in the change that defers it, with the date, why, and a revisit trigger.
+- **`docs/working-notes.md`** has the testing, MapLibre, touch, lens and release lessons. Read the parts
+  your change touches.
 
 Rules that cross repos:
 
@@ -23,13 +19,6 @@ Rules that cross repos:
   monitor-map `main` unpinned, and mobile depends on it.
 - When map-sdk needs something `@sjvair/sdk` lacks, change the SDK, not a workaround here. If
   another session owns sdk-js, message it (ListAgents / SendMessage) instead of editing it.
-- Record every deferral in data-dashboard's `DEFERRED.md`, with why and a revisit trigger, and
-  keep map-sdk's status in `TODO.md` current. Edit data-dashboard docs only in your own
-  worktree, never its main checkout, and on its current working branch: `origin/main`'s
-  `TODO.md` → "Start here" names it (a step's branch while that step runs, otherwise `main`).
-  Make the worktree from that branch (`git worktree add --detach .worktrees/docs-<track>
-origin/<branch>`), commit, `git pull --rebase origin <branch>`, then
-  `git push origin HEAD:<branch>`.
 
 ## Commands
 
