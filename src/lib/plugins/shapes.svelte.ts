@@ -56,9 +56,10 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	 */
 	outline?: "theme" | "level" | "none";
 	/**
-	 * `fill` (default) shades the shapes by level. `outline` (choropleth only) draws no fill and a
-	 * 2px edge in the level's color at full opacity, over other shading; `outline` the option is
-	 * ignored then, and a no-figure shape keeps a 1px `--foreground` edge under `noFigure: "outline"`.
+	 * `fill` (default) shades the shapes by level. `outline` (choropleth only) draws no fill: each
+	 * shape gets an edge 2px wide in its level's color at full line opacity. The `outline` option
+	 * is ignored then, because the edge layer is always drawn. Under `noFigure: "outline"`, a shape
+	 * with no level keeps a 1px `--foreground` edge.
 	 */
 	style?: "fill" | "outline";
 	/**
