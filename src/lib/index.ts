@@ -45,6 +45,12 @@ export { regionsPlugin } from "./presets/regions.js";
 export type { RegionsPluginOptions } from "./presets/regions.js";
 export { focusAreaPlugin } from "./presets/focus-area.svelte.js";
 export { schoolsPlugin, type SchoolsPluginOptions } from "./presets/schools.svelte.js";
+export {
+	weatherStationsPlugin,
+	type WeatherStationsPluginOptions
+} from "./presets/weather-stations.svelte.js";
+export { WEATHER_READINGS, type WeatherReading } from "./data/weather.js";
+export type { WeatherStationProperties } from "./data/types.js";
 export type {
 	FocusAreaPlugin,
 	FocusAreaPluginOptions,
