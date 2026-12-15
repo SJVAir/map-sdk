@@ -8,7 +8,13 @@ import { levelFor } from "../../src/lib/data/scale.js";
 import type { Scale } from "../../src/lib/data/scale-types.js";
 import type { WeatherStationProperties } from "../../src/lib/data/types.js";
 import WeatherStationTooltip from "../../src/lib/presets/WeatherStationTooltip.svelte";
-import { precipitationScale, temperatureScale, windspeedScale } from "../fixtures/scales.js";
+import {
+	dewpointScale,
+	humidityScale,
+	precipitationScale,
+	temperatureScale,
+	windspeedScale
+} from "../fixtures/scales.js";
 
 const format = createDefaultFormat("America/Los_Angeles");
 const AT = "4:00 pm Monday Dec 14, 2026";
@@ -95,6 +101,13 @@ describe("WeatherStationTooltip", () => {
 	it("temperature rounds to a whole degree, as the marker does", async () => {
 		expect(text(boxOf(show(station({ value: 72.5 }), temperatureScale)))).toBe("Temperature 73 °F");
 		expect(text(boxOf(show(station({ value: -0.4 }), temperatureScale)))).toBe("Temperature 0 °F");
+	});
+
+	it("dew point and humidity round to whole numbers, as their markers do", async () => {
+		const dew = show(station({ value: 44.6, reading: "dewpoint" }), dewpointScale);
+		expect(text(boxOf(dew))).toBe("Dew Point 45 °F");
+		const humid = show(station({ value: 89.04, reading: "humidity" }), humidityScale);
+		expect(text(boxOf(humid))).toBe("Humidity 89 %");
 	});
 
 	it("other readings keep their precision", async () => {

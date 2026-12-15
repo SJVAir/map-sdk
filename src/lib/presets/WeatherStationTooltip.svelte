@@ -24,13 +24,16 @@
 
 	let { item, station, scale, messages, format }: Props = $props();
 
+	/** Readings whose markers show whole numbers. */
+	const WHOLE: ReadonlySet<string> = new Set(["temperature", "dewpoint", "humidity"]);
+
 	const level = $derived(item.level !== NO_LEVEL ? item.level : null);
 	const number = $derived(numericValue(item.value));
 	const units = $derived(scale?.units ?? item.units);
-	// Temperature reads as its marker does: a whole degree (never "-0").
+	// Temperature, dew point and humidity read as their markers do: whole numbers (never "-0").
 	const shown = $derived.by(() => {
 		if (number === null) return null;
-		if (station.reading === "temperature") return formatValue(Math.round(number) || 0, 0, format);
+		if (WHOLE.has(station.reading)) return formatValue(Math.round(number) || 0, 0, format);
 		return formatValue(number, item.precision, format);
 	});
 	const current = $derived(station.isActive && shown !== null);
