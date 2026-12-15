@@ -1,5 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { burnScale, fireScale, heatScale, pm25Scale, smokeScale } from "../../fixtures/scales.js";
+import {
+	burnScale,
+	dewpointScale,
+	fireScale,
+	heatScale,
+	humidityScale,
+	pm25Scale,
+	precipitationScale,
+	smokeScale,
+	temperatureScale,
+	windspeedScale
+} from "../../fixtures/scales.js";
 
 const getMonitorsMeta = vi.fn();
 const getDatasetCatalog = vi.fn();
@@ -7,13 +18,15 @@ const getHMSMeta = vi.fn();
 const getCalHeatScoreMeta = vi.fn();
 const getForecastsMeta = vi.fn();
 const getRegionsMeta = vi.fn();
+const getWeatherMeta = vi.fn();
 vi.mock("@sjvair/sdk", () => ({
 	getHMSMeta: (...args: unknown[]) => getHMSMeta(...args),
 	getCalHeatScoreMeta: (...args: unknown[]) => getCalHeatScoreMeta(...args),
 	getForecastsMeta: (...args: unknown[]) => getForecastsMeta(...args),
 	getMonitorsMeta: (...args: unknown[]) => getMonitorsMeta(...args),
 	getDatasetCatalog: (...args: unknown[]) => getDatasetCatalog(...args),
-	getRegionsMeta: (...args: unknown[]) => getRegionsMeta(...args)
+	getRegionsMeta: (...args: unknown[]) => getRegionsMeta(...args),
+	getWeatherMeta: (...args: unknown[]) => getWeatherMeta(...args)
 }));
 
 const { createDefaultMetadata } = await import("../../../src/lib/data/metadata.js");
@@ -37,6 +50,7 @@ beforeEach(() => {
 	getCalHeatScoreMeta.mockReset();
 	getForecastsMeta.mockReset();
 	getRegionsMeta.mockReset();
+	getWeatherMeta.mockReset();
 });
 
 describe("default metadata", () => {
@@ -363,5 +377,89 @@ describe("default metadata: monitor groups, help text, published pairs", () => {
 		const controller = new AbortController();
 		controller.abort();
 		await expect(meta.monitorTypeGroup!("airnow", controller.signal)).rejects.toThrow();
+	});
+});
+
+describe("default metadata: the weather dataset", () => {
+	const sitingNote = {
+		key: "siting",
+		text: "Measured 2 m above irrigated grass.",
+		applies_to: ["temperature", "humidity", "dewpoint"]
+	};
+
+	function weatherMeta() {
+		return {
+			scales: {
+				temperature: temperatureScale,
+				humidity: humidityScale,
+				dewpoint: dewpointScale,
+				windspeed: windspeedScale,
+				precipitation: precipitationScale
+			},
+			notes: { siting: sitingNote }
+		};
+	}
+
+	it("reads the weather dataset's scales from its meta", async () => {
+		getWeatherMeta.mockResolvedValue(weatherMeta());
+		const meta = createDefaultMetadata();
+		expect(await meta.scale({ dataset: "weather", entryType: "windspeed" })).toBe(windspeedScale);
+		expect(await meta.scale({ dataset: "weather", entryType: "winddirection" })).toBe(
+			"unavailable"
+		);
+	});
+
+	it("gives weather label and units from the scale, precision from the catalog", async () => {
+		getWeatherMeta.mockResolvedValue(weatherMeta());
+		getDatasetCatalog.mockResolvedValue({
+			datasets: [
+				{
+					id: "weather",
+					entry_types: [{ id: "temperature", display: { precision: 1 } }]
+				}
+			]
+		});
+		expect(
+			await createDefaultMetadata().entryType({ dataset: "weather", entryType: "temperature" })
+		).toEqual({ label: "Temperature", units: "°F", precision: 1 });
+	});
+
+	it("weather meta failing is unavailable and is fetched again next time", async () => {
+		getWeatherMeta.mockRejectedValueOnce(new Error("500")).mockResolvedValueOnce(weatherMeta());
+		const meta = createDefaultMetadata();
+		const ref = { dataset: "weather", entryType: "temperature" };
+		expect(await meta.scale(ref)).toBe("unavailable");
+		expect(await meta.scale(ref)).toBe(temperatureScale);
+		expect(getWeatherMeta).toHaveBeenCalledTimes(2);
+	});
+
+	it("datasetNote gives the siting text for the entry types it applies to", async () => {
+		getWeatherMeta.mockResolvedValue(weatherMeta());
+		const meta = createDefaultMetadata();
+		expect(await meta.datasetNote?.("weather", "temperature")).toBe(sitingNote.text);
+		expect(await meta.datasetNote?.("weather", "precipitation")).toBe("unavailable");
+		expect(await meta.datasetNote?.("air-quality", "temperature")).toBe("unavailable");
+
+		getWeatherMeta.mockReset();
+		getWeatherMeta.mockRejectedValue(new Error("500"));
+		expect(await createDefaultMetadata().datasetNote?.("weather", "temperature")).toBe(
+			"unavailable"
+		);
+
+		getWeatherMeta.mockReset();
+		getWeatherMeta.mockResolvedValue(weatherMeta());
+		const controller = new AbortController();
+		controller.abort();
+		await expect(
+			createDefaultMetadata().datasetNote?.("weather", "temperature", controller.signal)
+		).rejects.toMatchObject({ name: "AbortError" });
+	});
+
+	it("one weather meta fetch serves scales and notes", async () => {
+		getWeatherMeta.mockResolvedValue(weatherMeta());
+		const meta = createDefaultMetadata();
+		await meta.scale({ dataset: "weather", entryType: "humidity" });
+		await meta.datasetNote?.("weather", "humidity");
+		expect(getWeatherMeta).toHaveBeenCalledTimes(1);
 	});
 });

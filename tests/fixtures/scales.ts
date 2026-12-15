@@ -4,7 +4,7 @@ function range(
 	key: string,
 	label: string,
 	color: string,
-	min: number,
+	min: number | null,
 	max: number | null,
 	tier: number | null,
 	guidance = ""
@@ -238,4 +238,109 @@ export const burnScale: Scale = {
 	period_statistic: null,
 	period_statistic_label: null,
 	levels: [category("discouraged", "Burning Discouraged", "", "discouraged", null, null)]
+};
+
+export const temperatureScale: Scale = {
+	id: "temperature",
+	label: "Temperature",
+	units: "°F",
+	kind: "range",
+	source: null,
+	averaging_hours: null,
+	daily_statistic: null,
+	daily_statistic_label: null,
+	period_statistic: null,
+	period_statistic_label: null,
+	levels: [
+		range("freezing", "Freezing", "#4c6edb", null, 32, null),
+		range("cold", "Cold", "#6fa8dc", 32, 50, null),
+		range("cool", "Cool", "#8fd3c7", 50, 65, null),
+		range("mild", "Mild", "#a6d96a", 65, 80, null),
+		range("warm", "Warm", "#fee08b", 80, 90, null),
+		range("hot", "Hot", "#fdae61", 90, 100, null),
+		range("very-hot", "Very hot", "#f46d43", 100, 110, null),
+		range("extreme-heat", "Extreme heat", "#a50026", 110, null, null)
+	]
+};
+
+export const humidityScale: Scale = {
+	id: "humidity",
+	label: "Humidity",
+	units: "%",
+	kind: "range",
+	source: null,
+	averaging_hours: null,
+	daily_statistic: null,
+	daily_statistic_label: null,
+	period_statistic: null,
+	period_statistic_label: null,
+	levels: [
+		range("very-dry", "Very dry", "#a6611a", 0, 20, null),
+		range("dry", "Dry", "#dfc27d", 20, 40, null),
+		range("comfortable", "Comfortable", "#cfe3d4", 40, 60, null),
+		range("humid", "Humid", "#80cdc1", 60, 80, null),
+		range("very-humid", "Very humid", "#018571", 80, null, null)
+	]
+};
+
+export const dewpointScale: Scale = {
+	id: "dewpoint",
+	label: "Dew Point",
+	units: "°F",
+	kind: "range",
+	source: null,
+	averaging_hours: null,
+	daily_statistic: null,
+	daily_statistic_label: null,
+	period_statistic: null,
+	period_statistic_label: null,
+	levels: [
+		range("very-dry", "Very dry", "#dfc27d", null, 40, null),
+		range("comfortable", "Comfortable", "#80cdc1", 40, 55, null),
+		range("sticky", "Sticky", "#35978f", 55, 65, null),
+		range("oppressive", "Oppressive", "#01665e", 65, null, null)
+	]
+};
+
+export const windspeedScale: Scale = {
+	id: "windspeed",
+	label: "Wind Speed",
+	units: "mph",
+	kind: "range",
+	source: null,
+	averaging_hours: null,
+	daily_statistic: null,
+	daily_statistic_label: null,
+	period_statistic: null,
+	period_statistic_label: null,
+	levels: [
+		range("calm", "Calm", "#d9d9d9", 0, 1, null),
+		range("light-air", "Light air", "#efedf5", 1, 4, null),
+		range("light-breeze", "Light breeze", "#dadaeb", 4, 8, null),
+		range("gentle-breeze", "Gentle breeze", "#bcbddc", 8, 13, null),
+		range("moderate-breeze", "Moderate breeze", "#9e9ac8", 13, 19, null),
+		range("fresh-breeze", "Fresh breeze", "#807dba", 19, 25, null),
+		range("strong", "Strong", "#6a51a3", 25, 39, null),
+		range("gale", "Gale", "#3f007d", 39, null, null)
+	]
+};
+
+export const precipitationScale: Scale = {
+	id: "precipitation",
+	label: "Precipitation",
+	units: "in",
+	kind: "range",
+	source: null,
+	averaging_hours: null,
+	daily_statistic: null,
+	daily_statistic_label: null,
+	period_statistic: null,
+	period_statistic_label: null,
+	levels: [
+		range("none", "None", "#d9d9d9", 0, 0.01, null),
+		range("light", "Light", "#c6dbef", 0.01, 0.1, null),
+		range("moderate", "Moderate", "#6baed6", 0.1, 0.5, null),
+		range("heavy", "Heavy", "#2171b5", 0.5, 1, null),
+		range("very-heavy", "Very heavy", "#08306b", 1, null, null)
+	]
 };

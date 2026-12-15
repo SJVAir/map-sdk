@@ -4,9 +4,11 @@ import {
 	getForecastsMeta,
 	getHMSMeta,
 	getMonitorsMeta,
-	getRegionsMeta
+	getRegionsMeta,
+	getWeatherMeta
 } from "@sjvair/sdk";
 import type { Scale, ScaleRef } from "./scale-types.js";
+import { WEATHER_DATASET } from "./weather.js";
 
 export interface EntryTypeInfo {
 	label: string;
@@ -58,6 +60,15 @@ export interface MetadataProvider {
 	): Promise<boolean | "unavailable">;
 	/** An entry type's help text (the metadata's `description`). */
 	entryTypeHelp?(ref: ScaleRef, signal?: AbortSignal): Promise<string | "unavailable">;
+	/**
+	 * A dataset's note for an entry type (the weather meta's siting note). "unavailable" when no
+	 * note applies or the metadata can't load; rejects only on the caller's abort. Optional.
+	 */
+	datasetNote?(
+		dataset: string,
+		entryType: string,
+		signal?: AbortSignal
+	): Promise<string | "unavailable">;
 }
 
 /**
@@ -77,7 +88,7 @@ interface LooseMonitorsMeta {
 const AIR_QUALITY = "air-quality";
 
 /** Datasets whose meta carries `scales` keyed by entry-type id. */
-const SCALE_DATASETS = ["hms-smoke", "hms-fire", "calheatscore", "forecasts"] as const;
+const SCALE_DATASETS = ["hms-smoke", "hms-fire", "calheatscore", "forecasts", "weather"] as const;
 type ScaleDataset = (typeof SCALE_DATASETS)[number];
 
 function hasScales(dataset: string): dataset is ScaleDataset {
@@ -127,10 +138,12 @@ export function createDefaultMetadata(): MetadataProvider {
 	// The catalog splits HMS into two datasets; one meta carries both scales.
 	const hmsMeta = memoize(() => getHMSMeta());
 	const regionsMeta = memoize(() => getRegionsMeta());
+	const weatherMeta = memoize(() => getWeatherMeta());
 	const datasetScales: Record<
 		ScaleDataset,
 		ReturnType<typeof memoize<{ scales: Record<string, Scale> }>>
 	> = {
+		weather: weatherMeta,
 		"hms-smoke": hmsMeta,
 		"hms-fire": hmsMeta,
 		calheatscore: memoize(() => getCalHeatScoreMeta()),
@@ -234,6 +247,12 @@ export function createDefaultMetadata(): MetadataProvider {
 				if (ref.dataset !== AIR_QUALITY) return undefined;
 				const help = loose(await monitorsMeta(signal)).entries?.[ref.entryType]?.description;
 				return help || undefined;
+			}),
+		datasetNote: (dataset, entryType, signal) =>
+			guarded(signal, async () => {
+				if (dataset !== WEATHER_DATASET) return undefined;
+				const { notes } = await weatherMeta(signal);
+				return Object.values(notes).find((n) => n.applies_to.includes(entryType))?.text;
 			}),
 		attribution: (dataset, signal) =>
 			guarded(
