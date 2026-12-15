@@ -454,6 +454,15 @@ describe("valueText", () => {
 		});
 	});
 
+	it("shownReading shows valueText for a level with no value", () => {
+		expect(
+			shownReading(
+				item("a", "Alpha", { level: good, value: null, units: "pct", valueText: "Top tier" }),
+				format
+			)
+		).toEqual({ value: "Top tier", units: "" });
+	});
+
 	it("shownReading falls back when valueText is blank", () => {
 		expect(
 			shownReading(item("a", "Alpha", { level: good, ...text, valueText: "  " }), format)
