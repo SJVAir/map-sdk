@@ -13,8 +13,8 @@ import { precipitationScale, temperatureScale, windspeedScale } from "../fixture
 const format = createDefaultFormat("America/Los_Angeles");
 const AT = "4:00 pm Monday Dec 14, 2026";
 const TIMESTAMP = "2026-12-15T00:00:00Z";
-/** "Last updated …": how long ago depends on today, so specs match it loosely. */
-const AGO = "Last updated \\S.*";
+/** "Updated …": how long ago depends on today, so specs match it loosely. */
+const AGO = "Updated \\S.*";
 
 function station(extra: Partial<WeatherStationProperties> = {}): WeatherStationProperties {
 	return {

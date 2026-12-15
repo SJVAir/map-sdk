@@ -49,7 +49,7 @@ describe("MonitorTooltip", () => {
 		expect(text).toContain("Fresno Garland");
 		expect(text).toContain("1:00 pm Tuesday Nov 03, 2026");
 		expect(text).toContain("Moderate");
-		expect(text).toMatch(/Last updated \d+ (minutes|hours|days?) ago/);
+		expect(text).toMatch(/Updated \d+ (minutes|hours|days?) ago/);
 		const box = page.getByText("12").element().parentElement!;
 		expect(getComputedStyle(box).backgroundColor).toBe("rgb(255, 255, 0)");
 		expect(getComputedStyle(box).color).toBe("rgb(0, 0, 0)");
@@ -113,7 +113,7 @@ describe("MonitorTooltip", () => {
 		expect(texts[0]).toContain("Tuesday Nov 03, 2026");
 		expect(texts[1]).toBe("Fresno Garland");
 		expect(texts[2]).toBe("Moderate");
-		expect(texts[3]).toMatch(/^Last updated/);
+		expect(texts[3]).toMatch(/^Updated/);
 		const name = getComputedStyle(detail.children[1]);
 		expect(name.fontWeight).toBe("700");
 		expect(name.textDecorationLine).toBe("underline");

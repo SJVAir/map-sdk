@@ -1153,6 +1153,8 @@ local sjvair.com stack at `http://localhost:8000`.
   `mapsdk_weather_marker_dewpoint`, `mapsdk_weather_marker_humidity` and
   `mapsdk_weather_marker_precipitation`. A host that supplies a full message table must add these
   keys.
+- **Wording:** the monitor tooltip's age line (`mapsdk_monitor_updated`) reads "Updated 2 hours
+  ago", not "Last updated 2 hours ago". The weather station tooltip uses the same line.
 - **Requires `@sjvair/sdk` 5.1.0 or later** (the peer range is `^5.1.0`). 5.1.0 is additive, so a
   host on 5.0 upgrades without code changes.
 - Nothing removed.
