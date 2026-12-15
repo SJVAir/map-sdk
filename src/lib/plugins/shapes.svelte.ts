@@ -56,6 +56,12 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	 */
 	outline?: "theme" | "level" | "none";
 	/**
+	 * `fill` (default) shades the shapes by level. `outline` (choropleth only) draws no fill and a
+	 * 2px edge in the level's color at full opacity, over other shading; `outline` the option is
+	 * ignored then, and a no-figure shape keeps a 1px `--foreground` edge under `noFigure: "outline"`.
+	 */
+	style?: "fill" | "outline";
+	/**
 	 * How a feature with no figure (no level on the scale, as the list's "No level") draws in
 	 * choropleth mode. `neutral` (default) fills it in the neutral color like any other;
 	 * `outline` draws no fill and a `--foreground` outline, whatever `outline` is (with `none`, a
@@ -113,6 +119,8 @@ const CHECK_SIZE = 12;
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 const DEFAULT_FILL_OPACITY = 0.6;
 const OUTLINE_WIDTH = 1;
+/** Width of the edge under `style: "outline"`. */
+const OUTLINE_STYLE_WIDTH = 2;
 const LINE_WIDTH = 2;
 const SELECTED_WIDTH = 3;
 const LINE_TYPES = ["LineString", "MultiLineString"];
@@ -204,6 +212,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 	const choropleth = mode === "choropleth";
 	const outlineMode = options.outline ?? "theme";
 	const outlineNoFigure = choropleth && options.noFigure === "outline";
+	const outlineStyle = choropleth && options.style === "outline";
 	const range = zoomRanged(options.zoomRange);
 	const withHostLegend = hostLegend(options.legendUnits, options.legendNote);
 	const noFigureLabel = (outlineNoFigure && options.noFigureLabel?.trim()) || undefined;
@@ -378,51 +387,63 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 							? colorExpression(scale, "value", theme.neutral)
 							: theme.neutral,
 						"fill-opacity": choropleth
-							? underLens(unlessNoFigure(opacityExpression(scale, "value", fillOpacity), 0))
+							? outlineStyle
+								? underLens(0)
+								: underLens(unlessNoFigure(opacityExpression(scale, "value", fillOpacity), 0))
 							: fillOpacity
 					}
 				})
 			);
 			const byLevel = outlineMode === "level" && choropleth;
 			const outline =
-				outlineMode === "none"
+				outlineMode === "none" && !outlineStyle
 					? null
 					: ctx.addLayer(
 							"outline",
 							range.zoomed({
 								type: "line",
 								source: src,
-								paint: {
-									"line-color": byLevel
-										? unlessNoFigure(
+								paint: outlineStyle
+									? {
+											"line-color": unlessNoFigure(
 												colorExpression(scale, "value", theme.neutral),
 												theme.foreground,
 												noFigShape
-											)
-										: lineColor,
-									...(byLevel
-										? {
-												"line-opacity": underLens(
-													unlessNoFigure(
-														opacityExpression(scale, "value", fillOpacity),
-														1,
+											),
+											"line-opacity": underLens(1),
+											"line-width": unlessNoFigure(OUTLINE_STYLE_WIDTH, OUTLINE_WIDTH, noFigShape)
+										}
+									: {
+											"line-color": byLevel
+												? unlessNoFigure(
+														colorExpression(scale, "value", theme.neutral),
+														theme.foreground,
 														noFigShape
 													)
-												)
-											}
-										: {}),
-									"line-width": [
-										"case",
-										isLine,
-										LINE_WIDTH,
-										OUTLINE_WIDTH
-									] as ExpressionSpecification
-								}
+												: lineColor,
+											...(byLevel
+												? {
+														"line-opacity": underLens(
+															unlessNoFigure(
+																opacityExpression(scale, "value", fillOpacity),
+																1,
+																noFigShape
+															)
+														)
+													}
+												: {}),
+											"line-width": [
+												"case",
+												isLine,
+												LINE_WIDTH,
+												OUTLINE_WIDTH
+											] as ExpressionSpecification
+										}
 							})
 						);
 			// With no outline layer, no-figure features still need their line to be seen.
 			const noFigureLine =
-				outlineNoFigure && outlineMode === "none"
+				outlineNoFigure && outlineMode === "none" && !outlineStyle
 					? ctx.addLayer(
 							"no-figure",
 							range.zoomed({

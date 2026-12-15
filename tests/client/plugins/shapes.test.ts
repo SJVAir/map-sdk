@@ -1051,3 +1051,104 @@ describe("shapesPlugin lens hooks", () => {
 		stop();
 	});
 });
+
+describe("shapesPlugin style outline", () => {
+	const lineOf = (gl: FakeGl, id: string) =>
+		layer(gl, id) as Extract<LayerSpecification, { type: "line" }>;
+	const fillOf = (gl: FakeGl) =>
+		layer(gl, "m1:shp:fill") as Extract<LayerSpecification, { type: "fill" }>;
+	const LAYERS = ["m1:shp:fill", "m1:shp:outline", "m1:shp:selected", "m1:shp:check"];
+	const neutralColor = colorExpression(smokeScale, "value", FALLBACK_THEME_COLORS.neutral);
+	const isLine = ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false];
+	const noFigShape = ["all", ["!", isLine], ["==", levelKeyExpression(smokeScale, "value"), ""]];
+
+	it("draws fill, outline, selected and check layers, also with outline none", async () => {
+		for (const outline of [undefined, "none"] as const) {
+			const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+			const { gl } = await setup({ source, style: "outline", outline });
+			expect(layerIds(gl)).toEqual(LAYERS);
+		}
+	});
+
+	it("zeroes the fill and draws the edge in the level color at full opacity, 2px", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl } = await setup({ source, style: "outline" });
+		expect(fillOf(gl).paint!["fill-opacity"]).toBe(0);
+		const paint = lineOf(gl, "m1:shp:outline").paint!;
+		expect(paint["line-color"]).toEqual(neutralColor);
+		expect(paint["line-opacity"]).toBe(1);
+		expect(paint["line-width"]).toBe(2);
+	});
+
+	it("with noFigure outline, no-figure shapes get a thin foreground edge and no extra layer", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl } = await setup({ source, style: "outline", noFigure: "outline", outline: "none" });
+		const paint = lineOf(gl, "m1:shp:outline").paint!;
+		expect(paint["line-color"]).toEqual([
+			"case",
+			noFigShape,
+			FALLBACK_THEME_COLORS.foreground,
+			neutralColor
+		]);
+		expect(paint["line-width"]).toEqual(["case", noFigShape, 1, 2]);
+		expect(paint["line-opacity"]).toBe(1);
+		expect(layerIds(gl)).not.toContain("m1:shp:no-figure");
+	});
+
+	it("in plain mode the style has no effect", async () => {
+		const a = await setup({
+			source: new TestSource<Props>({ features: POLYGONS, scale: smokeScale }),
+			mode: "plain",
+			style: "outline"
+		});
+		const b = await setup({
+			source: new TestSource<Props>({ features: POLYGONS, scale: smokeScale }),
+			mode: "plain"
+		});
+		expect(layerIds(a.gl)).toEqual(layerIds(b.gl));
+		expect(a.gl.layers).toEqual(b.gl.layers);
+	});
+
+	it("without a style, layers and paint are today's", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl } = await setup({ source });
+		expect(layerIds(gl)).toEqual(LAYERS);
+		const level = [
+			"match",
+			["get", "value"],
+			"light",
+			"#bfc8c3",
+			"medium",
+			"#757b78",
+			"heavy",
+			"#333634",
+			"#9ca3af"
+		];
+		expect(fillOf(gl).paint).toEqual({
+			"fill-color": level,
+			"fill-opacity": ["match", ["get", "value"], "light", 0.2, "medium", 0.3, "heavy", 0.4, 0.6]
+		});
+		expect(lineOf(gl, "m1:shp:outline").paint).toEqual({
+			"line-color": ["case", isLine, level, "#111827"],
+			"line-width": ["case", isLine, 2, 1]
+		});
+		expect(lineOf(gl, "m1:shp:selected").paint).toEqual({
+			"line-color": "#2563eb",
+			"line-width": 3,
+			"line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0]
+		});
+	});
+
+	it("hides the edge under a lens", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl, plugin } = await setup({ source, style: "outline" });
+		await settle();
+		lensParentOf(plugin)!.setHidden(new Set(["feature:a"]));
+		expect(lineOf(gl, "m1:shp:outline").paint!["line-opacity"]).toEqual([
+			"case",
+			["boolean", ["feature-state", "lensHidden"], false],
+			0,
+			1
+		]);
+	});
+});
