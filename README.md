@@ -1131,6 +1131,18 @@ local sjvair.com stack at `http://localhost:8000`.
 
 ## Changes
 
+### 1.1.1
+
+- **Fix:** a weather stations store's `pauseAutoUpdate()` during the first load holds: the load
+  finishes, but polling waits for `resumeAutoUpdate()`. Before, turning the row off (or a layout
+  going away) during the first load left it polling.
+- **Fix:** legend labels under a blocks bar never split a word. When a word is wider than its
+  column (many levels, or a narrow legend), the bar stays and the labels show as a swatch list
+  under it.
+- **Wording:** the collocation tooltip's age line reads "Updated 2 hours ago", as the monitor
+  tooltip's does. The key (`mapsdk_collocation_updated`) is unchanged.
+- No API or message keys added or removed.
+
 ### 1.1.0
 
 - **Weather stations.** `createWeatherStationsStore` (`@sjvair/map-sdk/stores`),
