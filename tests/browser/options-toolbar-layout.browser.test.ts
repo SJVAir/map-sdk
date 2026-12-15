@@ -6,6 +6,7 @@ import { config as maptilerConfig } from "@maptiler/sdk";
 import { createMap, maptilerMap } from "../../src/lib/index.js";
 import type { MapContext } from "../../src/lib/core/create-map.svelte.js";
 import type { OptionGroup, OptionRow } from "../../src/lib/options/types.js";
+import { weatherStationsOptions } from "../../src/lib/options/weather-stations-options.svelte.js";
 import MapViewWithToolbar from "../fixtures/MapViewWithToolbar.svelte";
 import MapViewInRoot from "../fixtures/MapViewInRoot.svelte";
 import { ToolbarState } from "../fixtures/options.svelte.js";
@@ -219,6 +220,35 @@ describe("OptionsToolbar in MapView", () => {
 		await page.getByRole("button", { name: "Close map options" }).click();
 		expect(open.element().getAttribute("aria-expanded")).toBe("false");
 		expect(document.activeElement).toBe(open.element());
+	});
+
+	it("the narrow panel draws a checkbox's radio child under it, indented with the guide line", async () => {
+		const map = newMap();
+		const { row, defaults } = weatherStationsOptions(map);
+		const state = new ToolbarState({
+			groups: [{ id: "layers", label: "Layers", rows: [row] }],
+			values: defaults,
+			defaults
+		});
+		await render(MapViewWithToolbar, { map, state, class: "narrow-map" } as never);
+		await settle();
+		await page.getByRole("button", { name: "Open map options" }).click();
+		await slid();
+		await trigger("Layers").click();
+		expect(document.querySelector('[role="radiogroup"]')).toBeNull();
+		await page.getByRole("checkbox", { name: "Weather Stations" }).click();
+		expect(state.calls.at(-1)?.changed).toEqual(["weatherStations"]);
+		await expect.element(page.getByRole("radio", { name: "Wind" })).toBeInTheDocument();
+		expect(page.getByRole("radio").elements()).toHaveLength(5);
+		const parent = page.getByRole("checkbox", { name: "Weather Stations" }).element();
+		const children = document.querySelector<HTMLElement>(".mapsdk-option-children")!;
+		expect(children.contains(page.getByRole("radio", { name: "Wind" }).element())).toBe(true);
+		expect(getComputedStyle(children).borderLeftWidth).toBe("1px");
+		expect(
+			page.getByRole("radio", { name: "Temperature" }).element().getBoundingClientRect().left
+		).toBeGreaterThan(parent.getBoundingClientRect().left);
+		await page.getByRole("radio", { name: "Wind" }).click();
+		expect(state.calls.at(-1)?.changed).toEqual(["weatherStations:reading"]);
 	});
 
 	it("Esc closes the narrow panel and returns focus to the options button", async () => {

@@ -131,3 +131,5 @@ export { basemapOptions, hmsOptions, schoolsOptions, settingsGroup } from "./opt
 export type { BasemapOptionsOptions, SettingsGroupOptions } from "./options/presets.js";
 export { monitorsOptions } from "./options/monitors-options.svelte.js";
 export type { MonitorsOptions, MonitorsOptionsInput } from "./options/monitors-options.svelte.js";
+export { weatherStationsOptions } from "./options/weather-stations-options.svelte.js";
+export type { WeatherStationsOptionsOptions } from "./options/weather-stations-options.svelte.js";
