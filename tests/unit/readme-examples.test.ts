@@ -31,6 +31,7 @@ import type {
 	FeatureListOptions,
 	MapContext,
 	MapPlugin,
+	OptionRow,
 	OptionValues,
 	PluginContext
 } from "../../src/lib/index.js";
@@ -292,6 +293,53 @@ describe("README examples", () => {
 		);
 		expect(map.plugins[0].hoverable).toBe(false);
 		map.destroy();
+	});
+
+	it("shapes: outline style, not pickable, value text", () => {
+		const tracts: FeatureCollection<Point, { refKey: string; name: string; value: string }> = {
+			type: "FeatureCollection",
+			features: []
+		};
+		const map = createMap({ config: { maptilerKey: "k" } });
+		const source = staticSource(tracts, { dataset: "hpi", entryType: "hpi" });
+		const leastHealthy = staticSource(tracts, { dataset: "hpi", entryType: "hpi" });
+		map.addPlugin(
+			shapesPlugin({
+				id: "tract-hpi",
+				source,
+				layerLabel: "Healthy Places Index",
+				mode: "choropleth",
+				valueText: (props) => `Healthier than ${props.value}% of California tracts`
+			})
+		);
+		map.addPlugin(
+			shapesPlugin({
+				id: "tract-hpi-edge",
+				source: leastHealthy,
+				layerLabel: "Least healthy tracts",
+				mode: "choropleth",
+				style: "outline",
+				pickable: false,
+				listed: false
+			})
+		);
+		expect(map.plugins.map((p) => p.id)).toEqual(["tract-hpi", "tract-hpi-edge"]);
+		map.destroy();
+	});
+
+	it("a select with grouped choices", () => {
+		const row: OptionRow = {
+			kind: "select",
+			id: "indicator",
+			label: "Indicator",
+			choices: [
+				{ value: "hpi", label: "Overall", group: "Healthy Places Index" },
+				{ value: "economic", label: "Economic", group: "Healthy Places Index" },
+				{ value: "pm25", label: "PM2.5", group: "Air quality" },
+				{ value: "none", label: "None" }
+			]
+		};
+		expect(row.kind === "select" && row.choices[2].group).toBe("Air quality");
 	});
 
 	it("a frameless legend inside a host's card", () => {

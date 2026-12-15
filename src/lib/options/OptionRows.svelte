@@ -5,7 +5,14 @@
 	import Self from "./OptionRows.svelte";
 	import { getToolbarContext } from "./toolbar-context.js";
 	import type { OptionRow, OptionValues } from "./types.js";
-	import { applyGroup, applyReset, applyValue, choiceFor, groupStatus } from "./values.js";
+	import {
+		applyGroup,
+		applyReset,
+		applyValue,
+		choiceFor,
+		choiceRuns,
+		groupStatus
+	} from "./values.js";
 
 	/** `menuId`: the group these rows are in, so a `closesMenu` radio can close it. */
 	let { rows, menuId, groupLabel }: { rows: OptionRow[]; menuId: string; groupLabel?: string } =
@@ -161,8 +168,18 @@
 					ctx.emit(applyValue(row.id, picked, shown(row.id)));
 				}}
 			>
-				{#each row.choices as choice (choice.value)}
-					<option value={choice.value}>{choice.label}</option>
+				{#each choiceRuns(row.choices) as run, i (i)}
+					{#if run.group}
+						<optgroup label={run.group}>
+							{#each run.choices as choice (choice.value)}
+								<option value={choice.value}>{choice.label}</option>
+							{/each}
+						</optgroup>
+					{:else}
+						{#each run.choices as choice (choice.value)}
+							<option value={choice.value}>{choice.label}</option>
+						{/each}
+					{/if}
 				{/each}
 			</select>
 		</div>

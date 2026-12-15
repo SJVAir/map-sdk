@@ -122,7 +122,12 @@
 					<p class="mapsdk-legend-units text-xs">{section.unitsLine}</p>
 				{/if}
 				{#if background !== null}
-					<LegendBar bar={section.bar} {background} messages={map.messages} />
+					<LegendBar
+						bar={section.bar}
+						swatch={section.swatch}
+						{background}
+						messages={map.messages}
+					/>
 				{/if}
 				{#if section.noFigure}
 					<p class="mapsdk-legend-nofigure text-sm">

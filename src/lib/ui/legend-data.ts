@@ -29,6 +29,8 @@ export interface LegendSection {
 	noFigureLabel?: string;
 	/** A unit line under the title, in place of `units` after it. */
 	unitsLine?: string;
+	/** Levels drawn as outlined swatches in the level's color (an outline-style layer). */
+	swatch?: "outline";
 	/** Host content at the section's foot, below "No data". */
 	note?: Snippet;
 }
@@ -117,12 +119,15 @@ export function legendSection(data: LegendData, format: FormatProvider): LegendS
 		noFigure: data.noFigure === true,
 		...(data.noFigureLabel?.trim() && { noFigureLabel: data.noFigureLabel.trim() }),
 		...(data.unitsLine && { unitsLine: data.unitsLine }),
-		...(data.note && { note: data.note })
+		...(data.note && { note: data.note }),
+		...(data.swatch && { swatch: data.swatch })
 	};
 }
 
-const sameRef = (a: ScaleRef, b: ScaleRef) =>
-	a.dataset === b.dataset && a.entryType === b.entryType;
+const sameRef = (a: LegendSection, b: LegendSection) =>
+	a.scaleRef!.dataset === b.scaleRef!.dataset &&
+	a.scaleRef!.entryType === b.scaleRef!.entryType &&
+	a.swatch === b.swatch;
 
 /**
  * One section per shared scale reference, at its first member's place; the others close up. A
@@ -136,7 +141,7 @@ export function shareSections(entries: LegendEntry[]): LegendEntry[] {
 	const out: Array<LegendEntry | LegendSection[]> = [];
 	for (const entry of entries) {
 		const ref = entry.kind === "scale" ? entry.section.scaleRef : undefined;
-		const group = ref && groups.find((g) => sameRef(g[0].scaleRef!, ref));
+		const group = ref && groups.find((g) => entry.kind === "scale" && sameRef(g[0], entry.section));
 		if (entry.kind !== "scale" || !ref) out.push(entry);
 		else if (group) group.push(entry.section);
 		else {

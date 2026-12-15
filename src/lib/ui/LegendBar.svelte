@@ -4,12 +4,14 @@
 
 	interface Props {
 		bar: LegendBar;
+		/** `"outline"`: each level is an outlined swatch in its color, never the contiguous bar. */
+		swatch?: "outline";
 		/** The page background as a color color2k can parse. */
 		background: string;
 		messages: MessageProvider;
 	}
 
-	let { bar, background, messages }: Props = $props();
+	let { bar, swatch, background, messages }: Props = $props();
 
 	// An empty color (a level with none) gets a neutral swatch rather than nothing.
 	const NEUTRAL = "var(--muted-foreground)";
@@ -23,9 +25,11 @@
 					threshold: stop.tick ? messages("mapsdk_legend_threshold", { value: stop.tick }) : ""
 				}))
 			: bar.blocks.map((block) => ({
-					color: block.color
-						? swatchOverBackground(block.color, block.opacity, background)
-						: NEUTRAL,
+					color: !block.color
+						? NEUTRAL
+						: swatch === "outline"
+							? block.color
+							: swatchOverBackground(block.color, block.opacity, background),
 					label: block.label,
 					threshold: block.tick ? messages("mapsdk_legend_threshold", { value: block.tick }) : ""
 				}))
@@ -61,7 +65,7 @@
 	);
 </script>
 
-{#if bar.kind === "gradient" && gradient}
+{#if bar.kind === "gradient" && gradient && swatch !== "outline"}
 	<div class="mapsdk-legend-gradient" style:background={gradient} aria-hidden="true"></div>
 	<div class="mapsdk-legend-ticks text-xs" aria-hidden="true">
 		{#each bar.stops as stop, i (i)}
@@ -69,7 +73,7 @@
 		{/each}
 	</div>
 {/if}
-{#if bar.kind === "blocks"}
+{#if bar.kind === "blocks" && swatch !== "outline"}
 	<!-- One contiguous bar, each level's label under its segment (a list for screen readers). -->
 	<div class="mapsdk-legend-blocks" aria-hidden="true">
 		{#each items as item, i (i)}
@@ -107,7 +111,11 @@
 	<ul class="mapsdk-legend-items text-xs">
 		{#each items as item, i (i)}
 			<li>
-				<span class="mapsdk-legend-swatch" style:background={item.color}></span>
+				{#if swatch === "outline"}
+					<span class="mapsdk-legend-swatch-outline" style:border-color={item.color}></span>
+				{:else}
+					<span class="mapsdk-legend-swatch" style:background={item.color}></span>
+				{/if}
 				<span>{item.label}</span>
 				{#if item.threshold}<span class="mapsdk-legend-threshold">{item.threshold}</span>{/if}
 			</li>
@@ -207,6 +215,21 @@
 		height: 0.875rem;
 		flex: none;
 		border-radius: 0.125rem;
+		outline: var(--swatch-outline-width, 1px) solid
+			var(--swatch-outline-color, color-mix(in srgb, var(--foreground) 75%, var(--background)));
+		outline-offset: 1px;
+	}
+
+	/* An edge-only level: no fill, a 2px border in the level's own color, with the same contrast
+	   ring as a filled swatch so a dark level color stays visible on a dark theme. */
+	.mapsdk-legend-swatch-outline {
+		width: 0.875rem;
+		height: 0.875rem;
+		flex: none;
+		box-sizing: border-box;
+		border: 2px solid;
+		border-radius: 0.125rem;
+		background: transparent;
 		outline: var(--swatch-outline-width, 1px) solid
 			var(--swatch-outline-color, color-mix(in srgb, var(--foreground) 75%, var(--background)));
 		outline-offset: 1px;

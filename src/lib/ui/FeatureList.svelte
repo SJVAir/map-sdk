@@ -12,7 +12,7 @@
 		rowLabel,
 		levelText,
 		shownLevel,
-		shownValue,
+		shownReading,
 		sortItems,
 		typeaheadIndex,
 		type SortBy
@@ -345,7 +345,7 @@
 				{@const index = range.start + i}
 				{@const level = shownLevel(row)}
 				{@const levelPlace = levelText(row, map.messages)}
-				{@const value = shownValue(row, map.format)}
+				{@const reading = shownReading(row, map.format)}
 				{@const isOn = isSelected(row)}
 				<!-- Options aren't focused: the listbox holds focus and handles keys (aria-activedescendant). -->
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
@@ -373,7 +373,7 @@
 					</span>
 					<span class="mapsdk-list-name">{row.name}</span>
 					<span class="mapsdk-list-value">
-						{value ?? ""}{#if row.units && value !== null}&nbsp;{row.units}{/if}
+						{reading?.value ?? ""}{#if reading?.units}&nbsp;{reading.units}{/if}
 					</span>
 					<span class="mapsdk-list-level text-xs">
 						{#if levelPlace.kind === "level" || levelPlace.kind === "none"}

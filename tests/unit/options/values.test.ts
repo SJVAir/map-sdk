@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { OptionRow, OptionValues } from "../../../src/lib/options/types.js";
+import type { OptionChoice, OptionRow, OptionValues } from "../../../src/lib/options/types.js";
 import {
 	applyGroup,
 	applyReset,
 	applyValue,
 	choiceFor,
+	choiceRuns,
 	groupStatus
 } from "../../../src/lib/options/values.js";
 
@@ -124,5 +125,30 @@ describe("choiceFor", () => {
 		expect(choiceFor(row, "outdoor-v4")?.label).toBe("Outdoor");
 		expect(choiceFor(row, "streets-v4-dark")?.label).toBe("Streets");
 		expect(choiceFor(row, "nope")).toBeUndefined();
+	});
+});
+
+describe("choiceRuns", () => {
+	const c = (value: string, group?: string): OptionChoice => ({ value, label: value, group });
+	const [a, b, cc, d, e, f] = [c("a"), c("b", "G"), c("c", "G"), c("d", "H"), c("e", "G"), c("f")];
+
+	it("splits at each change of group, keeping order and repeats", () => {
+		expect(choiceRuns([a, b, cc, d, e, f])).toEqual([
+			{ group: null, choices: [a] },
+			{ group: "G", choices: [b, cc] },
+			{ group: "H", choices: [d] },
+			{ group: "G", choices: [e] },
+			{ group: null, choices: [f] }
+		]);
+	});
+
+	it("counts a blank group as none", () => {
+		const blank = c("x", "  ");
+		expect(choiceRuns([a, blank])).toEqual([{ group: null, choices: [a, blank] }]);
+	});
+
+	it("gives nothing for no choices, and one run for no groups", () => {
+		expect(choiceRuns([])).toEqual([]);
+		expect(choiceRuns([a, f])).toEqual([{ group: null, choices: [a, f] }]);
 	});
 });

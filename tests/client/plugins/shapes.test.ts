@@ -343,6 +343,18 @@ describe("shapesPlugin", () => {
 		]);
 	});
 
+	it("style outline: the legend asks for outline swatches; the default style adds no key", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF });
+		const { plugin } = await setup({ source, style: "outline" });
+		await settle();
+		expect(plugin.legend!()).toMatchObject({ swatch: "outline" });
+		const plain = await setup({
+			source: new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF })
+		});
+		await settle();
+		expect("swatch" in plain.plugin.legend!()!).toBe(false);
+	});
+
 	it("outline level in plain mode falls back to the theme outline", async () => {
 		const source = new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF });
 		const { gl } = await setup({ source, mode: "plain", outline: "level" }, smokeScale, metaSpy);
@@ -1049,5 +1061,248 @@ describe("shapesPlugin lens hooks", () => {
 		flushSync();
 		expect(seen).toEqual(["feature:a,feature:b|true", "feature:a|true", "feature:a|false"]);
 		stop();
+	});
+});
+
+describe("shapesPlugin style outline", () => {
+	const lineOf = (gl: FakeGl, id: string) =>
+		layer(gl, id) as Extract<LayerSpecification, { type: "line" }>;
+	const fillOf = (gl: FakeGl) =>
+		layer(gl, "m1:shp:fill") as Extract<LayerSpecification, { type: "fill" }>;
+	const LAYERS = ["m1:shp:fill", "m1:shp:outline", "m1:shp:selected", "m1:shp:check"];
+	const neutralColor = colorExpression(smokeScale, "value", FALLBACK_THEME_COLORS.neutral);
+	const isLine = ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false];
+	const noFigShape = ["all", ["!", isLine], ["==", levelKeyExpression(smokeScale, "value"), ""]];
+
+	it("draws fill, outline, selected and check layers, also with outline none", async () => {
+		for (const outline of [undefined, "none"] as const) {
+			const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+			const { gl } = await setup({ source, style: "outline", outline });
+			expect(layerIds(gl)).toEqual(LAYERS);
+		}
+	});
+
+	it("zeroes the fill and draws the edge in the level color at full opacity, 2px", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl } = await setup({ source, style: "outline" });
+		expect(fillOf(gl).paint!["fill-opacity"]).toBe(0);
+		const paint = lineOf(gl, "m1:shp:outline").paint!;
+		expect(paint["line-color"]).toEqual(neutralColor);
+		expect(paint["line-opacity"]).toBe(1);
+		expect(paint["line-width"]).toBe(2);
+	});
+
+	it("with noFigure outline, no-figure shapes get a thin foreground edge and no extra layer", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl } = await setup({ source, style: "outline", noFigure: "outline", outline: "none" });
+		const paint = lineOf(gl, "m1:shp:outline").paint!;
+		expect(paint["line-color"]).toEqual([
+			"case",
+			noFigShape,
+			FALLBACK_THEME_COLORS.foreground,
+			neutralColor
+		]);
+		expect(paint["line-width"]).toEqual(["case", noFigShape, 1, 2]);
+		expect(paint["line-opacity"]).toBe(1);
+		expect(layerIds(gl)).not.toContain("m1:shp:no-figure");
+	});
+
+	it("in plain mode the style has no effect", async () => {
+		const a = await setup({
+			source: new TestSource<Props>({ features: POLYGONS, scale: smokeScale }),
+			mode: "plain",
+			style: "outline"
+		});
+		const b = await setup({
+			source: new TestSource<Props>({ features: POLYGONS, scale: smokeScale }),
+			mode: "plain"
+		});
+		expect(layerIds(a.gl)).toEqual(layerIds(b.gl));
+		expect(a.gl.layers).toEqual(b.gl.layers);
+	});
+
+	it("without a style, layers and paint are today's", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl } = await setup({ source });
+		expect(layerIds(gl)).toEqual(LAYERS);
+		const level = [
+			"match",
+			["get", "value"],
+			"light",
+			"#bfc8c3",
+			"medium",
+			"#757b78",
+			"heavy",
+			"#333634",
+			"#9ca3af"
+		];
+		expect(fillOf(gl).paint).toEqual({
+			"fill-color": level,
+			"fill-opacity": ["match", ["get", "value"], "light", 0.2, "medium", 0.3, "heavy", 0.4, 0.6]
+		});
+		expect(lineOf(gl, "m1:shp:outline").paint).toEqual({
+			"line-color": ["case", isLine, level, "#111827"],
+			"line-width": ["case", isLine, 2, 1]
+		});
+		expect(lineOf(gl, "m1:shp:selected").paint).toEqual({
+			"line-color": "#2563eb",
+			"line-width": 3,
+			"line-opacity": ["case", ["boolean", ["feature-state", "selected"], false], 1, 0]
+		});
+	});
+
+	it("hides the edge under a lens", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const { gl, plugin } = await setup({ source, style: "outline" });
+		await settle();
+		lensParentOf(plugin)!.setHidden(new Set(["feature:a"]));
+		expect(lineOf(gl, "m1:shp:outline").paint!["line-opacity"]).toEqual([
+			"case",
+			["boolean", ["feature-state", "lensHidden"], false],
+			0,
+			1
+		]);
+	});
+});
+
+describe("shapesPlugin pickable", () => {
+	function twoPlugins(topOptions: Partial<ShapesOptions<Props>>, withLow = true) {
+		const router = new InteractionRouter();
+		const providers: Providers = {
+			metadata: {
+				scale: () => Promise.resolve(smokeScale),
+				entryType: () => Promise.resolve("unavailable")
+			} as unknown as MetadataProvider,
+			messages: defaultMessages,
+			format: {} as FormatProvider
+		};
+		const host = new PluginHost({
+			mapUid: "m1",
+			providers,
+			router,
+			selectedKeys: () => new Set()
+		});
+		const lowSource = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const topSource = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const low = shapesPlugin<Props>({
+			id: "low",
+			layerLabel: "Low",
+			mode: "choropleth",
+			source: lowSource
+		});
+		const top = shapesPlugin<Props>({
+			id: "shp",
+			layerLabel: "Top",
+			mode: "choropleth",
+			source: topSource,
+			...topOptions
+		});
+		if (withLow) host.add(low);
+		host.add(top);
+		const gl = createFakeGl({ styleLoaded: true });
+		host.attach(gl);
+		router.attach(gl);
+		return { host, router, gl, top, low, topSource };
+	}
+
+	const rendered = (pluginId: string, layerName: string) => ({
+		layer: { id: `m1:${pluginId}:${layerName}` },
+		source: `m1:${pluginId}:shapes`,
+		properties: { refKey: "feature:a", name: "Alpha" },
+		geometry: { type: "Point" as const, coordinates: [0, 0] }
+	});
+	const LOW_HIT = {
+		pluginId: "low",
+		ref: { kind: "feature", id: "a" },
+		refKey: "feature:a",
+		name: "Alpha"
+	};
+	const both = (gl: FakeGl) =>
+		gl.setRenderedFeatures([rendered("shp", "fill"), rendered("low", "fill")]);
+
+	it("leaves hits and hover to the layer beneath", async () => {
+		const { gl, router } = twoPlugins({ pickable: false });
+		await tick();
+		both(gl);
+		expect(router.hitsAt([0, 0])).toEqual([LOW_HIT]);
+		gl.emit("mousemove", { point: { x: 0, y: 0 }, lngLat: { lng: 0, lat: 0 } });
+		flushSync();
+		expect(router.hovered?.hit.pluginId).toBe("low");
+	});
+
+	it("has no hits of its own", async () => {
+		const { gl, router } = twoPlugins({ pickable: false }, false);
+		await tick();
+		gl.setRenderedFeatures([rendered("shp", "fill"), rendered("shp", "outline")]);
+		expect(router.hitsAt([0, 0])).toEqual([]);
+	});
+
+	it("stays out of the way after the layers are rebuilt for a new scale", async () => {
+		const { gl, router, topSource } = twoPlugins({ pickable: false });
+		await tick();
+		topSource.scale = pm25Scale;
+		await settle();
+		await tick();
+		both(gl);
+		expect(router.hitsAt([0, 0])).toEqual([LOW_HIT]);
+	});
+
+	it("stays out of the way after a detach and attach", async () => {
+		const { host, router } = twoPlugins({ pickable: false });
+		await tick();
+		host.detach();
+		const gl2 = createFakeGl({ styleLoaded: true });
+		host.attach(gl2);
+		router.attach(gl2);
+		await tick();
+		both(gl2);
+		expect(router.hitsAt([0, 0])).toEqual([LOW_HIT]);
+	});
+
+	it("still lists its features", async () => {
+		const { top } = twoPlugins({ pickable: false });
+		await tick();
+		expect(top.features!().map((f) => f.refKey)).toEqual(["feature:a", "feature:b"]);
+	});
+
+	it("without pickable, the top plugin's hit comes first", async () => {
+		const { gl, router } = twoPlugins({});
+		await tick();
+		both(gl);
+		expect(router.hitsAt([0, 0])[0].pluginId).toBe("shp");
+	});
+});
+
+describe("shapesPlugin valueText", () => {
+	const make = () => new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+	const byName = (plugin: { features?: () => { name: string }[] }, name: string) =>
+		plugin.features!().find((i) => i.name === name) as Record<string, unknown>;
+
+	it("is on levelled items only, trimmed, and called only for them", async () => {
+		const valueText = vi.fn((p: Props) => `  v=${p.value}  `);
+		const { plugin } = await setup({ source: make(), noFigure: "outline", valueText });
+		valueText.mockClear();
+		expect(byName(plugin, "Bravo").valueText).toBe("v=heavy");
+		expect("valueText" in byName(plugin, "Alpha")).toBe(false);
+		// Two lookups above, each reads features() once: Bravo is the only levelled feature.
+		expect(valueText).toHaveBeenCalledTimes(2);
+		expect(valueText.mock.calls.every(([p]) => p.name === "Bravo")).toBe(true);
+	});
+
+	it("a blank text is unset", async () => {
+		const { plugin } = await setup({ source: make(), valueText: () => "" });
+		expect("valueText" in byName(plugin, "Bravo")).toBe(false);
+	});
+
+	it("is not given while the scale is loading or unavailable", async () => {
+		const pending = new Promise<Scale>(() => {});
+		for (const meta of [pending, "unavailable"] as const) {
+			const source = new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF });
+			const valueText = vi.fn(() => "x");
+			const { plugin } = await setup({ source, valueText }, meta);
+			await settle();
+			expect(plugin.features!().some((i) => "valueText" in i)).toBe(false);
+			expect(valueText).not.toHaveBeenCalled();
+		}
 	});
 });

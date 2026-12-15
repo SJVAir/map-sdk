@@ -56,6 +56,22 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	 */
 	outline?: "theme" | "level" | "none";
 	/**
+	 * `fill` (default) shades the shapes by level. `outline` (choropleth only) draws no fill: each
+	 * shape gets an edge 2px wide in its level's color at full line opacity. The `outline` option
+	 * is ignored then, because the edge layer is always drawn, and so is `fillOpacity`. With the
+	 * default `noFigure: "neutral"`, a shape with no level gets a 2px neutral edge, so pass only the
+	 * features to outline. Under `noFigure: "outline"`, a shape with no level keeps a 1px
+	 * `--foreground` edge.
+	 */
+	style?: "fill" | "outline";
+	/**
+	 * Whether this layer's features take hover and clicks. Default true. `false` registers none of
+	 * its layers for interaction, so clicks and hover pass to whatever is beneath; the pointer
+	 * cursor and `featuresAt` skip it too. List focus, selection and the legend are unchanged, and
+	 * the features are still listed (see `listed`).
+	 */
+	pickable?: boolean;
+	/**
 	 * How a feature with no figure (no level on the scale, as the list's "No level") draws in
 	 * choropleth mode. `neutral` (default) fills it in the neutral color like any other;
 	 * `outline` draws no fill and a `--foreground` outline, whatever `outline` is (with `none`, a
@@ -76,6 +92,12 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	 * Trimmed; empty or undefined means none. Ignored for a feature with a level.
 	 */
 	detail?(props: P): string | undefined;
+	/**
+	 * Already-translated text for a feature with a level, shown in place of its value and units in
+	 * the list row, its accessible name and the tooltip. Trimmed; empty or undefined means none.
+	 * Not called for a feature with no level (nor while the scale loads or is unavailable).
+	 */
+	valueText?(props: P): string | undefined;
 	/**
 	 * False: hovering a shape shows no tooltip and doesn't hide what is beneath it
 	 * (`MapPlugin.hoverable`); list focus still shows it. Default true.
@@ -113,6 +135,8 @@ const CHECK_SIZE = 12;
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 const DEFAULT_FILL_OPACITY = 0.6;
 const OUTLINE_WIDTH = 1;
+/** Width of the edge under `style: "outline"`. */
+const OUTLINE_STYLE_WIDTH = 2;
 const LINE_WIDTH = 2;
 const SELECTED_WIDTH = 3;
 const LINE_TYPES = ["LineString", "MultiLineString"];
@@ -204,6 +228,8 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 	const choropleth = mode === "choropleth";
 	const outlineMode = options.outline ?? "theme";
 	const outlineNoFigure = choropleth && options.noFigure === "outline";
+	const outlineStyle = choropleth && options.style === "outline";
+	const pickable = options.pickable ?? true;
 	const range = zoomRanged(options.zoomRange);
 	const withHostLegend = hostLegend(options.legendUnits, options.legendNote);
 	const noFigureLabel = (outlineNoFigure && options.noFigureLabel?.trim()) || undefined;
@@ -239,7 +265,13 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 			hosted && "scale" in hosted && options.legendDisplay
 				? { ...hosted, display: options.legendDisplay }
 				: hosted;
-		if (!outlineNoFigure || !data || !("scale" in data)) return data;
+		if (!data || !("scale" in data)) return data;
+		if (outlineStyle) return withNoFigure({ ...data, swatch: "outline" });
+		if (!outlineNoFigure) return data;
+		return withNoFigure(data);
+	};
+	const withNoFigure = (data: LegendData): LegendData => {
+		if (!("scale" in data) || !outlineNoFigure) return data;
 		const { scale } = data;
 		// Lines are never drawn as outlines, so they never add the "No data" row.
 		const some = source.features?.features.some((f) => drawnAsNoFigure(f, scale));
@@ -278,6 +310,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 			// visible row while the scale is loading or unavailable).
 			const wantsDetail = level === NO_LEVEL && (noFigure || !outlineNoFigure);
 			const detail = wantsDetail ? options.detail?.(props)?.trim() : undefined;
+			const text = level !== NO_LEVEL ? options.valueText?.(props)?.trim() : undefined;
 			items.push({
 				refKey: props.refKey,
 				ref,
@@ -291,6 +324,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 				...(bbox && { bbox }),
 				selectable: selectable && selectionId(ref) !== null,
 				...(detail && { detail }),
+				...(text && { valueText: text }),
 				...(noFigure && { noFigure: true, ...(noFigureLabel && { noFigureLabel }) })
 			});
 		}
@@ -378,51 +412,63 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 							? colorExpression(scale, "value", theme.neutral)
 							: theme.neutral,
 						"fill-opacity": choropleth
-							? underLens(unlessNoFigure(opacityExpression(scale, "value", fillOpacity), 0))
+							? outlineStyle
+								? underLens(0)
+								: underLens(unlessNoFigure(opacityExpression(scale, "value", fillOpacity), 0))
 							: fillOpacity
 					}
 				})
 			);
 			const byLevel = outlineMode === "level" && choropleth;
 			const outline =
-				outlineMode === "none"
+				outlineMode === "none" && !outlineStyle
 					? null
 					: ctx.addLayer(
 							"outline",
 							range.zoomed({
 								type: "line",
 								source: src,
-								paint: {
-									"line-color": byLevel
-										? unlessNoFigure(
+								paint: outlineStyle
+									? {
+											"line-color": unlessNoFigure(
 												colorExpression(scale, "value", theme.neutral),
 												theme.foreground,
 												noFigShape
-											)
-										: lineColor,
-									...(byLevel
-										? {
-												"line-opacity": underLens(
-													unlessNoFigure(
-														opacityExpression(scale, "value", fillOpacity),
-														1,
+											),
+											"line-opacity": underLens(1),
+											"line-width": unlessNoFigure(OUTLINE_STYLE_WIDTH, OUTLINE_WIDTH, noFigShape)
+										}
+									: {
+											"line-color": byLevel
+												? unlessNoFigure(
+														colorExpression(scale, "value", theme.neutral),
+														theme.foreground,
 														noFigShape
 													)
-												)
-											}
-										: {}),
-									"line-width": [
-										"case",
-										isLine,
-										LINE_WIDTH,
-										OUTLINE_WIDTH
-									] as ExpressionSpecification
-								}
+												: lineColor,
+											...(byLevel
+												? {
+														"line-opacity": underLens(
+															unlessNoFigure(
+																opacityExpression(scale, "value", fillOpacity),
+																1,
+																noFigShape
+															)
+														)
+													}
+												: {}),
+											"line-width": [
+												"case",
+												isLine,
+												LINE_WIDTH,
+												OUTLINE_WIDTH
+											] as ExpressionSpecification
+										}
 							})
 						);
 			// With no outline layer, no-figure features still need their line to be seen.
 			const noFigureLine =
-				outlineNoFigure && outlineMode === "none"
+				outlineNoFigure && outlineMode === "none" && !outlineStyle
 					? ctx.addLayer(
 							"no-figure",
 							range.zoomed({
@@ -462,7 +508,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 				(id): id is string => id !== null
 			);
 			// Layer ids repeat across rebuilds; register them once.
-			if (!interactiveDone) {
+			if (!interactiveDone && pickable) {
 				interactiveDone = true;
 				ctx.interactive(outline ? [fill, outline] : [fill], toHit);
 			}

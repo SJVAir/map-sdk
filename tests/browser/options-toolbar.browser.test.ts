@@ -283,10 +283,82 @@ describe("OptionsToolbar, wide", () => {
 		await trigger("Settings").click();
 		const select = page.getByRole("combobox", { name: "Basemap" }).element() as HTMLSelectElement;
 		expect(select.selectedOptions[0].textContent?.trim()).toBe("Streets");
+		expect(select.querySelector("optgroup")).toBeNull();
 		await page.getByRole("combobox", { name: "Basemap" }).selectOptions("outdoor-v4");
 		expect(state.calls).toEqual([
 			{ values: { ...values(), basemap: "outdoor-v4" }, changed: ["basemap"] }
 		]);
+	});
+
+	describe("grouped select", () => {
+		const grouped = (): OptionGroup[] => [
+			{
+				id: "settings",
+				label: "Settings",
+				rows: [
+					{
+						kind: "select",
+						id: "field",
+						label: "Field",
+						choices: [
+							{ value: "none", label: "None" },
+							{ value: "score", label: "Score", group: "Overall" },
+							{ value: "life", label: "Life", group: "Overall" },
+							{ value: "econ", label: "Economy", group: "Economic" },
+							{ value: "income", label: "Income", group: "Economic" }
+						]
+					}
+				]
+			}
+		];
+		const open = async (value: string, extra = {}) => {
+			const out = await setup({ groups: grouped(), values: { field: value }, ...extra });
+			await trigger("Settings").click();
+			const select = page.getByRole("combobox", { name: "Field" });
+			return { ...out, select, el: select.element() as HTMLSelectElement };
+		};
+
+		it("puts consecutive grouped choices in one optgroup, in choice order", async () => {
+			const { el } = await open("none");
+			expect([...el.querySelectorAll("optgroup")].map((g) => g.label)).toEqual([
+				"Overall",
+				"Economic"
+			]);
+			expect([...el.options].map((o) => o.value)).toEqual([
+				"none",
+				"score",
+				"life",
+				"econ",
+				"income"
+			]);
+			expect(el.options[0].parentElement).toBe(el);
+		});
+
+		it("shows a chosen value inside a group as selected", async () => {
+			const { el } = await open("income");
+			expect(el.selectedOptions[0].value).toBe("income");
+		});
+
+		it("a pick is one change", async () => {
+			const { select, state } = await open("none");
+			await select.selectOptions("life");
+			expect(state.calls).toEqual([{ values: { field: "life" }, changed: ["field"] }]);
+		});
+
+		it("read-only reverts a pick", async () => {
+			const { el, state } = await open("none");
+			state.readonly = true;
+			el.value = "life";
+			el.dispatchEvent(new Event("change", { bubbles: true }));
+			expect(el.value).toBe("none");
+			expect(state.calls).toEqual([]);
+		});
+
+		it("has no axe violations", async () => {
+			await open("score");
+			const result = await axe.run(page.getByRole("group", { name: "Map options" }).element());
+			expect(result.violations).toEqual([]);
+		});
 	});
 
 	it("reset is one change to the defaults, and absent without defaults", async () => {

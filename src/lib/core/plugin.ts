@@ -52,6 +52,11 @@ export interface FeatureListItem {
 	level: Level | typeof NO_LEVEL;
 	units: string;
 	/**
+	 * Already-translated text shown in place of `value` and `units` (row, accessible name and
+	 * tooltip). Ignored without a level, and when blank.
+	 */
+	valueText?: string;
+	/**
 	 * Decimal places to show a numeric `value` with (the built-in plugins take it from the
 	 * metadata's display hint). Without it the value is formatted as given.
 	 */
@@ -132,6 +137,11 @@ export type LegendData =
 			unitsLine?: string;
 			/** Host content at the foot of the section, below "No data". */
 			note?: Snippet;
+			/**
+			 * `"outline"`: the plugin draws its levels as edges with no fill (`style: "outline"`), so
+			 * the legend shows each level as an outlined swatch in the level's color.
+			 */
+			swatch?: "outline";
 	  }
 	| {
 			pluginId: string;

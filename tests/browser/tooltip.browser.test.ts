@@ -136,6 +136,20 @@ describe("MapTooltip", () => {
 		await expect.element(page.getByRole("tooltip")).toHaveTextContent("Fresno 12.3 µg/m³ Moderate");
 	});
 
+	it("shows valueText alone in place of value and units", async () => {
+		const withText = {
+			...item("a", "Alpha", level("Good", "#00e400")),
+			value: 62,
+			units: "pct",
+			valueText: "Healthier than 62% of tracts"
+		};
+		render(MapTooltip, { map: fakeMap([withText], { focusedKey: "a" }), project });
+		await expect.element(page.getByRole("tooltip")).toBeVisible();
+		expect(document.querySelector(".mapsdk-tooltip-value")!.textContent!.trim()).toBe(
+			"Healthier than 62% of tracts"
+		);
+	});
+
 	it("uses black text on a yellow chip", async () => {
 		const map = fakeMap([item("a", "Yellow", level("Moderate", "#ffff00"))], { focusedKey: "a" });
 		render(MapTooltip, { map, project });

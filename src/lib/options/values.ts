@@ -56,3 +56,17 @@ export function choiceFor(
 		row.choices.find((c) => c.matches?.includes(value))
 	);
 }
+
+/** A select's choices split into runs of consecutive choices with the same (trimmed) group. */
+export function choiceRuns(
+	choices: readonly OptionChoice[]
+): Array<{ group: string | null; choices: OptionChoice[] }> {
+	const runs: Array<{ group: string | null; choices: OptionChoice[] }> = [];
+	for (const choice of choices) {
+		const group = choice.group?.trim() || null;
+		const last = runs[runs.length - 1];
+		if (last && last.group === group) last.choices.push(choice);
+		else runs.push({ group, choices: [choice] });
+	}
+	return runs;
+}

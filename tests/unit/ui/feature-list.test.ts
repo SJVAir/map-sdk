@@ -10,6 +10,7 @@ import {
 	optionIdPart,
 	levelText,
 	rowLabel,
+	shownReading,
 	shownValue,
 	sortItems,
 	typeaheadIndex
@@ -439,5 +440,57 @@ describe("a place with no reading", () => {
 
 	it("is read by its name alone", () => {
 		expect(rowLabel(place, defaultMessages, format)).toBe("Your location");
+	});
+});
+
+describe("valueText", () => {
+	const format = createDefaultFormat();
+	const text = { value: 62, units: "pct", valueText: "Healthier than 62% of tracts" };
+
+	it("shownReading shows valueText with no units", () => {
+		expect(shownReading(item("a", "Alpha", { level: good, ...text }), format)).toEqual({
+			value: "Healthier than 62% of tracts",
+			units: ""
+		});
+	});
+
+	it("shownReading shows valueText for a level with no value", () => {
+		expect(
+			shownReading(
+				item("a", "Alpha", { level: good, value: null, units: "pct", valueText: "Top tier" }),
+				format
+			)
+		).toEqual({ value: "Top tier", units: "" });
+	});
+
+	it("shownReading falls back when valueText is blank", () => {
+		expect(
+			shownReading(item("a", "Alpha", { level: good, ...text, valueText: "  " }), format)
+		).toEqual({ value: "62", units: "pct" });
+	});
+
+	it("shownReading ignores valueText without a level", () => {
+		expect(shownReading(item("a", "Alpha", { level: NO_LEVEL, ...text }), format)).toEqual({
+			value: "62",
+			units: "pct"
+		});
+	});
+
+	it("shownReading is null with no value and no valueText", () => {
+		expect(shownReading(item("a", "Alpha", { value: null }), format)).toBeNull();
+	});
+
+	it("rowLabel uses valueText, and is unchanged without it", () => {
+		const withText = item("a", "Alpha", { level: good, ...text });
+		expect(rowLabel(withText, defaultMessages, format)).toBe(
+			"Alpha, Healthier than 62% of tracts, Good"
+		);
+		expect(
+			rowLabel(
+				item("a", "Alpha", { level: good, value: 62, units: "pct" }),
+				defaultMessages,
+				format
+			)
+		).toBe("Alpha, 62 pct, Good");
 	});
 });
