@@ -7,7 +7,13 @@ import {
 	type LegendEntry
 } from "../../../src/lib/ui/legend-data.js";
 import type { LegendData } from "../../../src/lib/core/plugin.js";
-import { burnScale, pm25Scale, smokeScale } from "../../fixtures/scales.js";
+import {
+	burnScale,
+	pm25Scale,
+	precipitationScale,
+	smokeScale,
+	temperatureScale
+} from "../../fixtures/scales.js";
 
 const format = createDefaultFormat();
 
@@ -23,6 +29,21 @@ describe("legendSection", () => {
 		expect(section.bar.stops).toHaveLength(6);
 		expect(section.bar.stops.map((s) => s.tick)).toEqual(["0", "9", "35", "55", "125", "225"]);
 		expect(section.bar.stops[1]).toEqual({ color: "#ffff00", label: "Moderate", tick: "9" });
+	});
+
+	it("gives fractional bounds the decimals that keep them apart, and whole bounds none", () => {
+		const ticks = (scale: typeof pm25Scale) => {
+			const section = legendSection(
+				{ pluginId: "p", title: "", units: "", scale, display: "blocks" },
+				format
+			);
+			return section?.bar.kind === "blocks" ? section.bar.blocks.map((b) => b.tick) : [];
+		};
+		expect(ticks(precipitationScale)).toEqual(["0.00", "0.01", "0.10", "0.50", "1.00"]);
+		// PM2.5's 9.1, 35.5 … still read as whole numbers: flooring keeps them apart.
+		expect(ticks(pm25Scale)).toEqual(["0", "9", "35", "55", "125", "225"]);
+		// An unbounded-below level has no tick.
+		expect(ticks(temperatureScale)[0]).toBe("");
 	});
 
 	it("makes blocks with opacities for a category scale", () => {
