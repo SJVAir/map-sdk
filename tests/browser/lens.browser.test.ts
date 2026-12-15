@@ -146,17 +146,25 @@ async function lensMap(withNotice = false, inTownship = false) {
 
 const settle = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** `createLensState`'s default hover grace. */
+const GRACE_MS = 120;
+
 describe("shapesLens in a browser", () => {
 	it("hover raises the lens; moving into a neighbour's section recentres; leaving drops it after the grace", async () => {
-		const { lens, pointAt } = await lensMap();
+		const { lens, canvas, pointAt } = await lensMap();
 		await pointAt(at(2, 2));
 		await vi.waitFor(() => expect(lens.center).toBe(parentKey(2, 2)));
 		await pointAt(at(2, 3, 1));
 		await vi.waitFor(() => expect(lens.center).toBe(parentKey(2, 3)));
+		// Timed from the pointer actually leaving, not from a fixed wait after parking it: under load
+		// parking alone can outlast the grace. A slow run only widens the measured gap.
+		let left = Number.NaN;
+		canvas.addEventListener("pointerleave", (event) => (left = event.timeStamp), { once: true });
 		await parkPointer();
-		await settle(60);
-		expect(lens.center).toBe(parentKey(2, 3));
 		await vi.waitFor(() => expect(lens.center).toBeNull(), { timeout: 1000 });
+		const dropped = performance.now();
+		expect(Number.isNaN(left)).toBe(false);
+		expect(dropped - left).toBeGreaterThanOrEqual(GRACE_MS);
 	});
 
 	it("resting on a notice inside the lens keeps it", async () => {
