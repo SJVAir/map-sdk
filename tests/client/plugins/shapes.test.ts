@@ -1164,3 +1164,111 @@ describe("shapesPlugin style outline", () => {
 		]);
 	});
 });
+
+describe("shapesPlugin pickable", () => {
+	function twoPlugins(topOptions: Partial<ShapesOptions<Props>>, withLow = true) {
+		const router = new InteractionRouter();
+		const providers: Providers = {
+			metadata: {
+				scale: () => Promise.resolve(smokeScale),
+				entryType: () => Promise.resolve("unavailable")
+			} as unknown as MetadataProvider,
+			messages: defaultMessages,
+			format: {} as FormatProvider
+		};
+		const host = new PluginHost({
+			mapUid: "m1",
+			providers,
+			router,
+			selectedKeys: () => new Set()
+		});
+		const lowSource = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const topSource = new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+		const low = shapesPlugin<Props>({
+			id: "low",
+			layerLabel: "Low",
+			mode: "choropleth",
+			source: lowSource
+		});
+		const top = shapesPlugin<Props>({
+			id: "shp",
+			layerLabel: "Top",
+			mode: "choropleth",
+			source: topSource,
+			...topOptions
+		});
+		if (withLow) host.add(low);
+		host.add(top);
+		const gl = createFakeGl({ styleLoaded: true });
+		host.attach(gl);
+		router.attach(gl);
+		return { host, router, gl, top, low, topSource };
+	}
+
+	const rendered = (pluginId: string, layerName: string) => ({
+		layer: { id: `m1:${pluginId}:${layerName}` },
+		source: `m1:${pluginId}:shapes`,
+		properties: { refKey: "feature:a", name: "Alpha" },
+		geometry: { type: "Point" as const, coordinates: [0, 0] }
+	});
+	const LOW_HIT = {
+		pluginId: "low",
+		ref: { kind: "feature", id: "a" },
+		refKey: "feature:a",
+		name: "Alpha"
+	};
+	const both = (gl: FakeGl) =>
+		gl.setRenderedFeatures([rendered("shp", "fill"), rendered("low", "fill")]);
+
+	it("leaves hits and hover to the layer beneath", async () => {
+		const { gl, router } = twoPlugins({ pickable: false });
+		await tick();
+		both(gl);
+		expect(router.hitsAt([0, 0])).toEqual([LOW_HIT]);
+		gl.emit("mousemove", { point: { x: 0, y: 0 }, lngLat: { lng: 0, lat: 0 } });
+		flushSync();
+		expect(router.hovered?.hit.pluginId).toBe("low");
+	});
+
+	it("has no hits of its own", async () => {
+		const { gl, router } = twoPlugins({ pickable: false }, false);
+		await tick();
+		gl.setRenderedFeatures([rendered("shp", "fill"), rendered("shp", "outline")]);
+		expect(router.hitsAt([0, 0])).toEqual([]);
+	});
+
+	it("stays out of the way after the layers are rebuilt for a new scale", async () => {
+		const { gl, router, topSource } = twoPlugins({ pickable: false });
+		await tick();
+		topSource.scale = pm25Scale;
+		await settle();
+		await tick();
+		both(gl);
+		expect(router.hitsAt([0, 0])).toEqual([LOW_HIT]);
+	});
+
+	it("stays out of the way after a detach and attach", async () => {
+		const { host, router } = twoPlugins({ pickable: false });
+		await tick();
+		host.detach();
+		const gl2 = createFakeGl({ styleLoaded: true });
+		host.attach(gl2);
+		router.attach(gl2);
+		await tick();
+		both(gl2);
+		expect(router.hitsAt([0, 0])).toEqual([LOW_HIT]);
+	});
+
+	it("still lists its features", async () => {
+		const { top } = twoPlugins({ pickable: false });
+		await tick();
+		expect(top.features!().map((f) => f.refKey)).toEqual(["feature:a", "feature:b"]);
+	});
+
+	it("without pickable, the top plugin's hit comes first", async () => {
+		const { gl, router } = twoPlugins({});
+		await tick();
+		both(gl);
+		expect(router.hitsAt([0, 0])[0].pluginId).toBe("shp");
+	});
+});

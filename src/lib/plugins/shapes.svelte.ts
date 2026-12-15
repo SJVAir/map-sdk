@@ -63,6 +63,12 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	 */
 	style?: "fill" | "outline";
 	/**
+	 * Whether this layer's features take hover and clicks. Default true. `false` registers none of
+	 * its layers for interaction, so they pass to whatever is beneath; the features are still
+	 * listed (see `listed`).
+	 */
+	pickable?: boolean;
+	/**
 	 * How a feature with no figure (no level on the scale, as the list's "No level") draws in
 	 * choropleth mode. `neutral` (default) fills it in the neutral color like any other;
 	 * `outline` draws no fill and a `--foreground` outline, whatever `outline` is (with `none`, a
@@ -214,6 +220,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 	const outlineMode = options.outline ?? "theme";
 	const outlineNoFigure = choropleth && options.noFigure === "outline";
 	const outlineStyle = choropleth && options.style === "outline";
+	const pickable = options.pickable ?? true;
 	const range = zoomRanged(options.zoomRange);
 	const withHostLegend = hostLegend(options.legendUnits, options.legendNote);
 	const noFigureLabel = (outlineNoFigure && options.noFigureLabel?.trim()) || undefined;
@@ -490,7 +497,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 				(id): id is string => id !== null
 			);
 			// Layer ids repeat across rebuilds; register them once.
-			if (!interactiveDone) {
+			if (!interactiveDone && pickable) {
 				interactiveDone = true;
 				ctx.interactive(outline ? [fill, outline] : [fill], toHit);
 			}
