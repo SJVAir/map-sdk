@@ -1200,14 +1200,20 @@ describe("pointsPlugin label and rotate", () => {
 			{ refKey: "monitor:on", name: "On", value: 4, type: "round" },
 			{ refKey: "monitor:off", name: "Off", value: 4, type: "arrow" }
 		];
+		const scales: unknown[] = [];
 		const { gl } = await labelSetup(rows, {
 			circle: undefined,
 			icon,
 			label: {
 				property: "value",
-				beside: (p) => (p.type === "arrow" ? [1.6, 0] : null)
+				beside: (p, scale) => {
+					scales.push(scale);
+					return p.type === "arrow" ? [1.6, 0] : null;
+				}
 			}
 		});
+		// `beside` gets the resolved scale, as `icon.category` does.
+		expect(scales.at(-1)).toBe(pm25Scale);
 		const label = layer(gl, "m1:pts:label") as Sym;
 		const on = props(gl, "monitor:on");
 		const off = props(gl, "monitor:off");

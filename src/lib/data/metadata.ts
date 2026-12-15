@@ -64,11 +64,7 @@ export interface MetadataProvider {
 	 * A dataset's note for an entry type (the weather meta's siting note). "unavailable" when no
 	 * note applies or the metadata can't load; rejects only on the caller's abort. Optional.
 	 */
-	datasetNote?(
-		dataset: string,
-		entryType: string,
-		signal?: AbortSignal
-	): Promise<string | "unavailable">;
+	datasetNote?(ref: ScaleRef, signal?: AbortSignal): Promise<string | "unavailable">;
 }
 
 /**
@@ -248,11 +244,11 @@ export function createDefaultMetadata(): MetadataProvider {
 				const help = loose(await monitorsMeta(signal)).entries?.[ref.entryType]?.description;
 				return help || undefined;
 			}),
-		datasetNote: (dataset, entryType, signal) =>
+		datasetNote: (ref, signal) =>
 			guarded(signal, async () => {
-				if (dataset !== WEATHER_DATASET) return undefined;
+				if (ref.dataset !== WEATHER_DATASET) return undefined;
 				const { notes } = await weatherMeta(signal);
-				return Object.values(notes).find((n) => n.applies_to.includes(entryType))?.text;
+				return Object.values(notes).find((n) => n.applies_to.includes(ref.entryType))?.text;
 			}),
 		attribution: (dataset, signal) =>
 			guarded(

@@ -63,9 +63,9 @@ function provider(
 				precision: PRECISION[ref.entryType]
 			})
 		),
-		datasetNote: vi.fn((_dataset: string, entryType: string) =>
+		datasetNote: vi.fn((ref: ScaleRef) =>
 			Promise.resolve(
-				["temperature", "humidity", "dewpoint"].includes(entryType) ? SITING : "unavailable"
+				["temperature", "humidity", "dewpoint"].includes(ref.entryType) ? SITING : "unavailable"
 			)
 		)
 	};
@@ -163,7 +163,7 @@ describe("weatherStationsPlugin", () => {
 		expect(plugin.id).toBe("weather-stations");
 		expect(plugin.label).toBe("Weather Stations");
 		expect(plugin.selectable).toBe(false);
-		expect(plugin.tooltipOnTouch).not.toBe(false);
+		expect(plugin.tooltipOnTouch).toBe(true);
 		expect(plugin.tooltipShowsName).toBe(true);
 		expect(plugin.tooltip).toBeTypeOf("function");
 		expect(plugin.drawnAt).toBeTypeOf("function");
@@ -269,17 +269,15 @@ describe("weatherStationsPlugin", () => {
 		const meta = provider();
 		const { source } = await setup([station()], "temperature", meta);
 		expect(meta.datasetNote).toHaveBeenCalledWith(
-			"weather",
-			"temperature",
+			{ dataset: "weather", entryType: "temperature" },
 			expect.any(AbortSignal)
 		);
-		const first = meta.datasetNote.mock.calls[0][2] as AbortSignal;
+		const first = meta.datasetNote.mock.calls[0][1] as AbortSignal;
 		source.scale = refOf("humidity");
 		await settle();
 		expect(first.aborted).toBe(true);
 		expect(meta.datasetNote).toHaveBeenLastCalledWith(
-			"weather",
-			"humidity",
+			{ dataset: "weather", entryType: "humidity" },
 			expect.any(AbortSignal)
 		);
 	});

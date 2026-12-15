@@ -167,6 +167,7 @@ export class TodayOptions {
 		const weatherChanged = changed.includes("weatherStations");
 		if (weatherChanged && weatherOn) {
 			this.#weather.init().catch(() => {});
+			this.#weather.resumeAutoUpdate();
 			if (!map.plugins.some((p) => p.id === "weather-stations")) {
 				map.addPlugin(
 					weatherStationsPlugin({
@@ -177,6 +178,7 @@ export class TodayOptions {
 				);
 			}
 		} else if (weatherChanged) {
+			this.#weather.pauseAutoUpdate();
 			map.removePlugin("weather-stations");
 		}
 		if (

@@ -16,7 +16,10 @@ function provider(extra: Partial<MetadataProvider> = {}): MetadataProvider {
 	} as MetadataProvider;
 }
 
-/** Builds the row in an effect (as a host's $derived would), waits for the labels, returns the last result. */
+/**
+ * Builds the row in an effect (as a host's $derived would), waits for the labels, returns the last
+ * result.
+ */
 async function build(
 	metadata: MetadataProvider,
 	options?: Parameters<typeof weatherStationsOptions>[1],

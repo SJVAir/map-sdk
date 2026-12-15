@@ -38,6 +38,8 @@ import {
 	decodeRef,
 	NO_LEVEL,
 	staticSource,
+	WEATHER_DATASET,
+	weatherEntryType,
 	type FeatureRef,
 	type MessageKey,
 	type MessageParams,
@@ -554,6 +556,13 @@ describe("README examples", () => {
 		// On a change of the reading row: weather.setReading(String(values["weatherStations:reading"]))
 		weather.setReading("wind");
 		expect(weather.reading).toBe("wind");
+		// Off: pause polling; back on: resume it.
+		weather.pauseAutoUpdate();
+		weather.resumeAutoUpdate();
+		expect({ dataset: WEATHER_DATASET, entryType: weatherEntryType("wind") }).toEqual({
+			dataset: "weather",
+			entryType: "windspeed"
+		});
 		weather.dispose();
 		map.destroy();
 	});

@@ -20,7 +20,6 @@ export interface WeatherStationsOptionsOptions {
 /** The labels the metadata has answered, per map, so two maps never share. */
 interface Answers {
 	labels: SvelteMap<WeatherReading, string>;
-
 	asked: Set<WeatherReading>;
 }
 
@@ -36,7 +35,8 @@ function answersFor(map: MapContext): Answers {
 	$effect.root(() => {
 		created = make();
 	});
-	// A server compile never runs the root's callback: nothing is tracked there, so a plain one will do.
+	// A server compile never runs the root's callback: nothing is tracked there, so a plain one
+	// will do.
 	created ??= make();
 	answersByMap.set(map, created);
 	return created;

@@ -436,22 +436,31 @@ describe("default metadata: the weather dataset", () => {
 	it("datasetNote gives the siting text for the entry types it applies to", async () => {
 		getWeatherMeta.mockResolvedValue(weatherMeta());
 		const meta = createDefaultMetadata();
-		expect(await meta.datasetNote?.("weather", "temperature")).toBe(sitingNote.text);
-		expect(await meta.datasetNote?.("weather", "precipitation")).toBe("unavailable");
-		expect(await meta.datasetNote?.("air-quality", "temperature")).toBe("unavailable");
+		expect(await meta.datasetNote?.({ dataset: "weather", entryType: "temperature" })).toBe(
+			sitingNote.text
+		);
+		expect(await meta.datasetNote?.({ dataset: "weather", entryType: "precipitation" })).toBe(
+			"unavailable"
+		);
+		expect(await meta.datasetNote?.({ dataset: "air-quality", entryType: "temperature" })).toBe(
+			"unavailable"
+		);
 
 		getWeatherMeta.mockReset();
 		getWeatherMeta.mockRejectedValue(new Error("500"));
-		expect(await createDefaultMetadata().datasetNote?.("weather", "temperature")).toBe(
-			"unavailable"
-		);
+		expect(
+			await createDefaultMetadata().datasetNote?.({ dataset: "weather", entryType: "temperature" })
+		).toBe("unavailable");
 
 		getWeatherMeta.mockReset();
 		getWeatherMeta.mockResolvedValue(weatherMeta());
 		const controller = new AbortController();
 		controller.abort();
 		await expect(
-			createDefaultMetadata().datasetNote?.("weather", "temperature", controller.signal)
+			createDefaultMetadata().datasetNote?.(
+				{ dataset: "weather", entryType: "temperature" },
+				controller.signal
+			)
 		).rejects.toMatchObject({ name: "AbortError" });
 	});
 
@@ -459,7 +468,7 @@ describe("default metadata: the weather dataset", () => {
 		getWeatherMeta.mockResolvedValue(weatherMeta());
 		const meta = createDefaultMetadata();
 		await meta.scale({ dataset: "weather", entryType: "humidity" });
-		await meta.datasetNote?.("weather", "humidity");
+		await meta.datasetNote?.({ dataset: "weather", entryType: "humidity" });
 		expect(getWeatherMeta).toHaveBeenCalledTimes(1);
 	});
 });

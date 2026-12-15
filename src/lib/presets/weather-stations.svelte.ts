@@ -3,7 +3,7 @@ import type { LegendData, MapPlugin, PluginContext } from "../core/plugin.js";
 import { defaultMessages, type MessageKey, type MessageProvider } from "../data/messages.js";
 import type { MetadataProvider } from "../data/metadata.js";
 import { levelFor, NO_LEVEL } from "../data/scale.js";
-import type { Scale } from "../data/scale-types.js";
+import type { Scale, ScaleRef } from "../data/scale-types.js";
 import type { DataSource, WeatherStationProperties } from "../data/types.js";
 import type { WeatherReading } from "../data/weather.js";
 import { circle, strokeFor } from "../plugins/icons.js";
@@ -96,8 +96,6 @@ export function weatherStationsPlugin(options: WeatherStationsPluginOptions): Ma
 	const pluginId = options.id ?? "weather-stations";
 	const { source } = options;
 
-	/** Each drawn station's category, for `beside` (which has no scale): set by `category`. */
-	const categories = new WeakMap<WeatherStationProperties, string>();
 	/** The dataset's note per entry type once asked: null when none applies. */
 	let notes = $state.raw<Readonly<Record<string, string | null>>>({});
 	/** The running setup's messages; the defaults before setup. */
@@ -114,11 +112,7 @@ export function weatherStationsPlugin(options: WeatherStationsPluginOptions): Ma
 		legendDisplay: "blocks",
 		legendTitle: "entry-type",
 		icon: {
-			category(props, scale) {
-				const category = isArrow(props, scale) ? "arrow" : "round";
-				categories.set(props, category);
-				return category;
-			},
+			category: (props, scale) => (isArrow(props, scale) ? "arrow" : "round"),
 			draw: (category, color) =>
 				category === "arrow" ? arrow(color) : circle(color, BORDER_WIDTH),
 			size: ICON_SIZE,
@@ -129,7 +123,7 @@ export function weatherStationsPlugin(options: WeatherStationsPluginOptions): Ma
 		label: {
 			property: "value",
 			format: markerText,
-			beside: (props) => (categories.get(props) === "arrow" ? BESIDE_ARROW : null)
+			beside: (props, scale) => (isArrow(props, scale) ? BESIDE_ARROW : null)
 		},
 		tooltip: (item, props, env) =>
 			componentSnippet(WeatherStationTooltip, {
@@ -140,6 +134,7 @@ export function weatherStationsPlugin(options: WeatherStationsPluginOptions): Ma
 				format: env.format
 			})
 	});
+	plugin.tooltipOnTouch = true;
 
 	/** One note snippet per text, so a re-read legend hands back the same snippet. */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, not reactive
@@ -172,9 +167,8 @@ export function weatherStationsPlugin(options: WeatherStationsPluginOptions): Ma
 		ctx.effect(() => {
 			const ref = source.scale;
 			if (!ref || "levels" in ref || !metadata.datasetNote) return;
-			const { dataset, entryType } = ref;
 			const controller = new AbortController();
-			void askNote(metadata, dataset, entryType, controller.signal);
+			void askNote(metadata, ref, controller.signal);
 			return () => controller.abort();
 		});
 		return setup(ctx);
@@ -182,14 +176,13 @@ export function weatherStationsPlugin(options: WeatherStationsPluginOptions): Ma
 
 	async function askNote(
 		metadata: MetadataProvider,
-		dataset: string,
-		entryType: string,
+		ref: ScaleRef,
 		signal: AbortSignal
 	): Promise<void> {
 		try {
-			const note = await metadata.datasetNote!(dataset, entryType, signal);
+			const note = await metadata.datasetNote!(ref, signal);
 			if (signal.aborted) return;
-			notes = { ...notes, [entryType]: note === "unavailable" || !note.trim() ? null : note };
+			notes = { ...notes, [ref.entryType]: note === "unavailable" || !note.trim() ? null : note };
 		} catch {
 			// An abort or a failed provider: no note.
 		}

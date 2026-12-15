@@ -136,12 +136,14 @@ export interface PointsOptions<P extends MapFeatureProperties> {
 	 * Text on each marker from a numeric property: by default the value at the display precision
 	 * (`format` replaces it). None for a muted feature or one without a numeric value. On the marker
 	 * the text is black or white by its level's color; a feature `beside` gives an offset (in ems)
-	 * has it drawn off the marker in `--foreground` with a `--background` halo. Not with `count`.
+	 * has it drawn off the marker in `--foreground` with a `--background` halo. `beside` gets the
+	 * same resolved scale as `icon.category` (null while it resolves or when it is unavailable).
+	 * Not with `count`.
 	 */
 	label?: {
 		property: string;
 		format?(value: number, env: PointsTooltipEnv, props: P): string;
-		beside?(props: P): [number, number] | null;
+		beside?(props: P, scale: Scale | null): [number, number] | null;
 	};
 	/**
 	 * Turns each icon by a numeric property plus `offset` degrees (0 where it isn't a number),
@@ -484,7 +486,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 				if (icon?.muted) extra[MUTED_PROP] = muted;
 				if (options.sortKey) extra[SORT_KEY_PROP] = options.sortKey(props);
 				if (label) {
-					const beside = label.beside?.(props) ?? null;
+					const beside = label.beside?.(props, scale) ?? null;
 					extra[LABEL_PROP] = labelText(label, props, muted, env);
 					extra[LABEL_OFFSET_PROP] = beside ?? [0, 0];
 					extra[LABEL_BESIDE_PROP] = beside !== null;
