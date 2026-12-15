@@ -5,16 +5,20 @@ import {
 	hmsSmokePlugin,
 	monitorsOptions,
 	monitorsPlugin,
+	weatherStationsOptions,
+	weatherStationsPlugin,
 	settingsGroup,
 	type MapContext,
 	type OptionGroup,
-	type OptionValues
+	type OptionValues,
+	type WeatherReading
 } from "../src/lib/index.js";
 import type { DataSource, MonitorFeatureProperties } from "../src/lib/data/index.js";
 import type {
 	createHmsFireStore,
 	createHmsSmokeStore,
-	createMonitorsStore
+	createMonitorsStore,
+	createWeatherStationsStore
 } from "../src/lib/stores/index.js";
 import { ICONS } from "./toolbar-icons.js";
 
@@ -70,6 +74,7 @@ export class TodayOptions {
 	#monitors: MonitorsStore;
 	#smoke: ReturnType<typeof createHmsSmokeStore>;
 	#fire: ReturnType<typeof createHmsFireStore>;
+	#weather: ReturnType<typeof createWeatherStationsStore>;
 	#presets: ReturnType<typeof monitorsOptions>;
 	#filtered: FilteredMonitors;
 	#types = $derived.by(() => {
@@ -86,12 +91,14 @@ export class TodayOptions {
 			monitors: MonitorsStore;
 			smoke: ReturnType<typeof createHmsSmokeStore>;
 			fire: ReturnType<typeof createHmsFireStore>;
+			weather: ReturnType<typeof createWeatherStationsStore>;
 		}
 	) {
 		this.#map = map;
 		this.#monitors = stores.monitors;
 		this.#smoke = stores.smoke;
 		this.#fire = stores.fire;
+		this.#weather = stores.weather;
 		this.#presets = monitorsOptions(map);
 		this.#filtered = new FilteredMonitors(stores.monitors, () => this.values);
 	}
@@ -107,12 +114,13 @@ export class TodayOptions {
 			icons: { monitors: ICONS.monitors }
 		});
 		const fire = hmsOptions(this.#map, { icon: ICONS.fire });
+		const weather = weatherStationsOptions(this.#map, { icons: { row: ICONS.weather } });
 		const layers: OptionGroup = {
 			id: "layers",
 			label: this.#map.messages("mapsdk_options_layers"),
 			icon: ICONS.layers,
 			cluster: "options",
-			rows: [fire.row]
+			rows: [fire.row, weather.row]
 		};
 		const settings = settingsGroup(this.#map, {
 			icon: ICONS.settings,
@@ -134,6 +142,7 @@ export class TodayOptions {
 			...monitors.defaults,
 			pollutant: this.#monitors.entryType ?? "pm25",
 			...hmsOptions(this.#map).defaults,
+			...weatherStationsOptions(this.#map).defaults,
 			...settingsGroup(this.#map).defaults
 		};
 		this.defaults = defaults;
@@ -151,7 +160,32 @@ export class TodayOptions {
 		if (changed.includes("basemap") && typeof values.basemap === "string") {
 			map.basemap.select(values.basemap);
 		}
-		if (changed.includes("clustered") || !map.plugins.some((p) => p.id === "monitors")) {
+		if (changed.includes("weatherStations:reading")) {
+			this.#weather.setReading(values["weatherStations:reading"] as WeatherReading);
+		}
+		const weatherOn = values.weatherStations === true;
+		const weatherChanged = changed.includes("weatherStations");
+		if (weatherChanged && weatherOn) {
+			this.#weather.init().catch(() => {});
+			this.#weather.resumeAutoUpdate();
+			if (!map.plugins.some((p) => p.id === "weather-stations")) {
+				map.addPlugin(
+					weatherStationsPlugin({
+						source: this.#weather.dataSource,
+						layerLabel: "Weather stations",
+						id: "weather-stations"
+					})
+				);
+			}
+		} else if (weatherChanged) {
+			this.#weather.pauseAutoUpdate();
+			map.removePlugin("weather-stations");
+		}
+		if (
+			changed.includes("clustered") ||
+			(weatherChanged && weatherOn) ||
+			!map.plugins.some((p) => p.id === "monitors")
+		) {
 			map.removePlugin("monitors");
 			map.addPlugin(
 				monitorsPlugin({
@@ -162,7 +196,13 @@ export class TodayOptions {
 					selectedStyle: "enlarge",
 					clustered: values.clustered !== false
 				}),
-				{ selectionMode: "single" }
+				{
+					selectionMode: "single",
+					// Weather stations go on top; monitors sit just below them.
+					...(map.plugins.some((p) => p.id === "weather-stations")
+						? { before: "weather-stations" }
+						: {})
+				}
 			);
 		}
 		if (changed.includes("fireAndSmoke")) {

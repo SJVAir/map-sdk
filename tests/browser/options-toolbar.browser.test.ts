@@ -9,6 +9,7 @@ import { ToolbarState } from "../fixtures/options.svelte.js";
 import { parkPointer } from "./park-pointer.js";
 import { createFakeGl } from "../fixtures/fake-gl.js";
 import { settingsGroup } from "../../src/lib/options/presets.js";
+import { weatherStationsOptions } from "../../src/lib/options/weather-stations-options.svelte.js";
 
 const newMap = (): MapContext => createMap({ config: { maptilerKey: "test-key" } });
 
@@ -232,6 +233,40 @@ describe("OptionsToolbar, wide", () => {
 				.querySelector(".mapsdk-option-chevron")!
 				.classList.contains("mapsdk-option-chevron-closed")
 		).toBe(false);
+	});
+
+	it("a checkbox with a radio child: wide dropdown", async () => {
+		const { row, defaults } = weatherStationsOptions(newMap());
+		const state = new ToolbarState({
+			groups: [{ id: "layers", label: "Layers", rows: [row] }],
+			values: defaults,
+			defaults
+		});
+		await render(OptionsToolbarHost, { map: newMap(), state });
+		await trigger("Layers").click();
+		// Off: the radios stay hidden.
+		expect(document.querySelector('[role="radiogroup"]')).toBeNull();
+		await page.getByRole("checkbox", { name: "Weather Stations" }).click();
+		expect(state.calls.at(-1)?.changed).toEqual(["weatherStations"]);
+		await expect.element(page.getByRole("radio", { name: "Wind" })).toBeInTheDocument();
+		expect(page.getByRole("radio").elements()).toHaveLength(5);
+		// Drawn under the row, indented, inside the guide line.
+		const parent = page.getByRole("checkbox", { name: "Weather Stations" }).element();
+		const children = document.querySelector<HTMLElement>(".mapsdk-option-children")!;
+		expect(children.contains(page.getByRole("radio", { name: "Wind" }).element())).toBe(true);
+		expect(getComputedStyle(children).borderLeftWidth).toBe("1px");
+		const radio = page.getByRole("radio", { name: "Temperature" }).element();
+		expect(radio.getBoundingClientRect().left).toBeGreaterThan(parent.getBoundingClientRect().left);
+		expect(radio.getBoundingClientRect().top).toBeGreaterThan(
+			parent.getBoundingClientRect().bottom
+		);
+		await page.getByRole("radio", { name: "Wind" }).click();
+		expect(state.calls.at(-1)?.changed).toEqual(["weatherStations:reading"]);
+		expect(state.values["weatherStations:reading"]).toBe("wind");
+		await expect.element(page.getByRole("radio", { name: "Wind" })).toBeChecked();
+		// Off again: hidden.
+		await page.getByRole("checkbox", { name: "Weather Stations" }).click();
+		expect(document.querySelector('[role="radiogroup"]')).toBeNull();
 	});
 
 	it("a checkbox row without children has no chevron", async () => {

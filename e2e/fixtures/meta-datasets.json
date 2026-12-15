@@ -136,7 +136,8 @@
 				"source": "California Irrigation Management Information System (CIMIS)",
 				"license": "",
 				"geographies": ["monitor"],
-				"meta_url": "/api/2.0/monitors/meta/",
+				"monitor_types": ["cimis"],
+				"meta_url": "/api/2.0/monitors/weather/meta/",
 				"entry_types": [
 					{
 						"id": "dewpoint",

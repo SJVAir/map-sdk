@@ -19,3 +19,10 @@ export {
 	type CollocationSitesStore,
 	type CollocationSitesStoreOptions
 } from "./collocation-store.svelte.js";
+export {
+	createWeatherStationsStore,
+	type WeatherStationsStore,
+	type WeatherStationsStoreOptions
+} from "./weather-stations-store.svelte.js";
+export { WEATHER_READINGS, type WeatherReading } from "../data/weather.js";
+export type { WeatherStationProperties } from "../data/types.js";

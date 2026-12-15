@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { NO_LEVEL, levelFor, numericValue } from "../../../src/lib/data/scale.js";
-import { fireScale, heatScale, pm25Scale, smokeScale } from "../../fixtures/scales.js";
+import {
+	fireScale,
+	heatScale,
+	pm25Scale,
+	smokeScale,
+	temperatureScale
+} from "../../fixtures/scales.js";
 
 function keyOf(value: Parameters<typeof levelFor>[0], scale = pm25Scale) {
 	const level = levelFor(value, scale);
@@ -17,6 +23,12 @@ describe("levelFor", () => {
 		expect(keyOf(9.1)).toBe("moderate");
 		expect(keyOf(35.5)).toBe("unhealthy_sensitive");
 		expect(keyOf(10, fireScale)).toBe("md");
+	});
+
+	it("reads a level with no min as unbounded below", () => {
+		expect(keyOf(0, temperatureScale)).toBe("freezing");
+		expect(keyOf(-40, temperatureScale)).toBe("freezing");
+		expect(keyOf(32, temperatureScale)).toBe("cold");
 	});
 
 	it("uses the top level for large values", () => {

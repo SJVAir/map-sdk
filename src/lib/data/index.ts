@@ -7,3 +7,4 @@ export * from "./static-source.js";
 export * from "./messages.js";
 export * from "./format.js";
 export * from "./metadata.js";
+export * from "./weather.js";

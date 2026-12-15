@@ -11,7 +11,15 @@ import {
 	readableTextExpression,
 	themeColors
 } from "../../../src/lib/plugins/style.js";
-import { burnScale, fireScale, heatScale, pm25Scale, smokeScale } from "../../fixtures/scales.js";
+import {
+	burnScale,
+	dewpointScale,
+	fireScale,
+	heatScale,
+	pm25Scale,
+	smokeScale,
+	temperatureScale
+} from "../../fixtures/scales.js";
 
 const NEUTRAL = "#888888";
 
@@ -156,6 +164,89 @@ describe("colorExpression", () => {
 		};
 		const rexpr = colorExpression(range, "value", NEUTRAL);
 		expect(colorOf(rexpr, 3)).toBe(colorOf(["literal", NEUTRAL], undefined));
+	});
+});
+
+describe("range lookups with a level unbounded below", () => {
+	it("keeps existing scales' expressions exactly as they were (first level from 0)", () => {
+		// Written out by hand: what rangeStep built before min-null levels were handled.
+		expect(colorExpression(pm25Scale, "value", NEUTRAL)).toEqual([
+			"step",
+			numericValue,
+			NEUTRAL,
+			0,
+			"#00e400",
+			9.1,
+			"#ffff00",
+			35.5,
+			"#ff7e00",
+			55.5,
+			"#ff0000",
+			125.5,
+			"#8f3f97",
+			225.5,
+			"#7e0023"
+		]);
+		expect(levelKeyExpression(fireScale, "value")).toEqual([
+			"step",
+			numericValue,
+			"",
+			0,
+			"sm",
+			10,
+			"md",
+			50,
+			"lg",
+			150,
+			"xl",
+			350,
+			"xxl"
+		]);
+	});
+
+	it("colours a value below the first bound by the min-null level, like levelFor", () => {
+		const expr = colorExpression(temperatureScale, "value", NEUTRAL);
+		const freezing = colorOf(["literal", "#4c6edb"], undefined);
+		for (const v of [-5, -1, 0, 31.9, "-5"]) {
+			expect((levelFor(v, temperatureScale) as { key: string }).key).toBe("freezing");
+			expect(colorOf(expr, v), String(v)).toBe(freezing);
+		}
+		expect(colorOf(expr, 32)).toBe(colorOf(["literal", "#6fa8dc"], undefined));
+		expect(colorOf(expr, 110)).toBe(colorOf(["literal", "#a50026"], undefined));
+		const dew = levelKeyExpression(dewpointScale, "value");
+		expect(evaluate(dew, -5, "string")).toBe("very-dry");
+		expect(evaluate(dew, 40, "string")).toBe("comfortable");
+	});
+
+	it("a missing or non-numeric value stays neutral, not the lowest band", () => {
+		const expr = colorExpression(temperatureScale, "value", NEUTRAL);
+		const neutral = colorOf(["literal", NEUTRAL], undefined);
+		for (const v of [null, undefined, "", " ", "abc", true, [5]]) {
+			expect(colorOf(expr, v), String(v)).toBe(neutral);
+		}
+		expect(evaluate(levelKeyExpression(temperatureScale, "value"), null, "string")).toBe("");
+	});
+
+	it("a level below MISSING_VALUE's -1 still leaves missing values neutral", () => {
+		const negative = {
+			...fireScale,
+			levels: [
+				{ ...fireScale.levels[0], min: -40, max: 0 },
+				{ ...fireScale.levels[1], min: 0, max: null }
+			]
+		};
+		const expr = colorExpression(negative, "value", NEUTRAL);
+		expect(colorOf(expr, -5)).toBe(colorOf(["literal", "#FFD700"], undefined));
+		expect(colorOf(expr, -1)).toBe(colorOf(["literal", "#FFD700"], undefined));
+		expect(colorOf(expr, null)).toBe(colorOf(["literal", NEUTRAL], undefined));
+	});
+
+	it("a lone min-null level covers everything below its max", () => {
+		const below = { ...fireScale, levels: [{ ...fireScale.levels[0], min: null, max: 10 }] };
+		const expr = levelKeyExpression(below, "value");
+		expect(evaluate(expr, -100, "string")).toBe("sm");
+		expect(evaluate(expr, 10, "string")).toBe("");
+		expect(evaluate(expr, null, "string")).toBe("");
 	});
 });
 

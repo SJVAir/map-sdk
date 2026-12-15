@@ -21,6 +21,8 @@ import {
 	schoolsPlugin,
 	shapesLens,
 	shapesPlugin,
+	weatherStationsOptions,
+	weatherStationsPlugin,
 	withCrosshair
 } from "../../src/lib/index.js";
 import type {
@@ -36,6 +38,8 @@ import {
 	decodeRef,
 	NO_LEVEL,
 	staticSource,
+	WEATHER_DATASET,
+	weatherEntryType,
 	type FeatureRef,
 	type MessageKey,
 	type MessageParams,
@@ -47,7 +51,8 @@ import {
 	createCollocationSitesStore,
 	createHmsFireStore,
 	createHmsSmokeStore,
-	createMonitorsStore
+	createMonitorsStore,
+	createWeatherStationsStore
 } from "../../src/lib/stores/index.js";
 import type { FeatureCollection, Point } from "geojson";
 
@@ -533,6 +538,32 @@ describe("README examples", () => {
 		});
 		map.pickFromList("schools", "feature:s1", false);
 		expect(seen).toEqual(["10621666006068"]);
+		map.destroy();
+	});
+
+	it("weather stations: the store, the plugin and the toolbar row", () => {
+		const map = createMap({ config: { maptilerKey: "your-maptiler-key" } });
+		const weather = createWeatherStationsStore();
+		const plugin = weatherStationsPlugin({
+			source: weather.dataSource,
+			layerLabel: "Weather stations"
+		});
+		map.addPlugin(plugin);
+		const { row, defaults } = weatherStationsOptions(map);
+		expect(plugin.id).toBe("weather-stations");
+		expect(row.id).toBe("weatherStations");
+		expect(defaults).toEqual({ weatherStations: false, "weatherStations:reading": "temperature" });
+		// On a change of the reading row: weather.setReading(String(values["weatherStations:reading"]))
+		weather.setReading("wind");
+		expect(weather.reading).toBe("wind");
+		// Off: pause polling; back on: resume it.
+		weather.pauseAutoUpdate();
+		weather.resumeAutoUpdate();
+		expect({ dataset: WEATHER_DATASET, entryType: weatherEntryType("wind") }).toEqual({
+			dataset: "weather",
+			entryType: "windspeed"
+		});
+		weather.dispose();
 		map.destroy();
 	});
 

@@ -15,7 +15,8 @@ export function numericValue(value: number | string | null | undefined): number 
 
 /**
  * Find the level a value falls in. Range levels are half-open, [min, max), and a null max
- * is unbounded. Numeric strings are coerced for range scales only.
+ * is unbounded above and a null min (with a max) unbounded below. Numeric strings are coerced
+ * for range scales only.
  */
 export function levelFor(
 	value: number | string | null | undefined,
@@ -32,7 +33,10 @@ export function levelFor(
 
 	return (
 		scale.levels.find(
-			(level) => level.min !== null && n >= level.min && (level.max == null || n < level.max)
+			(level) =>
+				(level.min !== null || level.max != null) &&
+				(level.min === null || n >= level.min) &&
+				(level.max == null || n < level.max)
 		) ?? NO_LEVEL
 	);
 }

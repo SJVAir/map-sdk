@@ -1,5 +1,6 @@
 import type { FeatureCollection, Geometry } from "geojson";
 import type { Scale, ScaleRef } from "./scale-types.js";
+import type { WeatherReading } from "./weather.js";
 
 export type FeatureRef =
 	| { kind: "monitor"; id: string }
@@ -20,6 +21,20 @@ export interface MapFeatureProperties {
 export interface FireFeatureProperties extends MapFeatureProperties {
 	/** Set on a group: how many detections it averages. Absent on a single detection. */
 	count?: number;
+}
+
+/** A weather station on the map: its latest value of the chosen reading. */
+export interface WeatherStationProperties extends MapFeatureProperties {
+	id: string;
+	/** The station's device type, from the server. */
+	device: string;
+	value: number | null;
+	/** Wind direction in degrees (set for the wind reading), else null. */
+	direction: number | null;
+	/** When the reading was taken (ISO 8601), or null. */
+	timestamp: string | null;
+	isActive: boolean;
+	reading: WeatherReading;
 }
 
 /** A monitor on the map: what the monitors preset draws and its tooltips show. */

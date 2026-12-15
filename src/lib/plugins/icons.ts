@@ -7,7 +7,7 @@ import { darken } from "color2k";
  * A slightly darker stroke for a fill color. color2k throws on an empty or unparseable color
  * (monitor-map crashed on `darken("")`), so those keep the color itself.
  */
-function strokeFor(color: string): string {
+export function strokeFor(color: string): string {
 	try {
 		return darken(color, 0.1);
 	} catch {

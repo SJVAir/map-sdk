@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Where this fits
 
-map-sdk is the shared map library of the SJVAir apps: the data-dashboard's Map widget and monitor-map
-are built on it, and the mobile app uses it through monitor-map. Each milestone's and feature's spec
-and plan are in `docs/superpowers/specs/` and `plans/`.
+map-sdk is the shared map library of the SJVAir apps: the data-dashboard's Map widget and
+monitor-map are built on it, and the mobile app uses it through monitor-map. Each milestone's and
+feature's spec and plan are in `docs/superpowers/specs/` and `plans/`.
 
-- **`DEFERRED.md` holds this repo's deferred work.** Search it for due triggers before starting work, and
-  record every deferral there in the change that defers it, with the date, why, and a revisit trigger.
-- **`docs/working-notes.md`** has the testing, MapLibre, touch, lens and release lessons. Read the parts
-  your change touches.
+- **`DEFERRED.md` holds this repo's deferred work.** Search it for due triggers before starting
+  work, and record every deferral there in the change that defers it, with the date, why, and a
+  revisit trigger.
+- **`docs/working-notes.md`** has the testing, MapLibre, touch, lens and release lessons. Read the
+  parts your change touches.
 
 Rules that cross repos:
 
@@ -89,17 +90,25 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   state, and every source/layer id is namespaced `${mapUid}:${pluginId}:${local}`.
 - **Data** (`src/lib/data/`, entry `./data`): types (`DataSource`, `FeatureRef`,
   `SpatialSelection`, `FireFeatureProperties`), `Scale` helpers (`levelFor`, `NO_LEVEL`), refs,
-  selection rules, `staticSource`, and the three providers (`metadata`, `messages`, `format`) with
-  defaults (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific).
+  selection rules, `staticSource`, `WEATHER_DATASET` and `weatherEntryType`, and the three
+  providers (`metadata` (optional `datasetNote(ref)`), `messages`, `format`) with defaults
+  (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific).
   `messages/en.json` holds every `mapsdk_*` UI string.
 - **Stores** (`src/lib/stores/`, entry `./stores`): `createMonitorsStore()` (live monitors list and
   readings with polling, `meta`), `createHmsSmokeStore`, `createHmsFireStore`, and
-  `createCollocationSitesStore`, the last three on the shared `load-once` core. Each exposes a
+  `createCollocationSitesStore`, the last three on the shared `load-once` core, and
+  `createWeatherStationsStore` (`weather-stations-store.svelte.ts`: one reading at a time with
+  `setReading`, which blanks the markers and refetches; stations from `getMonitors` with
+  `dataset: "weather"`, the monitor types from the dataset catalog, values from the bulk daily open
+  summaries; `temperature_f`/`dew_point_f` keys; an empty or failed first load is `unavailable`,
+  reason `weather-data`). Each exposes a
   `dataSource`. `cleanFires` is exported from here.
 - **Plugins** (`src/lib/plugins/`): the general `pointsPlugin` (icons, clusters; `selectedStyle`,
   `icon.mutedColor`, `zoomRange`, `legendDisplay`, `legendTitle`, `detail` for features with no
   level, `truncateValues` to cut values off instead of rounding, `marksPlaces` for `drawnAt`,
-  answers per point refreshed at the map's `idle`; `tooltipOnTouch`; `count` numbers circle
+  answers per point refreshed at the map's `idle`; `tooltipOnTouch`; `label` (a number on each
+  marker, `beside(props, scale)` for an offset) and `rotate` (icon angle from a property);
+  `icon.category(props, scale)`; `count` numbers circle
   markers and sums them in clusters as `mapsdk:count`; the number is black or white by the
   level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`)) and
   `shapesPlugin` (`zoomRange` from `zoom-range.svelte.ts`, shared with points; out of range it
@@ -140,7 +149,10 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `school-icons.ts`'s school-house badges with Lucide's `school`/`baby` paths (ISC) and
   school-house count bubbles, `SchoolTooltip` and `SchoolClusterTooltip`, a `symbols` legend with
   one row per badge, labels from `locationTypeLabel`, never selectable, `marksPlaces`), and
-  `groupFires`, with the monitor, cluster (its "within a X mi² area" line from `cluster-area.ts`'s
+  `weatherStationsPlugin` (`weather-stations.svelte.ts`: arrows for wind with `wind-direction.ts`,
+  value text markers, `WeatherStationTooltip`, inactive stations in `MONITOR_INACTIVE_COLOR`, the
+  siting note from `datasetNote`, a legend note and an unavailable message), and `groupFires`,
+  with the monitor, cluster (its "within a X mi² area" line from `cluster-area.ts`'s
   convex hull), collocation (`CollocationTooltip`), and fire (`FireTooltip`, the reading box)
   tooltips. Smoke takes no hover. Presets never fetch.
 - **Options** (`src/lib/options/`): `OptionsToolbar` (monitor-map 5.0's toolbar, shared): plain
@@ -159,7 +171,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   (`basemapOptions`, `settingsGroup`, `hmsOptions`, `schoolsOptions`) and
   `monitors-options.svelte.ts` (`monitorsOptions(map)`: Pollutant and Monitors from the
   `MetadataProvider`'s optional `monitorGroups`/`monitorTypeGroup`/`monitorTypeReports`/
-  `entryTypeHelp`, into per-map `$state`). Rows bound to `basemapKey` show `map.basemap.current`.
+  `entryTypeHelp`, into per-map `$state`) and `weather-stations-options.svelte.ts`
+  (`weatherStationsOptions(map)`: a checkbox with a reading radio, labels cached per map in a
+  `WeakMap`, so call it in a `$derived`). Rows bound to `basemapKey` show `map.basemap.current`.
 - **View** (`src/lib/view/`): `MapView.svelte` creates the GL map (`create-gl-map.ts`: per-map key
   through `transformRequest`, theme watching, `active` releases WebGL). Props include `controls`
   (`"mapsdk"` | `"engine"` | `"none"`), `selectionBar`, `tooltip` (`"pinned"` | `"pointer"`), `card`
@@ -206,7 +220,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `--focus-area*` tokens override but which never fall back to theme tokens (the basemap under
   them doesn't follow the theme). And (2026-11-12) the school markers: `--school-marker` `#5a6b7b`
   and `--child-care-marker` `#15747c`, fixed fallbacks too, with the badges' white outline and
-  glyph and the bubbles' white count.
+  glyph and the bubbles' white count. And (2026-12-14) inactive weather stations use the inactive
+  monitors' `#969696` (`MONITOR_INACTIVE_COLOR`).
 - No hardcoded labels, units, breakpoints, colors, or scales: they come from a `Scale` or the
   metadata provider. Every UI string is a `mapsdk_*` message key in `en.json`; no concatenated
   sentences. Dates and times are formatted in America/Los_Angeles through the `format` provider.
@@ -263,6 +278,8 @@ one release does not carry forward to the next, even later in the same session o
 next step of a task already in progress (e.g. bumping a dependency and then "finishing" by
 releasing it). Always stop and ask first, and wait for an explicit yes. The same goes for pushing
 and tagging.
+
+**No PR just for a version bump.** The bump goes in the PR that carries the work.
 
 The workflow publishes with npm trusted publishing (OIDC, `--provenance`, no token secret), like
 monitor-map. npm only allows a trusted publisher on a package that already exists, so the first

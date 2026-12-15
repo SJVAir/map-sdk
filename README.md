@@ -19,7 +19,7 @@ JSR and installed through npm's JSR registry as an alias:
 ```json
 {
 	"dependencies": {
-		"@sjvair/sdk": "npm:@jsr/sjvair__sdk@^5.0.0"
+		"@sjvair/sdk": "npm:@jsr/sjvair__sdk@^5.1.0"
 	}
 }
 ```
@@ -566,6 +566,52 @@ map.on("featureclick", (e) => {
 
 The badges' glyphs are Lucide's `school` and `baby` icons (lucide.dev, ISC license).
 
+### Weather stations
+
+`weatherStationsPlugin({ id?, source, layerLabel })` draws the SJVAir network's weather stations
+(`@sjvair/sdk` 5.1.0's `weather` dataset), coloured by one reading at a time: temperature, humidity,
+dew point, wind or precipitation. Each marker carries the value as text, wind's as an arrow that
+points the way the wind blows with its speed beside it. A station with no recent reading is drawn
+in the inactive grey. The stations are listed and have a tooltip laid out as a monitor's: the
+reading's name, value and units in the level-coloured box, and beside it when it was read, the
+station's name, the level, for wind the compass direction and for precipitation "Since midnight",
+and how long ago. They are never selectable. Scales, levels, units and
+the siting note all come from the metadata provider (the default reads `getWeatherMeta`).
+
+- **`createWeatherStationsStore({ pollIntervalMs? })`** (from `@sjvair/map-sdk/stores`) loads the
+  stations and the chosen reading's latest values, polling every 10 minutes by default. It has
+  the monitors store's `init({ signal? })`, `pauseAutoUpdate()`, `resumeAutoUpdate()`, `status`,
+  `initialized`, `dataSource` and `dispose()`, plus `reading` and `setReading(reading)`.
+  `setReading` blanks the markers at once, so they never show the previous reading's numbers, and
+  fetches the new one. A failed load, or a server with no weather stations, leaves the status
+  `{ state: "unavailable", reason: "weather-data" }` and the legend says so; polling tries again.
+- **`WEATHER_READINGS`** is `["temperature", "humidity", "dewpoint", "wind", "precipitation"]`
+  (`WeatherReading`).
+- **`weatherStationsOptions(map, { key?, readingKey?, icons? })`** gives the toolbar row, a checkbox
+  (`weatherStations`, off by default) with a radio child choosing the reading
+  (`weatherStations:reading`, `"temperature"` by default), and the `defaults` for both keys. Call it
+  in a `$derived`, like `monitorsOptions(...).groups()`.
+- **`WEATHER_DATASET`** (`"weather"`, the catalog dataset id) and **`weatherEntryType(reading)`**
+  (the entry type a reading is stored under: `"windspeed"` for wind, else the reading itself) come
+  from `@sjvair/map-sdk/data`, for a host building a `ScaleRef` or asking the metadata provider.
+
+```ts
+import { createMap, weatherStationsOptions, weatherStationsPlugin } from "@sjvair/map-sdk";
+import { createWeatherStationsStore } from "@sjvair/map-sdk/stores";
+
+const map = createMap({ config: { maptilerKey: "…" } });
+const weather = createWeatherStationsStore();
+await weather.init();
+map.addPlugin(
+	weatherStationsPlugin({ source: weather.dataSource, layerLabel: "Weather stations" })
+);
+
+// Layers group: values["weatherStations"] shows it, values["weatherStations:reading"] picks it.
+const { row, defaults } = weatherStationsOptions(map);
+// onchange: weather.setReading(String(values["weatherStations:reading"]) as WeatherReading)
+// and, when the row is turned off, weather.pauseAutoUpdate(); back on, weather.resumeAutoUpdate().
+```
+
 ### The options toolbar
 
 `OptionsToolbar` is monitor-map 5.0's toolbar, shared: the same groups (Pollutant, Monitors,
@@ -626,6 +672,8 @@ hasInside?, collocation?, none?, icons?, keys?, cluster? })`: monitor-map's Poll
   calls `onchange`; listen on `map.basemap.onFallback(id => …)` if you want to save it.
 - `hmsOptions(map)` (Fire & Smoke, `fireAndSmoke`) and `schoolsOptions(map)` (Schools & Child
   Care, `schools`) give one row each for your Layers group.
+- `weatherStationsOptions(map, { key?, readingKey?, icons? })` (Weather Stations, `weatherStations`
+  with a reading radio, see "Weather stations") gives the row and its `defaults`.
 
 ```svelte
 <script lang="ts">
@@ -881,6 +929,21 @@ const windPlugin: MapPlugin = {
 };
 ```
 
+`pointsPlugin` can put text on each marker and turn icons:
+
+- `label: { property, format?, beside? }` draws a number from a numeric property (at the display
+  precision, or what `format(value, env, props)` returns), none for a muted feature or one with no
+  numeric value. On the marker it is black or white by the level's colour; `beside(props, scale)`
+  returns an offset in ems (or `null`) that draws it beside the marker in `--foreground` with a
+  `--background` halo instead. It gets the same resolved scale as `icon.category` (`null` while
+  it resolves or when unavailable). Not with `count`.
+- `rotate: { property, offset? }` turns each icon by a numeric property plus `offset` degrees,
+  aligned to the map. Icon markers only.
+- `icon.category(props, scale)` now receives the resolved scale (`null` while it resolves or when
+  unavailable), so a marker can depend on its level.
+
+Without them the plugin adds exactly the layers it did.
+
 The root entry exports the types a plugin needs (`MapPlugin`, `PluginContext`, `FeatureHit`,
 `FeatureListItem`, `LegendData`, `Providers`, `GlMapLike`, `CustomLayerInterface`,
 `LayerSpecWithoutId`, `ThemeColors`, `ClusterLayers`, `ClusterLayerArgs`, `BlockingClick`,
@@ -1011,10 +1074,12 @@ from:
   `order`), `monitorTypeGroup(type)` (a group key), `monitorTypeReports(type, entryType)` (the
   metadata's `published`), and `entryTypeHelp(ref)` (its `description`); without them the rows
   are one flat list with no help text. The default reads the SJVAir API
-  through `@sjvair/sdk`. `monitorTypeInterval(type)` is an
-  optional method returning how often a monitor type reports (e.g. `"2 min"`); the monitor
-  tooltip shows "(2 min avg)" under the entry-type label when it exists, and omits the note when a
-  host's provider lacks it.
+  through `@sjvair/sdk`. `datasetNote(ref, signal?)` is an optional method giving a dataset's
+  note for a `ScaleRef`'s entry type (the default's weather siting note, from `getWeatherMeta`),
+  or `"unavailable"` when none applies; the weather stations legend shows it under the scale.
+  `monitorTypeInterval(type)` is an optional method returning how often a monitor type reports
+  (e.g. `"2 min"`); the monitor tooltip shows "(2 min avg)" under the entry-type label when it
+  exists, and omits the note when a host's provider lacks it.
 - `messages`: `(key, params) => string`. The default is the English catalog,
   `@sjvair/map-sdk/messages/en.json`, with `{name}`-style parameters and `_one`/`_other` plurals
   selected by `count`.
@@ -1043,9 +1108,9 @@ maps it to its own plural form. Layer names (`layerLabel`) are passed already tr
 ## Examples are checked
 
 `tests/unit/readme-examples.test.ts` repeats the TypeScript examples above (the map setup, plain
-GeoJSON, writing a plugin, selection, the options toolbar's presets, and a message provider) against the real exports: `npm run
-check` type-checks them and `npm test` runs them. The Svelte markup isn't mounted there. Update
-it with the README.
+GeoJSON, writing a plugin, selection, weather stations, the options toolbar's presets, and a
+message provider) against the real exports: `npm run check` type-checks them and `npm test` runs
+them. The Svelte markup isn't mounted there. Update it with the README.
 
 ## Demo and the local stack
 
@@ -1063,6 +1128,36 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.1.0
+
+- **Weather stations.** `createWeatherStationsStore` (`@sjvair/map-sdk/stores`),
+  `weatherStationsPlugin`, `weatherStationsOptions` and `WEATHER_READINGS` (see "Weather
+  stations"). The default metadata provider knows the `weather` dataset: its scales, labels and
+  siting notes.
+- **`pointsPlugin`** takes `label` (with `beside(props, scale)`) and `rotate`, and `icon.category`
+  is called as `category(props, scale)`. Without them it adds exactly the layers it did.
+- **`MetadataProvider.datasetNote(ref, signal?)`** is a new optional method, taking a `ScaleRef`
+  like `scale`, `entryType` and `entryTypeHelp`.
+- **`WEATHER_DATASET`** and **`weatherEntryType(reading)`** are exported from
+  `@sjvair/map-sdk/data`.
+- **Fix:** `levelFor` and the range colour step now treat a level with no lower bound as unbounded
+  below. It only affects a scale that has such a level (the weather scales' "Freezing").
+- **New message keys:** `mapsdk_options_weather_stations`, `mapsdk_weather_reading_temperature`,
+  `mapsdk_weather_reading_humidity`, `mapsdk_weather_reading_dewpoint`,
+  `mapsdk_weather_reading_wind`, `mapsdk_weather_reading_precipitation`,
+  `mapsdk_weather_value`, `mapsdk_weather_since_midnight`, `mapsdk_weather_no_recent_reading`,
+  `mapsdk_weather_wind_from_n`, `_ne`, `_e`, `_se`, `_s`, `_sw`,
+  `_w` and `_nw` (each `mapsdk_weather_wind_from_*`), `mapsdk_weather_unavailable`,
+  `mapsdk_weather_legend_wind_note`, `mapsdk_weather_marker_temperature`,
+  `mapsdk_weather_marker_dewpoint`, `mapsdk_weather_marker_humidity` and
+  `mapsdk_weather_marker_precipitation`. A host that supplies a full message table must add these
+  keys.
+- **Wording:** the monitor tooltip's age line (`mapsdk_monitor_updated`) reads "Updated 2 hours
+  ago", not "Last updated 2 hours ago". The weather station tooltip uses the same line.
+- **Requires `@sjvair/sdk` 5.1.0 or later** (the peer range is `^5.1.0`). 5.1.0 is additive, so a
+  host on 5.0 upgrades without code changes.
+- Nothing removed.
 
 ### 1.0.0
 

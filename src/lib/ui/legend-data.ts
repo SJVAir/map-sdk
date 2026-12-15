@@ -2,7 +2,7 @@ import { mix } from "color2k";
 import type { Snippet } from "svelte";
 import type { LegendData } from "../core/plugin.js";
 import type { FormatProvider } from "../data/format.js";
-import type { ScaleRef } from "../data/scale-types.js";
+import type { Level, ScaleRef } from "../data/scale-types.js";
 import type { DataStatus } from "../data/types.js";
 
 export type LegendBar =
@@ -43,32 +43,67 @@ export type LegendEntry =
 	  }
 	| { kind: "status"; pluginId: string; layer: string; status: DataStatus; note?: Snippet };
 
+/** The most decimals a level bound is shown with. */
+const MAX_TICK_DECIMALS = 4;
+
+/** How many decimals a number is written with (0 for an integer), capped. */
+function decimalsOf(n: number): number {
+	for (let d = 0; d < MAX_TICK_DECIMALS; d++) {
+		if (Math.abs(Math.round(n * 10 ** d) - n * 10 ** d) < 1e-9) return d;
+	}
+	return MAX_TICK_DECIMALS;
+}
+
+/** `n` rounded down to `d` decimals, tolerant of binary fractions (0.29 * 100 is 28.999…). */
+function floorTo(n: number, d: number): number {
+	const f = 10 ** d;
+	return Math.floor(n * f + 1e-9) / f;
+}
+
+/**
+ * The levels' lower bounds as tick text ("" for an unbounded one): rounded down to whole numbers
+ * (PM2.5's 9.1 reads "9"), unless that makes two bounds read the same, as precipitation's 0, 0.01
+ * and 0.10 would; then the fewest decimals, up to the bounds' own, that keep them apart.
+ */
+function boundTicks(levels: readonly Level[], format: FormatProvider): string[] {
+	const mins = levels.map((level) => level.min);
+	const bounded = mins.filter((min): min is number => min !== null);
+	const most = Math.max(0, ...bounded.map(decimalsOf));
+	let decimals = 0;
+	while (
+		decimals < most &&
+		new Set(bounded.map((min) => floorTo(min, decimals))).size < new Set(bounded).size
+	) {
+		decimals++;
+	}
+	const options = { minimumFractionDigits: decimals, maximumFractionDigits: decimals };
+	return mins.map((min) => (min === null ? "" : format.number(floorTo(min, decimals), options)));
+}
+
 /** One legend section from a plugin's legend data; null for status-only data or no levels. */
 export function legendSection(data: LegendData, format: FormatProvider): LegendSection | null {
 	if (!("scale" in data)) return null;
 	const { scale } = data;
 	if (scale.levels.length === 0) return null;
+	const ticks = scale.kind === "range" ? boundTicks(scale.levels, format) : [];
 	const bar: LegendBar =
 		scale.kind === "range" && data.display !== "blocks"
 			? {
 					kind: "gradient",
-					stops: scale.levels.map((level) => ({
+					stops: scale.levels.map((level, i) => ({
 						color: level.color ?? "",
 						label: level.label,
-						tick: level.min === null ? "" : format.number(Math.floor(level.min))
+						tick: ticks[i]
 					}))
 				}
 			: {
 					kind: "blocks",
-					blocks: scale.levels.map((level) => ({
+					blocks: scale.levels.map((level, i) => ({
 						color: level.color ?? "",
 						opacity: level.opacity,
 						label: level.label,
 						// A range scale's lower bound, for screen readers; categories have none.
-						tick:
-							scale.kind === "range" && level.min !== null
-								? format.number(Math.floor(level.min))
-								: ""
+						tick: ticks[i] ?? ""
 					}))
 				};
 	return {

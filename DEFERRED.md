@@ -59,6 +59,22 @@ Set on 2026-11-25 by the user: none of these blocked 1.0.0.
 
 ## Layers and data
 
+- **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
+  asked for. **Revisit** on request.
+
+- **Weather metadata is fetched twice per load.** _Deferred 2026-12-14 (weather stations final
+  review)._ The weather stations store and the default metadata provider each fetch
+  `monitors/weather/meta/` and `meta/datasets/` on their own, so a load makes two requests to
+  each. If only the provider's fetch fails, its scale resolver caches `"unavailable"` for that
+  `ScaleRef` until the page reloads, while the store's stations draw. Why: rare, since both hit
+  the same endpoint at the same moment. **Revisit if** users report a legend stuck on
+  "unavailable", or when a shared metadata cache lands.
+
+- **A `label.font` option for `pointsPlugin`.** _Deferred 2026-12-14 (weather stations final
+  review)._ Marker labels use the MapTiler basemaps' `["Roboto Bold", "Noto Sans Bold"]`, so a host
+  on a non-MapTiler basemap whose glyphs lack those fonts gets no label text. Why: every host uses
+  MapTiler's basemaps today. **Revisit when** a host uses another basemap.
+
 - **Monitor readings round in the list but are cut off in the tooltip.** _Deferred 2026-11-08 (#15;
   the user chose to fix fire only)._ The monitor tooltip cuts its reading to a whole number, as
   sjvair.com's map does, while the feature list and its accessible names round to the metadata's

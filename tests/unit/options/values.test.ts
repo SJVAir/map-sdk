@@ -97,6 +97,19 @@ describe("applyReset", () => {
 	it("at the defaults already, changes nothing", () => {
 		expect(applyReset({ a: true }, { a: true }).changed).toEqual([]);
 	});
+
+	it("reset puts the weather row's defaults back as one change", () => {
+		const result = applyReset(
+			{ weatherStations: false, "weatherStations:reading": "temperature" },
+			{ weatherStations: true, "weatherStations:reading": "wind", other: 1 as never }
+		);
+		expect(result.changed).toEqual(["weatherStations", "weatherStations:reading"]);
+		expect(result.values).toEqual({
+			weatherStations: false,
+			"weatherStations:reading": "temperature",
+			other: 1
+		});
+	});
 });
 
 describe("choiceFor", () => {
