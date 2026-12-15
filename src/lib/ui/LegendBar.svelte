@@ -99,11 +99,7 @@
 			<ul class="mapsdk-legend-items text-xs">
 				{#each items as item, i (i)}
 					<li>
-						{#if swatch === "outline"}
-							<span class="mapsdk-legend-swatch-outline" style:border-color={item.color}></span>
-						{:else}
-							<span class="mapsdk-legend-swatch" style:background={item.color}></span>
-						{/if}
+						<span class="mapsdk-legend-swatch" style:background={item.color}></span>
 						<span>{item.label}</span>
 						{#if item.threshold}<span class="mapsdk-legend-threshold">{item.threshold}</span>{/if}
 					</li>
