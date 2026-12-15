@@ -249,7 +249,13 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 			hosted && "scale" in hosted && options.legendDisplay
 				? { ...hosted, display: options.legendDisplay }
 				: hosted;
-		if (!outlineNoFigure || !data || !("scale" in data)) return data;
+		if (!data || !("scale" in data)) return data;
+		if (outlineStyle) return withNoFigure({ ...data, swatch: "outline" });
+		if (!outlineNoFigure) return data;
+		return withNoFigure(data);
+	};
+	const withNoFigure = (data: LegendData): LegendData => {
+		if (!("scale" in data) || !outlineNoFigure) return data;
 		const { scale } = data;
 		// Lines are never drawn as outlines, so they never add the "No data" row.
 		const some = source.features?.features.some((f) => drawnAsNoFigure(f, scale));

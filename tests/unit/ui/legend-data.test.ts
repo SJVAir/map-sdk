@@ -112,6 +112,14 @@ describe("swatchOverBackground", () => {
 	});
 });
 
+describe("legendSection swatch", () => {
+	const data = { pluginId: "p", title: "P", units: "", scale: smokeScale };
+	it("copies swatch outline; without it the key is absent", () => {
+		expect(legendSection({ ...data, swatch: "outline" }, format)!.swatch).toBe("outline");
+		expect("swatch" in legendSection(data, format)!).toBe(false);
+	});
+});
+
 describe("shareSections", () => {
 	const PM25 = { dataset: "air-quality", entryType: "pm25" };
 	const scaleEntry = (data: Partial<LegendData> & { pluginId: string }): LegendEntry => ({
@@ -140,6 +148,13 @@ describe("shareSections", () => {
 		expect(titles(out)).toEqual(["PM2.5", "Smoke"]);
 		expect(out[0].kind === "scale" && out[0].section.pluginId).toBe("regions");
 		expect(out[0].kind === "scale" && out[0].section.units).toBe("µg/m³");
+	});
+
+	it("an outline section and a fill section with the same ref stay two; two fills still merge", () => {
+		const fill = (id: string) => scaleEntry({ pluginId: id, scaleRef: PM25 });
+		const outline = scaleEntry({ pluginId: "o", scaleRef: PM25, swatch: "outline" });
+		expect(shareSections([fill("a"), outline])).toHaveLength(2);
+		expect(shareSections([fill("a"), fill("b")])).toHaveLength(1);
 	});
 
 	it("keeps a lone section's title", () => {

@@ -132,6 +132,11 @@ export type LegendData =
 			unitsLine?: string;
 			/** Host content at the foot of the section, below "No data". */
 			note?: Snippet;
+			/**
+			 * `"outline"`: the plugin draws its levels as edges with no fill (`style: "outline"`), so
+			 * the legend shows each level as an outlined swatch in the level's color.
+			 */
+			swatch?: "outline";
 	  }
 	| {
 			pluginId: string;

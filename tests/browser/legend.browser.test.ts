@@ -762,3 +762,48 @@ describe("shared sections", () => {
 		expect(result.violations).toEqual([]);
 	});
 });
+
+describe("Legend outline swatches", () => {
+	const outlineScale = {
+		...smokeScale,
+		levels: [{ ...smokeScale.levels[0], label: "Poor", color: "#1a1a1a", opacity: 0 }]
+	};
+	const outlineMap = (noFigure = false) =>
+		fakeMap([
+			{
+				id: "hpi",
+				legend: () => ({
+					pluginId: "hpi",
+					title: "Index",
+					units: "",
+					scale: outlineScale,
+					swatch: "outline",
+					...(noFigure && { noFigure: true })
+				})
+			}
+		]);
+
+	it("draws the level as a 2px outline in its own color, with no blocks bar", async () => {
+		applyTheme("light");
+		render(Legend, { map: outlineMap() });
+		await expect.element(page.getByText("Poor")).toBeVisible();
+		const section = document.querySelector(".mapsdk-legend-section")!;
+		expect(section.querySelector(".mapsdk-legend-blocks")).toBeNull();
+		const swatches = section.querySelectorAll<HTMLElement>(".mapsdk-legend-swatch-outline");
+		expect(swatches).toHaveLength(1);
+		const style = getComputedStyle(swatches[0]);
+		expect(style.borderTopWidth).toBe("2px");
+		expect(style.borderTopColor).toBe("rgb(26, 26, 26)");
+		expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+		const result = await axe.run(document.querySelector(".mapsdk-legend")!);
+		expect(result.violations).toEqual([]);
+	});
+
+	it("keeps the No data swatch at 1px", async () => {
+		applyTheme("light");
+		render(Legend, { map: outlineMap(true) });
+		await expect.element(page.getByText("No data")).toBeVisible();
+		const swatch = document.querySelector<HTMLElement>(".mapsdk-legend-nofigure-swatch")!;
+		expect(getComputedStyle(swatch).borderTopWidth).toBe("1px");
+	});
+});
