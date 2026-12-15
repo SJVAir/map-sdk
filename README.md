@@ -248,6 +248,38 @@ in each level's color at the fill's opacity; choropleth only), or `"none"` (no o
 doesn't hide what is beneath it, while focusing it from the feature list still pins its tooltip.
 `hmsSmokePlugin` uses it, so a plume, which can cover much of the map, never pops up a tooltip.
 
+Three more options on `shapesPlugin`, all unset by default (a host that sets none sees no change):
+
+- `style: "outline"` (choropleth only) draws no fill: each shape's edge is in its level's color at
+  full opacity, and the legend's swatches are drawn as outlines to match. `outline` and
+  `fillOpacity` are ignored under it. A shape inside an outline is still hit anywhere inside, not
+  only on its edge.
+- `pickable: false` registers none of the plugin's layers for input: clicks, hover, the pointer
+  cursor and `featuresAt` go to whatever is drawn beneath, as if the layer weren't there. Listing,
+  focusing and pinning from the list, selection by the host, and the legend are unchanged; pass
+  `listed: false` for a layer that repeats another's features.
+- `valueText(props)` returns already-translated text shown in place of a feature's value and
+  units: in its list row, the row's accessible name and the generic tooltip (also
+  `FeatureListItem.valueText`). It applies only to a feature with a level; trimmed, and empty or
+  `undefined` keeps the value. Sorting by value still uses `value`.
+
+`regionsPlugin` doesn't pass them through; use `shapesPlugin`.
+
+```ts
+map.addPlugin(
+	shapesPlugin({
+		id: "tract-hpi",
+		source: tracts,
+		layerLabel: "Least healthy tracts",
+		mode: "choropleth",
+		style: "outline",
+		pickable: false,
+		listed: false,
+		valueText: (props) => `Healthier than ${props.percentile}% of California tracts`
+	})
+);
+```
+
 `noFigure` on `shapesPlugin` sets how a feature with no figure (no level on the scale, as the
 list's "No level") draws in choropleth mode: `"neutral"` (default) fills it in the neutral color
 like the rest; `"outline"` draws no fill and a 1px `--foreground` edge, whatever `outline` is (with
@@ -646,11 +678,29 @@ a `cluster` key (groups with the same one join into one button row), and `rows`.
 (`OptionRow`): `checkbox` (with `children` shown while it's on), `group` (a select-all over its
 checkbox `children`: checked, unchecked, or partly checked; hidden with none), `radio` (one key;
 `choices` with `label`, `unit`, `help`, `icon`; `closesMenu`), `select` (a choice's `matches`
-also show it as chosen), `action` (your button), `reset`, and `separator`. Group and row ids
+also show it as chosen; a choice's `group`, already-translated, sets the `<optgroup>` heading it
+sits under: consecutive choices with the same `group` share one, a choice without one sits outside
+any, and radio rows ignore it), `action` (your button), `reset`, and `separator`. Group and row ids
 are single tokens (no spaces), and a key appears in one row per toolbar (the Basemap select and
 the Theme radios share theirs by design). Pass a new array to change them; whatever is open stays
 open. Rows that show only in some states, or a trigger that
 follows a value, are you recomputing `groups`.
+
+A select with grouped choices:
+
+```ts
+const row: OptionRow = {
+	kind: "select",
+	id: "indicator",
+	label: "Indicator",
+	choices: [
+		{ value: "hpi", label: "Overall", group: "Healthy Places Index" },
+		{ value: "economic", label: "Economic", group: "Healthy Places Index" },
+		{ value: "pm25", label: "PM2.5", group: "Air quality" },
+		{ value: "none", label: "None" }
+	]
+};
+```
 
 **Presets** return declarations and their defaults; they don't wire values to plugins (you do,
 as one row can drive two plugins):
@@ -1135,6 +1185,17 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.2.0
+
+- **`shapesPlugin` `style: "outline"`:** no fill, edges in the level's color at full opacity,
+  legend swatches drawn as outlines (`LegendData` and `LegendSection` `swatch`).
+- **`shapesPlugin` `pickable: false`:** clicks, hover and `featuresAt` go to what is beneath.
+- **`shapesPlugin` `valueText(props)`** and **`FeatureListItem.valueText`:** text in place of the
+  value and units in list rows, their accessible names and the generic tooltip.
+- **`OptionChoice.group`:** a `select` row's choices in `<optgroup>`s.
+- `regionsPlugin` is unchanged. No new message keys; nothing removed. Still needs `@sjvair/sdk`
+  `^5.1.0`.
 
 ### 1.1.2
 
