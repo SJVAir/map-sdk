@@ -45,11 +45,15 @@ export interface WeatherStationsStore {
 	 * disposed.
 	 */
 	init(options?: SignalOptions): Promise<void>;
-	/** Stops polling (for example when the last map showing the stations goes away). */
+	/**
+	 * Stops polling (for example when the last map showing the stations goes away). During the
+	 * first load it keeps that load from starting polling when it finishes.
+	 */
 	pauseAutoUpdate(): void;
 	/**
 	 * Starts polling again after `pauseAutoUpdate()`, refreshing first since the data may be
-	 * stale. A no-op before init, while polling, or once disposed.
+	 * stale. Before or during the first load it only undoes a pause, so that load starts polling.
+	 * A no-op while polling, or once disposed.
 	 */
 	resumeAutoUpdate(): void;
 	/** True once the first load finished. */
@@ -238,6 +242,8 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 	/** Readings reported unavailable since their last successful load (see `#show`). */
 	#unavailableReadings = new Set<WeatherReading>();
 	#disposed = false;
+	/** Set by `pauseAutoUpdate()`, even during the first load, so init doesn't start polling. */
+	#paused = false;
 
 	constructor(options: WeatherStationsStoreOptions) {
 		this.#pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
@@ -349,7 +355,7 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 			this.#reportUnavailable(loaded);
 			console.error(result.error);
 		}
-		this.#startPolling();
+		if (!this.#paused) this.#startPolling();
 		this.initialized = true;
 	}
 
@@ -498,13 +504,16 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 	}
 
 	pauseAutoUpdate(): void {
+		this.#paused = true;
 		if (this.#pollTimer === null) return;
 		clearInterval(this.#pollTimer);
 		this.#pollTimer = null;
 	}
 
 	resumeAutoUpdate(): void {
-		if (!this.initialized || this.#disposed || this.#pollTimer !== null) return;
+		if (this.#disposed) return;
+		this.#paused = false;
+		if (!this.initialized || this.#pollTimer !== null) return;
 
 		this.#refresh();
 		this.#startPolling();

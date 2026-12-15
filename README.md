@@ -584,7 +584,9 @@ the siting note all come from the metadata provider (the default reads `getWeath
   `initialized`, `dataSource` and `dispose()`, plus `reading` and `setReading(reading)`.
   `setReading` blanks the markers at once, so they never show the previous reading's numbers, and
   fetches the new one. A failed load, or a server with no weather stations, leaves the status
-  `{ state: "unavailable", reason: "weather-data" }` and the legend says so; polling tries again.
+  `{ state: "unavailable", reason: "weather-data" }` and the legend says so; polling tries again. A
+  `pauseAutoUpdate()` during the first load holds: the load finishes, but polling waits for
+  `resumeAutoUpdate()`.
 - **`WEATHER_READINGS`** is `["temperature", "humidity", "dewpoint", "wind", "precipitation"]`
   (`WeatherReading`).
 - **`weatherStationsOptions(map, { key?, readingKey?, icons? })`** gives the toolbar row, a checkbox
