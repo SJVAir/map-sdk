@@ -56,6 +56,20 @@ export function shownValue(item: FeatureListItem, format: FormatProvider): strin
 		: item.value;
 }
 
+/**
+ * The reading a row or tooltip shows: the item's `valueText` (trimmed, with no units) when it has a
+ * level and a non-blank one, else its value and units; `null` for none.
+ */
+export function shownReading(
+	item: FeatureListItem,
+	format: FormatProvider
+): { value: string; units: string } | null {
+	const text = item.valueText?.trim();
+	if (text && shownLevel(item)) return { value: text, units: "" };
+	const value = shownValue(item, format);
+	return value === null ? null : { value, units: item.units };
+}
+
 const collator = new Intl.Collator("en-US");
 
 /** A value's sort weight; `null` sorts last. Category values sort by their level's tier. */
@@ -121,8 +135,8 @@ export function rowLabel(
 ): string {
 	if (item.noReading) return item.name;
 	const level = levelText(item, messages);
-	const value = shownValue(item, format);
-	if (value === null) {
+	const reading = shownReading(item, format);
+	if (reading === null) {
 		// A category reading: its level is its value. A no-figure outline says "No data".
 		if (item.noFigure && level.detail)
 			return messages("mapsdk_list_row_level_detail", {
@@ -138,9 +152,9 @@ export function rowLabel(
 	}
 	const params = {
 		name: item.name,
-		value,
-		units: item.units,
+		value: reading.value,
+		units: reading.units,
 		level: level.text
 	};
-	return messages(item.units ? "mapsdk_list_row" : "mapsdk_list_row_no_units", params);
+	return messages(reading.units ? "mapsdk_list_row" : "mapsdk_list_row_no_units", params);
 }

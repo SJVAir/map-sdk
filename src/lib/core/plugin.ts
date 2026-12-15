@@ -52,6 +52,11 @@ export interface FeatureListItem {
 	level: Level | typeof NO_LEVEL;
 	units: string;
 	/**
+	 * Already-translated text shown in place of `value` and `units` (row, accessible name and
+	 * tooltip). Ignored without a level, and when blank.
+	 */
+	valueText?: string;
+	/**
 	 * Decimal places to show a numeric `value` with (the built-in plugins take it from the
 	 * metadata's display hint). Without it the value is formatted as given.
 	 */
