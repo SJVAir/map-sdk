@@ -279,6 +279,8 @@ next step of a task already in progress (e.g. bumping a dependency and then "fin
 releasing it). Always stop and ask first, and wait for an explicit yes. The same goes for pushing
 and tagging.
 
+**No PR just for a version bump.** The bump goes in the PR that carries the work.
+
 The workflow publishes with npm trusted publishing (OIDC, `--provenance`, no token secret), like
 monitor-map. npm only allows a trusted publisher on a package that already exists, so the first
 publish (`0.1.0-beta.1`, 2026-11-05) was run by hand by the user; the trusted publisher for
