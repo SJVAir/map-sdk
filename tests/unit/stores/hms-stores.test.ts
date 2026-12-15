@@ -157,6 +157,39 @@ describe("smoke store", () => {
 		await store.init();
 		expect(sdk.getHMSSmoke).toHaveBeenCalledTimes(1);
 	});
+
+	it("a dispose while loading leaves it unavailable, not loading", async () => {
+		const smoke = Promise.withResolvers<unknown[]>();
+		sdk.getHMSSmoke.mockReturnValue(smoke.promise);
+		const store = createHmsSmokeStore();
+		const init = store.init();
+		store.dispose();
+		expect(store.status).toEqual({ state: "unavailable", reason: "disposed" });
+		smoke.resolve([]);
+		await expect(init).rejects.toBeDefined();
+		expect(store.status).toEqual({ state: "unavailable", reason: "disposed" });
+	});
+
+	it("a loaded store stays ready after dispose", async () => {
+		sdk.getHMSSmoke.mockResolvedValue([]);
+		const store = createHmsSmokeStore();
+		await store.init();
+		store.dispose();
+		expect(store.status).toEqual({ state: "ready" });
+	});
+
+	it("a failed load's retry() after dispose stays as it is", async () => {
+		sdk.getHMSSmoke.mockRejectedValueOnce(new Error("offline"));
+		const store = createHmsSmokeStore();
+		await expect(store.init()).rejects.toThrow("offline");
+		const status = store.status;
+		if (status.state !== "error") throw new Error("expected an error");
+		store.dispose();
+		status.retry();
+		await Promise.resolve();
+		expect(store.status).toBe(status);
+		expect(sdk.getHMSSmoke).toHaveBeenCalledTimes(1);
+	});
 });
 
 describe("fire store", () => {
@@ -233,5 +266,8 @@ describe("fire store", () => {
 		store.dispose();
 		expect(signal.aborted).toBe(true);
 		await expect(Promise.all(calls)).rejects.toBeDefined();
+		expect(store.status).toEqual({ state: "unavailable", reason: "disposed" });
+		expect(store.groups.status).toEqual({ state: "unavailable", reason: "disposed" });
+		expect(store.hotspots.status).toEqual({ state: "unavailable", reason: "disposed" });
 	});
 });

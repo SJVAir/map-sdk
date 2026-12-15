@@ -1,5 +1,5 @@
 import type { DataStatus } from "../data/types.js";
-import { untilAborted, type SignalOptions } from "./abort.js";
+import { DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
 
 // The init/status/retry/abort rules of `createMonitorsStore`, for data that loads once and never
 // polls (HMS smoke and fire, collocation). Generic over the loaded value.
@@ -23,7 +23,10 @@ export interface LoadOnce<T> {
 	 * `status.retry()`), and a no-op once loaded or disposed.
 	 */
 	init(options?: LoadOnceInitOptions): Promise<void>;
-	/** Cancels the in-flight run. A disposed loader does nothing. */
+	/**
+	 * Cancels the in-flight run; a loader still loading becomes `unavailable` (reason `"disposed"`).
+	 * A disposed loader does nothing.
+	 */
 	dispose(): void;
 }
 
@@ -130,6 +133,7 @@ class LoadOnceCore<T> implements LoadOnce<T> {
 	dispose(): void {
 		this.#disposed = true;
 		if (this.#run) this.#abort(this.#run);
+		if (this.status.state === "loading") this.status = DISPOSED;
 	}
 }
 

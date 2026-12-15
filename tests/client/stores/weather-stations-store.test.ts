@@ -724,6 +724,40 @@ describe("store.dispose", () => {
 		await store.init();
 		expect(sdk.getMonitors).toHaveBeenCalledTimes(1);
 	});
+
+	it("a dispose during init leaves it unavailable, not loading", async () => {
+		const first = deferred<unknown[]>();
+		sdk.getMonitors.mockReturnValueOnce(first.promise);
+		const run = store.init();
+		await flush();
+
+		store.dispose();
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+		await expect(run).rejects.toBeDefined();
+		first.resolve([row("a", "temperature", "1")]);
+		await flush();
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+	});
+
+	it("a dispose during a reading change's refetch leaves it unavailable", async () => {
+		await store.init();
+		const next = deferred<unknown[]>();
+		sdk.getMonitors.mockReturnValueOnce(next.promise);
+		store.setReading("humidity");
+		expect(store.dataSource.status).toEqual({ state: "loading" });
+
+		store.dispose();
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+		next.resolve([row("a", "humidity", "40")]);
+		await flush();
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+	});
+
+	it("a loaded store keeps its status after dispose", async () => {
+		await store.init();
+		store.dispose();
+		expect(store.dataSource.status).toEqual({ state: "ready" });
+	});
 });
 
 describe("store.init", () => {

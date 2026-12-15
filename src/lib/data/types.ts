@@ -54,7 +54,10 @@ export type DataStatus =
 	| { state: "error"; error: unknown; retry(): void }
 	| {
 			state: "unavailable";
-			/** A code for the host's own logic (map-sdk's own is "scale"); never shown. */
+			/**
+			 * A code for the host's own logic (map-sdk's own are "scale", "weather-data", and
+			 * "disposed" for a store disposed while loading); never shown.
+			 */
 			reason: string;
 			/** Already-translated text the legend shows for it; without one, a generic line. */
 			message?: string;

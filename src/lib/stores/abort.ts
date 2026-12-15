@@ -1,6 +1,14 @@
 // Ported from monitor-map (src/lib/abort.ts): the building blocks for cancelling requests.
 
+import type { DataStatus } from "../data/types.js";
+
 export type SignalOptions = { signal?: AbortSignal };
+
+/**
+ * A store's status once `dispose()` cut off a load: a disposed store never loads, so it isn't left
+ * `loading`. A store that had loaded keeps its status.
+ */
+export const DISPOSED: DataStatus = { state: "unavailable", reason: "disposed" };
 
 /**
  * A signal that aborts as soon as any input does, with that input's reason. Already aborted if

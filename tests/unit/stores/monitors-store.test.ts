@@ -990,6 +990,57 @@ describe("store.dispose", () => {
 		expect(polling()).toBe(false);
 	});
 
+	it("a dispose during the first load leaves it unavailable, not loading", async () => {
+		const meta = deferred<typeof META>();
+		sdk.getMonitorsMeta.mockReturnValueOnce(meta.promise);
+		const run = store.init();
+		store.dispose();
+
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+		await expect(run).rejects.toBeDefined();
+		meta.resolve(META);
+		await flush();
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+	});
+
+	it("a dispose during an entry type change's refetch leaves it unavailable", async () => {
+		await store.init();
+		const pending = deferred<ReturnType<typeof readings>>();
+		sdk.getMonitors.mockReturnValueOnce(pending.promise);
+		store.entryTypeFor("o3");
+		expect(store.dataSource.status).toEqual({ state: "loading" });
+
+		store.dispose();
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+		pending.resolve(readings("o3"));
+		await flush();
+		expect(store.dataSource.status).toEqual({ state: "unavailable", reason: "disposed" });
+	});
+
+	it("a loaded store stays ready after dispose", async () => {
+		await store.init();
+		store.dispose();
+		expect(store.dataSource.status).toEqual({ state: "ready" });
+	});
+
+	it("an error's retry() after dispose does nothing", async () => {
+		await store.init();
+		sdk.getMonitors.mockRejectedValueOnce(new Error("offline"));
+		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+		store.entryTypeFor("o3");
+		await flush();
+		const status = store.dataSource.status;
+		if (status.state !== "error") throw new Error("expected an error");
+		const calls = sdk.getMonitors.mock.calls.length;
+
+		store.dispose();
+		status.retry();
+		await flush();
+		expect(store.dataSource.status).toBe(status);
+		expect(sdk.getMonitors).toHaveBeenCalledTimes(calls);
+		consoleError.mockRestore();
+	});
+
 	it("leaves the store inert", async () => {
 		store.dispose();
 
