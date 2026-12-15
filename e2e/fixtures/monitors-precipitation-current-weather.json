@@ -1,0 +1,115 @@
+{
+	"data": [
+		{
+			"id": "WxFixtureNorth0000000001",
+			"name": "Fixture Weather North",
+			"type": "cimis",
+			"device": "CIMIS Weather Station",
+			"grade": null,
+			"is_active": true,
+			"is_sjvair": false,
+			"position": {
+				"type": "Point",
+				"coordinates": [
+					-119.7,
+					36.9
+				]
+			},
+			"last_active_limit": 14400,
+			"location": "outside",
+			"county": "Fresno",
+			"data_source": {
+				"name": "CIMIS",
+				"url": "https://cimis.water.ca.gov/"
+			},
+			"data_providers": [
+				{
+					"name": "California Department of Water Resources",
+					"url": "https://water.ca.gov"
+				}
+			],
+			"latest": {
+				"timestamp": "2026-12-14T20:00:00-08:00",
+				"sensor": "",
+				"stage": "raw",
+				"processor": "",
+				"entry_type": "precipitation",
+				"value": "0.00"
+			}
+		},
+		{
+			"id": "WxFixtureSouth0000000002",
+			"name": "Fixture Weather South",
+			"type": "cimis",
+			"device": "CIMIS Weather Station",
+			"grade": null,
+			"is_active": true,
+			"is_sjvair": false,
+			"position": {
+				"type": "Point",
+				"coordinates": [
+					-119.8,
+					36.84
+				]
+			},
+			"last_active_limit": 14400,
+			"location": "outside",
+			"county": "Fresno",
+			"data_source": {
+				"name": "CIMIS",
+				"url": "https://cimis.water.ca.gov/"
+			},
+			"data_providers": [
+				{
+					"name": "California Department of Water Resources",
+					"url": "https://water.ca.gov"
+				}
+			],
+			"latest": {
+				"timestamp": "2026-12-14T20:00:00-08:00",
+				"sensor": "",
+				"stage": "raw",
+				"processor": "",
+				"entry_type": "precipitation",
+				"value": "0.12"
+			}
+		},
+		{
+			"id": "WxFixtureIdle00000000003",
+			"name": "Fixture Weather Idle",
+			"type": "cimis",
+			"device": "CIMIS Weather Station",
+			"grade": null,
+			"is_active": false,
+			"is_sjvair": false,
+			"position": {
+				"type": "Point",
+				"coordinates": [
+					-119.75,
+					36.95
+				]
+			},
+			"last_active_limit": 14400,
+			"location": "outside",
+			"county": "Fresno",
+			"data_source": {
+				"name": "CIMIS",
+				"url": "https://cimis.water.ca.gov/"
+			},
+			"data_providers": [
+				{
+					"name": "California Department of Water Resources",
+					"url": "https://water.ca.gov"
+				}
+			],
+			"latest": {
+				"timestamp": "2026-12-13T02:00:00-08:00",
+				"sensor": "",
+				"stage": "raw",
+				"processor": "",
+				"entry_type": "precipitation",
+				"value": "0.00"
+			}
+		}
+	]
+}

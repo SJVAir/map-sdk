@@ -15,7 +15,9 @@ function fixtureName(url: URL): string {
 		.replace(/^\/api\/2\.0\//, "")
 		.replace(/\/$/, "")
 		.replaceAll("/", "-");
-	return path === "regions-geojson" ? `${path}-${url.searchParams.get("type")}` : path;
+	if (path === "regions-geojson") return `${path}-${url.searchParams.get("type")}`;
+	const dataset = url.searchParams.get("dataset");
+	return dataset ? `${path}-${dataset}` : path;
 }
 
 /** API paths without a fixture and uncaught page errors; both must stay empty. */
@@ -963,5 +965,44 @@ test.describe("pesticide map", () => {
 		expect(hasCountLayer).toBe(true);
 		expect(total).toBeGreaterThan(0);
 		expect(sum).toBe(total);
+	});
+});
+
+test("Weather Stations: the setup map's row shows the chosen reading", async ({ page }) => {
+	const map = todayMap(page);
+	const list = await openList(map);
+	await optionsTrigger(page, "Layers").click();
+	await map.getByRole("checkbox", { name: "Weather Stations" }).check();
+	const legend = todayPanel(page);
+	await expect(legend.getByRole("heading", { level: 3, name: /^Temperature/ })).toBeVisible();
+	await expect(legend.getByText(/Measured 2 m above irrigated grass/)).toBeVisible();
+	await map.getByRole("radio", { name: "Wind" }).check();
+	await expect(legend.getByRole("heading", { level: 3, name: /^Wind Speed/ })).toBeVisible();
+	await expect(legend.getByText("Arrows point the way the wind is blowing.")).toBeVisible();
+	await expect(list.getByRole("option", { name: /Fixture Weather North/ })).toBeVisible();
+	await expect(list.getByRole("option", { name: /Fixture Weather South/ })).toBeVisible();
+	expect(missing).toEqual([]);
+	expect(pageErrors).toEqual([]);
+	expect(expressionWarnings).toEqual([]);
+});
+
+test.describe("Weather Stations on a phone", () => {
+	test.use({ viewport: { width: 375, height: 700 } });
+
+	test("the wind legend's blocks fit a phone", async ({ page }) => {
+		const map = todayMap(page);
+		const open = map.getByRole("button", { name: "Open map options" });
+		await open.scrollIntoViewIfNeeded();
+		await open.click();
+		await map.getByRole("button", { name: "Layers", exact: true }).click();
+		await map.getByRole("checkbox", { name: "Weather Stations" }).check();
+		await map.getByRole("radio", { name: "Wind" }).check();
+		await map.getByRole("button", { name: "Close map options" }).click();
+		const section = todayPanel(page)
+			.getByRole("heading", { level: 3, name: /^Wind Speed/ })
+			.locator("xpath=..");
+		await expect(section).toBeVisible();
+		const fits = await section.evaluate((el) => el.scrollWidth <= el.clientWidth);
+		expect(fits).toBe(true);
 	});
 });

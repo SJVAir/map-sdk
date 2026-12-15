@@ -1,0 +1,142 @@
+{
+	"data": [
+		{
+			"id": "WxFixtureNorth0000000001",
+			"name": "Fixture Weather North",
+			"type": "cimis",
+			"device": "CIMIS Weather Station",
+			"grade": null,
+			"is_active": true,
+			"is_sjvair": false,
+			"position": {
+				"type": "Point",
+				"coordinates": [
+					-119.7,
+					36.9
+				]
+			},
+			"last_active_limit": 14400,
+			"location": "outside",
+			"county": "Fresno",
+			"data_source": {
+				"name": "CIMIS",
+				"url": "https://cimis.water.ca.gov/"
+			},
+			"data_providers": [
+				{
+					"name": "California Department of Water Resources",
+					"url": "https://water.ca.gov"
+				}
+			],
+			"summaries": [
+				{
+					"timestamp": "2026-12-14T00:00:00-08:00",
+					"entry_type": "precipitation",
+					"resolution": "day",
+					"processor": "",
+					"count": 21,
+					"sum": 0.0,
+					"expected_count": 21,
+					"minimum": 0.0,
+					"maximum": 0.05,
+					"mean": 0.0,
+					"stddev": 0.0,
+					"p25": 0.0,
+					"p75": 0.0,
+					"max_1h": null,
+					"max_8h": null,
+					"mean_24h": null,
+					"daily_statistic_mean": null,
+					"daily_statistic_days": null,
+					"daily_statistic_expected_days": null,
+					"is_complete": true,
+					"is_final": false
+				}
+			]
+		},
+		{
+			"id": "WxFixtureSouth0000000002",
+			"name": "Fixture Weather South",
+			"type": "cimis",
+			"device": "CIMIS Weather Station",
+			"grade": null,
+			"is_active": true,
+			"is_sjvair": false,
+			"position": {
+				"type": "Point",
+				"coordinates": [
+					-119.8,
+					36.84
+				]
+			},
+			"last_active_limit": 14400,
+			"location": "outside",
+			"county": "Fresno",
+			"data_source": {
+				"name": "CIMIS",
+				"url": "https://cimis.water.ca.gov/"
+			},
+			"data_providers": [
+				{
+					"name": "California Department of Water Resources",
+					"url": "https://water.ca.gov"
+				}
+			],
+			"summaries": [
+				{
+					"timestamp": "2026-12-14T00:00:00-08:00",
+					"entry_type": "precipitation",
+					"resolution": "day",
+					"processor": "",
+					"count": 21,
+					"sum": 0.12,
+					"expected_count": 21,
+					"minimum": 0.0,
+					"maximum": 0.05,
+					"mean": 0.0,
+					"stddev": 0.0,
+					"p25": 0.0,
+					"p75": 0.0,
+					"max_1h": null,
+					"max_8h": null,
+					"mean_24h": null,
+					"daily_statistic_mean": null,
+					"daily_statistic_days": null,
+					"daily_statistic_expected_days": null,
+					"is_complete": true,
+					"is_final": false
+				}
+			]
+		},
+		{
+			"id": "WxFixtureIdle00000000003",
+			"name": "Fixture Weather Idle",
+			"type": "cimis",
+			"device": "CIMIS Weather Station",
+			"grade": null,
+			"is_active": false,
+			"is_sjvair": false,
+			"position": {
+				"type": "Point",
+				"coordinates": [
+					-119.75,
+					36.95
+				]
+			},
+			"last_active_limit": 14400,
+			"location": "outside",
+			"county": "Fresno",
+			"data_source": {
+				"name": "CIMIS",
+				"url": "https://cimis.water.ca.gov/"
+			},
+			"data_providers": [
+				{
+					"name": "California Department of Water Resources",
+					"url": "https://water.ca.gov"
+				}
+			],
+			"summaries": []
+		}
+	]
+}

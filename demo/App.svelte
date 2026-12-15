@@ -34,7 +34,8 @@
 		createCollocationSitesStore,
 		createHmsFireStore,
 		createHmsSmokeStore,
-		createMonitorsStore
+		createMonitorsStore,
+		createWeatherStationsStore
 	} from "../src/lib/stores/index.js";
 	import {
 		createDateRangeSource,
@@ -87,12 +88,14 @@
 	const todayMonitors = createMonitorsStore();
 	const todaySmoke = createHmsSmokeStore();
 	const todayFire = createHmsFireStore();
+	const todayWeather = createWeatherStationsStore();
 	const todaySites = createCollocationSitesStore({ monitors: todayMonitors });
 	// The shared options toolbar drives the setup map's monitors, smoke and fire, and basemap.
 	const todayOptions = new TodayOptions(today, {
 		monitors: todayMonitors,
 		smoke: todaySmoke,
-		fire: todayFire
+		fire: todayFire,
+		weather: todayWeather
 	});
 
 	interface Preset {
@@ -448,6 +451,7 @@
 		todayMonitors.dispose();
 		todaySmoke.dispose();
 		todayFire.dispose();
+		todayWeather.dispose();
 		todaySites.dispose();
 		today.destroy();
 		live.dispose();
