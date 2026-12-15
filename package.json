@@ -1,7 +1,7 @@
 {
 	"name": "@sjvair/map-sdk",
 	"description": "Svelte 5 map components for SJVAir air-quality data",
-	"version": "1.1.2",
+	"version": "1.2.0",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
