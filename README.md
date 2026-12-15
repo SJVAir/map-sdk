@@ -46,7 +46,9 @@ classes in the markup.
 
 MapTiler needs a key: pass it as `config.maptilerKey`. The key is added to each map's own requests,
 so two maps can use different keys. The MapTiler SDK also logs an "API key is not set" warning to
-the console when the host has not set its global key (`config.apiKey` from `@maptiler/sdk`). That is only a console message (nothing shows on the map) and can be ignored, or silenced by setting the global key too. map-sdk leaves the global
+the console when the host has not set its global key (`config.apiKey` from `@maptiler/sdk`). That is
+only a console message (nothing shows on the map) and can be ignored, or silenced by setting the
+global key too. map-sdk leaves the global
 key alone on purpose: it is page-wide, so the SDK's telemetry and helpers would use it for every
 map on the page, whatever their own keys.
 
