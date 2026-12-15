@@ -156,6 +156,12 @@ function pacificDate(value: string | Date | null | undefined): string | null {
 	return Number.isNaN(date.getTime()) ? null : pacificDateFormat.format(date);
 }
 
+/**
+ * A load that succeeded but kept no station (an old server, or none reporting the reading). Unlike
+ * a failed request, it blanks stations already shown.
+ */
+class NoStationsError extends Error {}
+
 /** Fetching one reading: its signal and the monitor types whose stations are kept. */
 interface LoadContext {
 	signal: AbortSignal;
@@ -326,13 +332,13 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 		let loaded: WeatherReading;
 		let result: { collection: Collection } | { error: unknown };
 		do {
-			// The reading may change while the request is in flight.
+			// The reading may change while the request is in flight (a cancelled run loads no more).
 			loaded = this.reading;
 			result = await this.#load(loaded, signal).then(
 				(collection) => ({ collection }),
 				(error: unknown) => ({ error })
 			);
-		} while (this.reading !== loaded);
+		} while (this.reading !== loaded && !signal.aborted);
 
 		// Cancelled while a request that ignores the signal was settling: leave state to the next run.
 		if (signal.aborted) throw signal.reason;
@@ -380,7 +386,9 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 			monitorTypes
 		]);
 		if (!meta.scales[entryType]) throw new Error(`The weather meta has no ${entryType} scale`);
-		if (!collection.features.length) throw new Error(`No weather stations report ${entryType}`);
+		if (!collection.features.length) {
+			throw new NoStationsError(`No weather stations report ${entryType}`);
+		}
 		return collection;
 	}
 
@@ -527,9 +535,12 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 		} catch (error) {
 			// A superseded update resolves quietly.
 			if (controller.signal.aborted) return;
-			// With stations still shown, a failed refresh keeps them; with none (after a reading
-			// change or an unavailable load), the source is unavailable. Polling tries again.
-			if (this.#features === null) this.#reportUnavailable(reading);
+			// A failed refresh keeps the stations shown; with none shown (after a reading change or an
+			// unavailable load), or when the server answered with no stations, the source is
+			// unavailable. Polling tries again.
+			if (this.#features === null || error instanceof NoStationsError) {
+				this.#reportUnavailable(reading);
+			}
 			throw error;
 		} finally {
 			if (this.#updateController === controller) this.#updateController = null;

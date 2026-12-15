@@ -344,21 +344,24 @@ describe("loading a reading", () => {
 
 	it("fetches the catalog's monitor types once per store, and again after a failure", async () => {
 		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-		sdk.getDatasetCatalog.mockRejectedValueOnce(new Error("catalog down"));
-		store.setReading("precipitation");
-		await store.init();
-		expect(store.dataSource.status.state).toBe("unavailable");
+		try {
+			sdk.getDatasetCatalog.mockRejectedValueOnce(new Error("catalog down"));
+			store.setReading("precipitation");
+			await store.init();
+			expect(store.dataSource.status.state).toBe("unavailable");
 
-		vi.advanceTimersByTime(600_000);
-		await flush();
-		expect(store.dataSource.status).toEqual({ state: "ready" });
-		expect(sdk.getDatasetCatalog).toHaveBeenCalledTimes(2);
+			vi.advanceTimersByTime(600_000);
+			await flush();
+			expect(store.dataSource.status).toEqual({ state: "ready" });
+			expect(sdk.getDatasetCatalog).toHaveBeenCalledTimes(2);
 
-		vi.advanceTimersByTime(600_000);
-		await flush();
-		expect(sdk.getMonitorSummariesBulkDailyOpen).toHaveBeenCalledTimes(2);
-		expect(sdk.getDatasetCatalog).toHaveBeenCalledTimes(2);
-		errors.mockRestore();
+			vi.advanceTimersByTime(600_000);
+			await flush();
+			expect(sdk.getMonitorSummariesBulkDailyOpen).toHaveBeenCalledTimes(2);
+			expect(sdk.getDatasetCatalog).toHaveBeenCalledTimes(2);
+		} finally {
+			errors.mockRestore();
+		}
 	});
 
 	it.each([

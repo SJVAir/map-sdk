@@ -268,6 +268,49 @@ describe("an unavailable weather server", () => {
 		expect(other.initialized).toBe(false);
 	});
 
+	it.each([
+		["only PurpleAir rows", [row("p1", "purpleair")]],
+		["no rows", []]
+	])(
+		"a poll with %s after stations were shown blanks them, and a later poll recovers",
+		async (_, rows) => {
+			await store.init();
+			const scale = store.dataSource.scale;
+			sdk.getMonitors.mockResolvedValueOnce(rows);
+
+			vi.advanceTimersByTime(600_000);
+			await flush();
+
+			expect(features(store)).toBeNull();
+			expect(store.dataSource.status).toEqual(UNAVAILABLE);
+			expect(errors).toHaveBeenCalledTimes(1);
+
+			vi.advanceTimersByTime(600_000);
+			await flush();
+			expect(ids(store)).toEqual(["a"]);
+			expect(store.dataSource.status).toEqual({ state: "ready" });
+			expect(store.dataSource.scale).not.toBe(scale);
+			expect(store.dataSource.scale).toEqual(scale);
+		}
+	);
+
+	it("a cancelled init run loads no other reading", async () => {
+		const response = deferred<unknown[]>();
+		sdk.getMonitors.mockReturnValueOnce(response.promise);
+		const controller = new AbortController();
+		const run = store.init({ signal: controller.signal });
+
+		store.setReading("humidity");
+		controller.abort(new Error("gone"));
+		await expect(run).rejects.toThrow("gone");
+		response.resolve([row("a", "cimis")]);
+		await flush();
+
+		expect(sdk.getMonitors).toHaveBeenCalledTimes(1);
+		expect(sdk.getWeatherMeta).toHaveBeenCalledTimes(1);
+		expect(store.initialized).toBe(false);
+	});
+
 	it("a failed poll after stations were shown keeps them", async () => {
 		await store.init();
 		const shown = features(store);
