@@ -220,7 +220,8 @@
 		outline-offset: 1px;
 	}
 
-	/* An edge-only level: no fill, a 2px border in the level's own color. */
+	/* An edge-only level: no fill, a 2px border in the level's own color, with the same contrast
+	   ring as a filled swatch so a dark level color stays visible on a dark theme. */
 	.mapsdk-legend-swatch-outline {
 		width: 0.875rem;
 		height: 0.875rem;
@@ -229,5 +230,8 @@
 		border: 2px solid;
 		border-radius: 0.125rem;
 		background: transparent;
+		outline: var(--swatch-outline-width, 1px) solid
+			var(--swatch-outline-color, color-mix(in srgb, var(--foreground) 75%, var(--background)));
+		outline-offset: 1px;
 	}
 </style>

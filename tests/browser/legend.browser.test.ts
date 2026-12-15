@@ -799,6 +799,21 @@ describe("Legend outline swatches", () => {
 		expect(result.violations).toEqual([]);
 	});
 
+	it("rings the outline swatch with the swatch outline, in light and dark themes", async () => {
+		for (const theme of ["light", "dark"] as const) {
+			applyTheme(theme);
+			const view = await render(Legend, { map: outlineMap() });
+			await expect.element(page.getByText("Poor")).toBeVisible();
+			const swatch = document.querySelector<HTMLElement>(".mapsdk-legend-swatch-outline")!;
+			const style = getComputedStyle(swatch);
+			expect(style.outlineStyle).toBe("solid");
+			expect(style.outlineWidth).toBe("1px");
+			expect(style.outlineOffset).toBe("1px");
+			expect(style.outlineColor).not.toBe("rgba(0, 0, 0, 0)");
+			view.unmount();
+		}
+	});
+
 	it("keeps the No data swatch at 1px", async () => {
 		applyTheme("light");
 		render(Legend, { map: outlineMap(true) });

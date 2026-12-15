@@ -97,12 +97,6 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   `shapesPlugin` directly for a non-pollutant layer. **Revisit when** a host draws pollutant
   regions and wants one of them.
 
-- **Outline swatches carry no outer contrast outline.** _Deferred 2026-12-15 (HPI spec)._ A legend
-  outline swatch is a 2px border in the level's color, like the line on the map, with no
-  `--swatch-outline` ring; a very light level color reads faintly on a light legend. Why: the one
-  outline scale (HPI's least-healthy) is dark. **Revisit when** a host uses `style: "outline"` with
-  a light level color.
-
 ## Selection, cards and touch
 
 - **iOS Safari: tap detection is unchecked on a real iPhone.** _Found 2026-11-25 (#41,
