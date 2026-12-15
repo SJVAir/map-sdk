@@ -315,12 +315,12 @@ export const windspeedScale: Scale = {
 	period_statistic_label: null,
 	levels: [
 		range("calm", "Calm", "#d9d9d9", 0, 1, null),
-		range("light-air", "Light air", "#efedf5", 1, 4, null),
-		range("light-breeze", "Light breeze", "#dadaeb", 4, 8, null),
-		range("gentle-breeze", "Gentle breeze", "#bcbddc", 8, 13, null),
-		range("moderate-breeze", "Moderate breeze", "#9e9ac8", 13, 19, null),
-		range("fresh-breeze", "Fresh breeze", "#807dba", 19, 25, null),
-		range("strong", "Strong", "#6a51a3", 25, 39, null),
+		range("light-air", "Light air", "#cbc9e2", 1, 4, null),
+		range("light-breeze", "Light breeze", "#bcbddc", 4, 8, null),
+		range("gentle-breeze", "Gentle breeze", "#9e9ac8", 8, 13, null),
+		range("moderate-breeze", "Moderate breeze", "#807dba", 13, 19, null),
+		range("fresh-breeze", "Fresh breeze", "#6a51a3", 19, 25, null),
+		range("strong", "Strong", "#54278f", 25, 39, null),
 		range("gale", "Gale", "#3f007d", 39, null, null)
 	]
 };

@@ -280,7 +280,7 @@
 					{
 						"key": "light-air",
 						"label": "Light air",
-						"color": "#efedf5",
+						"color": "#cbc9e2",
 						"tier": null,
 						"description": "Smoke drifts; leaves barely move.",
 						"guidance": "",
@@ -292,7 +292,7 @@
 					{
 						"key": "light-breeze",
 						"label": "Light breeze",
-						"color": "#dadaeb",
+						"color": "#bcbddc",
 						"tier": null,
 						"description": "You can feel wind on your face; leaves rustle.",
 						"guidance": "",
@@ -304,7 +304,7 @@
 					{
 						"key": "gentle-breeze",
 						"label": "Gentle breeze",
-						"color": "#bcbddc",
+						"color": "#9e9ac8",
 						"tier": null,
 						"description": "Leaves and small twigs move constantly.",
 						"guidance": "",
@@ -316,7 +316,7 @@
 					{
 						"key": "moderate-breeze",
 						"label": "Moderate breeze",
-						"color": "#9e9ac8",
+						"color": "#807dba",
 						"tier": null,
 						"description": "Dust and loose paper blow around; small branches move.",
 						"guidance": "",
@@ -328,7 +328,7 @@
 					{
 						"key": "fresh-breeze",
 						"label": "Fresh breeze",
-						"color": "#807dba",
+						"color": "#6a51a3",
 						"tier": null,
 						"description": "Small trees sway.",
 						"guidance": "",
@@ -340,7 +340,7 @@
 					{
 						"key": "strong",
 						"label": "Strong",
-						"color": "#6a51a3",
+						"color": "#54278f",
 						"tier": null,
 						"description": "Large branches and whole trees move; walking into the wind is hard.",
 						"guidance": "",
