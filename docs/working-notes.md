@@ -155,8 +155,10 @@ person too.
   missing value must be tested explicitly, since a sentinel such as -1 collides with real
   sub-zero readings.
 - **`$effect.root` does nothing under server compile,** so a rune helper that depends on it
-  returns undefined in a server-project test. `weatherStationsOptions` is built from a per-map
-  `WeakMap` and `$derived` for this reason.
+  returns undefined in a server-project test. `weatherStationsOptions` creates its per-map state
+  inside `$effect.root` (so the browser tracks it even when first made in a host's `$derived`) and
+  falls back to `created ??= make()` when the root's callback never ran (server compile); the
+  answers are cached per `MapContext` in a `WeakMap`.
 
 ## Releasing
 

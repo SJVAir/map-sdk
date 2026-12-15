@@ -588,7 +588,10 @@ the siting note all come from the metadata provider (the default reads `getWeath
 - **`weatherStationsOptions(map, { key?, readingKey?, icons? })`** gives the toolbar row, a checkbox
   (`weatherStations`, off by default) with a radio child choosing the reading
   (`weatherStations:reading`, `"temperature"` by default), and the `defaults` for both keys. Call it
-  in a `$derived`, like `monitorsOptions`.
+  in a `$derived`, like `monitorsOptions(...).groups()`.
+- **`WEATHER_DATASET`** (`"weather"`, the catalog dataset id) and **`weatherEntryType(reading)`**
+  (the entry type a reading is stored under: `"windspeed"` for wind, else the reading itself) come
+  from `@sjvair/map-sdk/data`, for a host building a `ScaleRef` or asking the metadata provider.
 
 ```ts
 import { createMap, weatherStationsOptions, weatherStationsPlugin } from "@sjvair/map-sdk";
@@ -604,6 +607,7 @@ map.addPlugin(
 // Layers group: values["weatherStations"] shows it, values["weatherStations:reading"] picks it.
 const { row, defaults } = weatherStationsOptions(map);
 // onchange: weather.setReading(String(values["weatherStations:reading"]) as WeatherReading)
+// and, when the row is turned off, weather.pauseAutoUpdate(); back on, weather.resumeAutoUpdate().
 ```
 
 ### The options toolbar
@@ -927,9 +931,10 @@ const windPlugin: MapPlugin = {
 
 - `label: { property, format?, beside? }` draws a number from a numeric property (at the display
   precision, or what `format(value, env, props)` returns), none for a muted feature or one with no
-  numeric value. On the marker it is black or white by the level's colour; `beside(props)` returns
-  an offset in ems (or `null`) that draws it beside the marker in `--foreground` with a
-  `--background` halo instead. Not with `count`.
+  numeric value. On the marker it is black or white by the level's colour; `beside(props, scale)`
+  returns an offset in ems (or `null`) that draws it beside the marker in `--foreground` with a
+  `--background` halo instead. It gets the same resolved scale as `icon.category` (`null` while
+  it resolves or when unavailable). Not with `count`.
 - `rotate: { property, offset? }` turns each icon by a numeric property plus `offset` degrees,
   aligned to the map. Icon markers only.
 - `icon.category(props, scale)` now receives the resolved scale (`null` while it resolves or when
@@ -1067,12 +1072,12 @@ from:
   `order`), `monitorTypeGroup(type)` (a group key), `monitorTypeReports(type, entryType)` (the
   metadata's `published`), and `entryTypeHelp(ref)` (its `description`); without them the rows
   are one flat list with no help text. The default reads the SJVAir API
-  through `@sjvair/sdk`. `datasetNote(dataset, entryType, signal?)` is an optional method giving a
-  dataset's note for an entry type (the default's weather siting note, from `getWeatherMeta`), or
-  `undefined`; the weather tooltip shows it when there is one. `monitorTypeInterval(type)` is an
-  optional method returning how often a monitor type reports (e.g. `"2 min"`); the monitor
-  tooltip shows "(2 min avg)" under the entry-type label when it exists, and omits the note when a
-  host's provider lacks it.
+  through `@sjvair/sdk`. `datasetNote(ref, signal?)` is an optional method giving a dataset's
+  note for a `ScaleRef`'s entry type (the default's weather siting note, from `getWeatherMeta`),
+  or `"unavailable"` when none applies; the weather stations legend shows it under the scale.
+  `monitorTypeInterval(type)` is an optional method returning how often a monitor type reports
+  (e.g. `"2 min"`); the monitor tooltip shows "(2 min avg)" under the entry-type label when it
+  exists, and omits the note when a host's provider lacks it.
 - `messages`: `(key, params) => string`. The default is the English catalog,
   `@sjvair/map-sdk/messages/en.json`, with `{name}`-style parameters and `_one`/`_other` plurals
   selected by `count`.
@@ -1101,9 +1106,9 @@ maps it to its own plural form. Layer names (`layerLabel`) are passed already tr
 ## Examples are checked
 
 `tests/unit/readme-examples.test.ts` repeats the TypeScript examples above (the map setup, plain
-GeoJSON, writing a plugin, selection, weather stations, the options toolbar's presets, and a message provider) against the real exports: `npm run
-check` type-checks them and `npm test` runs them. The Svelte markup isn't mounted there. Update
-it with the README.
+GeoJSON, writing a plugin, selection, weather stations, the options toolbar's presets, and a
+message provider) against the real exports: `npm run check` type-checks them and `npm test` runs
+them. The Svelte markup isn't mounted there. Update it with the README.
 
 ## Demo and the local stack
 
@@ -1128,9 +1133,12 @@ local sjvair.com stack at `http://localhost:8000`.
   `weatherStationsPlugin`, `weatherStationsOptions` and `WEATHER_READINGS` (see "Weather
   stations"). The default metadata provider knows the `weather` dataset: its scales, labels and
   siting notes.
-- **`pointsPlugin`** takes `label` (with `beside`) and `rotate`, and `icon.category` is called as
-  `category(props, scale)`. Without them it adds exactly the layers it did.
-- **`MetadataProvider.datasetNote`** is a new optional method.
+- **`pointsPlugin`** takes `label` (with `beside(props, scale)`) and `rotate`, and `icon.category`
+  is called as `category(props, scale)`. Without them it adds exactly the layers it did.
+- **`MetadataProvider.datasetNote(ref, signal?)`** is a new optional method, taking a `ScaleRef`
+  like `scale`, `entryType` and `entryTypeHelp`.
+- **`WEATHER_DATASET`** and **`weatherEntryType(reading)`** are exported from
+  `@sjvair/map-sdk/data`.
 - **Fix:** `levelFor` and the range colour step now treat a level with no lower bound as unbounded
   below. It only affects a scale that has such a level (the weather scales' "Freezing").
 - **New message keys:** `mapsdk_options_weather_stations`, `mapsdk_weather_reading_temperature`,

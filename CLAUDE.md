@@ -4,14 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Where this fits
 
-map-sdk is the shared map library of the SJVAir apps: the data-dashboard's Map widget and monitor-map
-are built on it, and the mobile app uses it through monitor-map. Each milestone's and feature's spec
-and plan are in `docs/superpowers/specs/` and `plans/`.
+map-sdk is the shared map library of the SJVAir apps: the data-dashboard's Map widget and
+monitor-map are built on it, and the mobile app uses it through monitor-map. Each milestone's and
+feature's spec and plan are in `docs/superpowers/specs/` and `plans/`.
 
-- **`DEFERRED.md` holds this repo's deferred work.** Search it for due triggers before starting work, and
-  record every deferral there in the change that defers it, with the date, why, and a revisit trigger.
-- **`docs/working-notes.md`** has the testing, MapLibre, touch, lens and release lessons. Read the parts
-  your change touches.
+- **`DEFERRED.md` holds this repo's deferred work.** Search it for due triggers before starting
+  work, and record every deferral there in the change that defers it, with the date, why, and a
+  revisit trigger.
+- **`docs/working-notes.md`** has the testing, MapLibre, touch, lens and release lessons. Read the
+  parts your change touches.
 
 Rules that cross repos:
 
@@ -89,8 +90,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   state, and every source/layer id is namespaced `${mapUid}:${pluginId}:${local}`.
 - **Data** (`src/lib/data/`, entry `./data`): types (`DataSource`, `FeatureRef`,
   `SpatialSelection`, `FireFeatureProperties`), `Scale` helpers (`levelFor`, `NO_LEVEL`), refs,
-  selection rules, `staticSource`, and the three providers (`metadata` (optional `datasetNote`), `messages`, `format`) with
-  defaults (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific).
+  selection rules, `staticSource`, `WEATHER_DATASET` and `weatherEntryType`, and the three
+  providers (`metadata` (optional `datasetNote(ref)`), `messages`, `format`) with defaults
+  (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific).
   `messages/en.json` holds every `mapsdk_*` UI string.
 - **Stores** (`src/lib/stores/`, entry `./stores`): `createMonitorsStore()` (live monitors list and
   readings with polling, `meta`), `createHmsSmokeStore`, `createHmsFireStore`, and
@@ -104,8 +106,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
 - **Plugins** (`src/lib/plugins/`): the general `pointsPlugin` (icons, clusters; `selectedStyle`,
   `icon.mutedColor`, `zoomRange`, `legendDisplay`, `legendTitle`, `detail` for features with no
   level, `truncateValues` to cut values off instead of rounding, `marksPlaces` for `drawnAt`,
-  answers per point refreshed at the map's `idle`; `tooltipOnTouch`; `label` (a number on each marker, `beside` for an offset) and `rotate` (icon
-  angle from a property); `icon.category(props, scale)`; `count` numbers circle
+  answers per point refreshed at the map's `idle`; `tooltipOnTouch`; `label` (a number on each
+  marker, `beside(props, scale)` for an offset) and `rotate` (icon angle from a property);
+  `icon.category(props, scale)`; `count` numbers circle
   markers and sums them in clusters as `mapsdk:count`; the number is black or white by the
   level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`)) and
   `shapesPlugin` (`zoomRange` from `zoom-range.svelte.ts`, shared with points; out of range it
