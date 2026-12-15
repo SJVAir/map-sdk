@@ -78,7 +78,7 @@ export interface CollocationFeatureProperties extends MonitorFeatureProperties {
 	 */
 	referenceName: string | null;
 	colocatedId: string;
-	/** Null when the collocated monitor isn't in the monitors store. */
+	/** Null when the collocated monitor isn't in the monitors store (the tooltip shows `colocatedId`). */
 	colocatedName: string | null;
 	/** The collocated monitor's type, for its tooltip's "(N avg)" note; null when unknown. */
 	colocatedType: string | null;
