@@ -11,7 +11,8 @@ import { rootEffect } from "../../fixtures/effects.svelte.js";
 const sdk = vi.hoisted(() => ({
 	getMonitors: vi.fn(),
 	getDatasetCatalog: vi.fn(),
-	getMonitorSummariesBulkDailyOpen: vi.fn()
+	getMonitorSummariesBulkDailyOpen: vi.fn(),
+	getWeatherMeta: vi.fn()
 }));
 vi.mock("@sjvair/sdk", () => sdk);
 
@@ -23,6 +24,16 @@ const CATALOG = {
 		{ id: "weather", monitor_types: ["cimis"] }
 	],
 	summary_rules: { complete_after_period_end: [] }
+};
+
+const WEATHER_META = {
+	scales: Object.fromEntries(
+		["temperature", "humidity", "dewpoint", "windspeed", "precipitation"].map((entryType) => [
+			entryType,
+			{ label: entryType }
+		])
+	),
+	notes: {}
 };
 
 const NOW = "2026-12-14T20:00:00Z"; // 12:00 Dec 14 PST
@@ -110,6 +121,7 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
 	vi.setSystemTime(NOW);
 	sdk.getDatasetCatalog.mockReset().mockResolvedValue(CATALOG);
+	sdk.getWeatherMeta.mockReset().mockResolvedValue(WEATHER_META);
 	sdk.getMonitorSummariesBulkDailyOpen.mockReset().mockResolvedValue([]);
 	sdk.getMonitors
 		.mockReset()
@@ -331,18 +343,22 @@ describe("loading a reading", () => {
 	});
 
 	it("fetches the catalog's monitor types once per store, and again after a failure", async () => {
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 		sdk.getDatasetCatalog.mockRejectedValueOnce(new Error("catalog down"));
 		store.setReading("precipitation");
-		await expect(store.init()).rejects.toThrow("catalog down");
-
 		await store.init();
-		expect(store.initialized).toBe(true);
+		expect(store.dataSource.status.state).toBe("unavailable");
+
+		vi.advanceTimersByTime(600_000);
+		await flush();
+		expect(store.dataSource.status).toEqual({ state: "ready" });
 		expect(sdk.getDatasetCatalog).toHaveBeenCalledTimes(2);
 
 		vi.advanceTimersByTime(600_000);
 		await flush();
 		expect(sdk.getMonitorSummariesBulkDailyOpen).toHaveBeenCalledTimes(2);
 		expect(sdk.getDatasetCatalog).toHaveBeenCalledTimes(2);
+		errors.mockRestore();
 	});
 
 	it.each([
@@ -545,26 +561,6 @@ describe("store.setReading", () => {
 		expect(props(store)?.[0].reading).toBe("humidity");
 		errors.mockRestore();
 	});
-
-	it("a failed load after a reading change reports an error that retries", async () => {
-		await store.init();
-		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-		sdk.getMonitors.mockRejectedValueOnce(new Error("down"));
-
-		store.setReading("humidity");
-		await flush();
-
-		const status = store.dataSource.status;
-		expect(status.state).toBe("error");
-		expect(errors).toHaveBeenCalledTimes(1);
-		if (status.state !== "error") return;
-		status.retry?.();
-		expect(store.dataSource.status).toEqual({ state: "loading" });
-		await flush();
-		expect(props(store)?.[0].reading).toBe("humidity");
-		expect(store.dataSource.status).toEqual({ state: "ready" });
-		errors.mockRestore();
-	});
 });
 
 describe("polling", () => {
@@ -755,17 +751,5 @@ describe("store.init", () => {
 		await store.init();
 		expect(sdk.getMonitors).toHaveBeenCalledTimes(2);
 		expect(store.initialized).toBe(true);
-	});
-
-	it("a failed init reports an error and a later call retries", async () => {
-		sdk.getMonitors.mockRejectedValueOnce(new Error("down"));
-
-		await expect(store.init()).rejects.toThrow("down");
-		expect(store.dataSource.status.state).toBe("error");
-		expect(store.initialized).toBe(false);
-		expect(polling()).toBe(false);
-
-		await store.init();
-		expect(store.dataSource.status).toEqual({ state: "ready" });
 	});
 });

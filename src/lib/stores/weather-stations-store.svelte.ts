@@ -3,7 +3,9 @@ import {
 	getDatasetCatalog,
 	getMonitors,
 	getMonitorSummariesBulkDailyOpen,
-	type MonitorEntryType
+	getWeatherMeta,
+	type MonitorEntryType,
+	type WeatherMeta
 } from "@sjvair/sdk";
 import { encodeRef } from "../data/refs.js";
 import type { ScaleRef } from "../data/scale-types.js";
@@ -35,9 +37,12 @@ export interface WeatherStationsStore {
 	setReading(reading: WeatherReading): void;
 	/**
 	 * Loads the current reading, then polls. Safe to call from several places: overlapping calls
-	 * share one run, and a failed run can be retried. A call's aborted `signal` rejects that call
-	 * with the signal's reason; the run is cancelled only when every call waiting on it passed a
-	 * signal and all of those aborted. A no-op once initialized or disposed.
+	 * share one run. It resolves after the first load whether that succeeded or not: a failed load
+	 * (or one with no weather stations, as from a server without them) leaves `status`
+	 * `{ state: "unavailable", reason: "weather-data" }` and polling tries again. A call's aborted
+	 * `signal` rejects that call with the signal's reason; the run is cancelled only when every
+	 * call waiting on it passed a signal and all of those aborted. A no-op once initialized or
+	 * disposed.
 	 */
 	init(options?: SignalOptions): Promise<void>;
 	/** Stops polling (for example when the last map showing the stations goes away). */
@@ -57,6 +62,8 @@ export interface WeatherStationsStore {
 }
 
 const DEFAULT_POLL_INTERVAL_MS = 600_000;
+/** The status while the server can't give weather stations (no `message`: the preset adds it). */
+const UNAVAILABLE: DataStatus = { state: "unavailable", reason: "weather-data" };
 /** The zone that decides which day's precipitation counts as today. */
 const PACIFIC = "America/Los_Angeles";
 const pacificDateFormat = new Intl.DateTimeFormat("en-CA", {
@@ -81,6 +88,7 @@ interface InitRun {
 interface StationRow {
 	id: string;
 	name: string;
+	/** The monitor type; only the catalog's weather monitor types are kept. */
 	type: string;
 	device: string;
 	is_active: boolean;
@@ -117,7 +125,6 @@ function numeric(raw: unknown): number | null {
 	return Number.isFinite(value) ? value : null;
 }
 
-/** The station's latest value. */
 /**
  * The key the server puts an entry type's value under: temperature and dew point are sent in both
  * units, and the scales are in °F; every other weather entry type uses `value`.
@@ -149,14 +156,23 @@ function pacificDate(value: string | Date | null | undefined): string | null {
 	return Number.isNaN(date.getTime()) ? null : pacificDateFormat.format(date);
 }
 
+/** Fetching one reading: its signal and the monitor types whose stations are kept. */
+interface LoadContext {
+	signal: AbortSignal;
+	/** Requested alongside the stations, so their requests start at once. */
+	monitorTypes: Promise<ReadonlySet<string>>;
+}
+
 function toCollection(
 	rows: StationRow[],
 	reading: WeatherReading,
+	monitorTypes: ReadonlySet<string>,
 	values: (row: StationRow) => StationValues
 ): Collection {
 	const features: Collection["features"] = [];
 	for (const row of rows) {
-		if (!row.position) continue;
+		// An old server ignores `?dataset=` and returns air monitors: those are never stations.
+		if (!row.position || !monitorTypes.has(row.type)) continue;
 		features.push({
 			type: "Feature",
 			geometry: { type: "Point", coordinates: row.position.coordinates },
@@ -212,6 +228,9 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 	#initRun: InitRun | null = null;
 	#updateController: AbortController | null = null;
 	#monitorTypesRequest: Promise<string[]> | null = null;
+	#weatherMetaRequest: Promise<WeatherMeta> | null = null;
+	/** Readings reported unavailable since their last successful load (see `#show`). */
+	#unavailableReadings = new Set<WeatherReading>();
 	#disposed = false;
 
 	constructor(options: WeatherStationsStoreOptions) {
@@ -275,17 +294,9 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 				() => {
 					if (this.#initRun === run) this.#initRun = null;
 				},
+				// Only a cancelled run rejects: a failed load is reported as unavailable.
 				(error: unknown) => {
 					if (this.#initRun === run) this.#initRun = null;
-					if (!controller.signal.aborted && !this.#disposed) {
-						this.#status = {
-							state: "error",
-							error,
-							retry: () => {
-								this.init().catch(() => {});
-							}
-						};
-					}
 					throw error;
 				}
 			),
@@ -307,45 +318,99 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 		run.controller.abort();
 	}
 
+	/**
+	 * Loads the first reading, then polls. It resolves whether the load succeeded or not (a failed
+	 * one is unavailable, and polling tries again); only cancelling rejects.
+	 */
 	async #runInit(signal: AbortSignal): Promise<void> {
-		let loaded = this.reading;
-		let collection = await this.#load(loaded, signal);
-		// The reading may have changed while the request was in flight.
-		while (this.reading !== loaded) {
+		let loaded: WeatherReading;
+		let result: { collection: Collection } | { error: unknown };
+		do {
+			// The reading may change while the request is in flight.
 			loaded = this.reading;
-			collection = await this.#load(loaded, signal);
-		}
+			result = await this.#load(loaded, signal).then(
+				(collection) => ({ collection }),
+				(error: unknown) => ({ error })
+			);
+		} while (this.reading !== loaded);
 
 		// Cancelled while a request that ignores the signal was settling: leave state to the next run.
 		if (signal.aborted) throw signal.reason;
 
-		this.#features = collection;
-		this.#status = { state: "ready" };
+		if ("collection" in result) {
+			this.#show(loaded, result.collection);
+		} else {
+			this.#reportUnavailable(loaded);
+			console.error(result.error);
+		}
 		this.#startPolling();
 		this.initialized = true;
 	}
 
-	/** The stations with `reading`'s values. The one place a reading is fetched. */
-	#load(reading: WeatherReading, signal: AbortSignal): Promise<Collection> {
+	#show(reading: WeatherReading, collection: Collection): void {
+		// A scale resolver may have cached "unavailable" for the old object: a new one resolves again.
+		if (this.#unavailableReadings.delete(reading)) {
+			this.#scales = { ...this.#scales, [reading]: { ...this.#scales[reading] } };
+		}
+		this.#features = collection;
+		this.#status = { state: "ready" };
+	}
+
+	/** Nothing to show for `reading`: the layer draws nothing and the legend says so. */
+	#reportUnavailable(reading: WeatherReading): void {
+		this.#unavailableReadings.add(reading);
+		this.#features = null;
+		this.#status = UNAVAILABLE;
+	}
+
+	/**
+	 * The weather stations with `reading`'s values. The one place a reading is fetched. It rejects
+	 * when the server can't give them: the weather meta fails or has no scale for the reading, a
+	 * request fails, or no station of the weather monitor types is left (an old server).
+	 */
+	async #load(reading: WeatherReading, signal: AbortSignal): Promise<Collection> {
+		const entryType = weatherEntryType(reading);
+		const monitorTypes = this.#monitorTypes(signal).then((types) => {
+			if (!types.length) throw new Error("The catalog lists no weather monitor types");
+			return new Set(types);
+		});
+		const [meta, collection] = await Promise.all([
+			this.#weatherMeta(signal),
+			this.#fetch(reading, { signal, monitorTypes }),
+			monitorTypes
+		]);
+		if (!meta.scales[entryType]) throw new Error(`The weather meta has no ${entryType} scale`);
+		if (!collection.features.length) throw new Error(`No weather stations report ${entryType}`);
+		return collection;
+	}
+
+	#fetch(reading: WeatherReading, context: LoadContext): Promise<Collection> {
 		switch (reading) {
 			case "wind":
-				return this.#loadWind(signal);
+				return this.#loadWind(context);
 			case "precipitation":
-				return this.#loadPrecipitation(signal);
+				return this.#loadPrecipitation(context);
 			default:
-				return getStations(weatherEntryType(reading), signal).then((rows) =>
-					toCollection(rows, reading, (row) => plainValues(row, weatherEntryType(reading)))
+				return Promise.all([
+					getStations(weatherEntryType(reading), context.signal),
+					context.monitorTypes
+				]).then(([rows, monitorTypes]) =>
+					toCollection(rows, reading, monitorTypes, (row) =>
+						plainValues(row, weatherEntryType(reading))
+					)
 				);
 		}
 	}
 
-	async #loadWind(signal: AbortSignal): Promise<Collection> {
-		const [speeds, directions] = await Promise.all([
+	async #loadWind(context: LoadContext): Promise<Collection> {
+		const { signal } = context;
+		const [speeds, directions, monitorTypes] = await Promise.all([
 			getStations("windspeed", signal),
-			getStations("winddirection", signal)
+			getStations("winddirection", signal),
+			context.monitorTypes
 		]);
 		const directionById = new Map(directions.map((row) => [row.id, row]));
-		return toCollection(speeds, "wind", (row) => {
+		return toCollection(speeds, "wind", monitorTypes, (row) => {
 			const directionRow = directionById.get(row.id);
 			return {
 				...plainValues(row, "windspeed"),
@@ -354,12 +419,13 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 		});
 	}
 
-	async #loadPrecipitation(signal: AbortSignal): Promise<Collection> {
-		const monitorTypes = await this.#monitorTypes(signal);
+	async #loadPrecipitation(context: LoadContext): Promise<Collection> {
+		const { signal } = context;
+		const monitorTypes = await context.monitorTypes;
 		const [rows, openDays] = await Promise.all([
 			getStations("precipitation", signal),
 			getMonitorSummariesBulkDailyOpen(
-				{ entryType: "precipitation", type: monitorTypes },
+				{ entryType: "precipitation", type: [...monitorTypes] },
 				{ signal }
 			)
 		]);
@@ -370,7 +436,7 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 				return row ? [[station.id, numeric(row.sum)] as const] : [];
 			})
 		);
-		return toCollection(rows, "precipitation", (row) => {
+		return toCollection(rows, "precipitation", monitorTypes, (row) => {
 			const plain = plainValues(row, "precipitation");
 			const value = todayTotal.has(row.id)
 				? todayTotal.get(row.id)!
@@ -382,21 +448,40 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 		});
 	}
 
-	/** The catalog's weather monitor types, fetched once per store and forgotten on failure. */
+	/**
+	 * The catalog's weather monitor types (none without a weather dataset), fetched once per store.
+	 * A failure or an empty list is forgotten, so a server that gains the dataset is seen.
+	 */
 	#monitorTypes(signal: AbortSignal): Promise<string[]> {
 		if (!this.#monitorTypesRequest) {
 			const request = getDatasetCatalog().then((catalog) => {
 				const dataset = catalog.datasets.find((entry) => entry.id === WEATHER_DATASET);
-				const types = dataset?.monitor_types;
-				if (!types?.length) throw new Error("The catalog lists no weather monitor types");
-				return types;
+				return dataset?.monitor_types ?? [];
 			});
 			this.#monitorTypesRequest = request;
-			request.catch(() => {
+			const forget = () => {
 				if (this.#monitorTypesRequest === request) this.#monitorTypesRequest = null;
-			});
+			};
+			request.then((types) => {
+				if (!types.length) forget();
+			}, forget);
 		}
 		return untilAborted(this.#monitorTypesRequest, signal);
+	}
+
+	/**
+	 * The weather scales and notes, fetched once per store and forgotten on failure (today's server
+	 * has no `monitors/weather/meta/`). Fetched without a load's signal, since loads share it.
+	 */
+	#weatherMeta(signal: AbortSignal): Promise<WeatherMeta> {
+		if (!this.#weatherMetaRequest) {
+			const request = getWeatherMeta();
+			this.#weatherMetaRequest = request;
+			request.catch(() => {
+				if (this.#weatherMetaRequest === request) this.#weatherMetaRequest = null;
+			});
+		}
+		return untilAborted(this.#weatherMetaRequest, signal);
 	}
 
 	#startPolling(): void {
@@ -438,23 +523,13 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 			// supersedes, so a result for a reading that is no longer current never gets past here.
 			if (controller.signal.aborted) return;
 
-			this.#features = collection;
-			this.#status = { state: "ready" };
+			this.#show(reading, collection);
 		} catch (error) {
 			// A superseded update resolves quietly.
 			if (controller.signal.aborted) return;
-			// With stations still shown, a failed refresh keeps them (polling tries again); with none
-			// (after a reading change), the source reports the failure.
-			if (this.#features === null) {
-				this.#status = {
-					state: "error",
-					error,
-					retry: () => {
-						this.#status = { state: "loading" };
-						this.#refresh();
-					}
-				};
-			}
+			// With stations still shown, a failed refresh keeps them; with none (after a reading
+			// change or an unavailable load), the source is unavailable. Polling tries again.
+			if (this.#features === null) this.#reportUnavailable(reading);
 			throw error;
 		} finally {
 			if (this.#updateController === controller) this.#updateController = null;
