@@ -47,7 +47,9 @@ classes in the markup.
 MapTiler needs a key: pass it as `config.maptilerKey`. The key is added to each map's own requests,
 so two maps can use different keys. The MapTiler SDK also logs an "API key is not set" warning to
 the console when the host has not set its global key (`config.apiKey` from `@maptiler/sdk`). That
-is cosmetic and can be ignored, or silenced by setting the global key too.
+is cosmetic and can be ignored, or silenced by setting the global key too. map-sdk leaves the global
+key alone on purpose: it is page-wide, so the SDK's telemetry and helpers would use it for every
+map on the page, whatever their own keys.
 
 ## Theme tokens
 
@@ -755,6 +757,8 @@ monitors, or all on one line or one spot).
 for an entry type, polls every two minutes, and exposes `dataSource`. `init()`, `update()`,
 `entryTypeFor()`, `pauseAutoUpdate()`, `resumeAutoUpdate()`, and `dispose()` are its controls. A
 dashboard that has its own date-range data builds a `DataSource` itself instead.
+Every store's `dispose()` cancels what is in flight; a store still loading then reports
+`{ state: "unavailable", reason: "disposed" }`, and one that loaded keeps its status.
 `meta` is the read-only monitors meta (the SDK's `MonitorsMeta`), null until `init()` resolves.
 
 `createHmsSmokeStore()` and `createHmsFireStore()` (also from `@sjvair/map-sdk/stores`) load today's
@@ -1130,6 +1134,17 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.1.2
+
+- **Fix:** a store disposed while it is still loading (its first load, or a monitors entry type
+  or weather reading change) reports `{ state: "unavailable", reason: "disposed" }` instead of
+  staying `loading`. This covers the HMS smoke and fire, collocation, monitors and weather stations
+  stores. A store that had loaded keeps its status. A monitors store's error `retry()` does nothing
+  after `dispose()`.
+- **Fix:** a collocation site whose collocated monitor isn't in the monitors store names it by its
+  id (`colocatedId`) in the tooltip, where it showed no name. `colocatedName` stays null.
+- No API or message keys added or removed.
 
 ### 1.1.1
 

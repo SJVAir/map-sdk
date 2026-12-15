@@ -53,6 +53,9 @@ person too.
 - **To test that a flag clears, keep the feature's `refKey` and change its value.** Reloading
   without the feature proves nothing.
 - **Test scales as pending and `"unavailable"` too,** not only loaded.
+- **A store's `error` status outlives `dispose()`,** and so does its `retry()` closure: guard it, or
+  a disposed store goes back to `loading` for good. Test `dispose()` during each kind of load (the
+  first, and a reload after an entry type or reading change).
 
 ## e2e tests
 
@@ -97,6 +100,9 @@ person too.
 - **The engine adds its controls on the map's `load`.** Until then its corner is empty, which means
   "not measured", not "no controls".
 - **`featuresAt` leaves out cluster bubbles.** In a test, wait on `gl.queryRenderedFeatures`.
+- **The "MapTiler Cloud API key is not set" warning comes from the `Map` constructor** whenever
+  the global `config.apiKey` is empty, whatever the map's own key or `transformRequest`. Only the
+  global key silences it, and that key is page-wide (telemetry, helpers), so it's left alone.
 - **MapTiler basemap fonts** are `["Roboto Bold", "Noto Sans Bold"]`, `Roboto Regular` and so on.
 
 ## Svelte, layout and focus

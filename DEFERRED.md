@@ -7,57 +7,20 @@ Search this file for due triggers before starting work.
 
 Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved here on 2026-12-14.
 
-## Before 1.1
-
-Set on 2026-11-25 by the user: none of these blocked 1.0.0.
-
-- **"MapTiler Cloud API key is not set" console warning.** _Found 2026-11-09._ Every map open logs
-  it, because map-sdk puts the key on each request (`maptilerKeyTransform` in
-  `src/lib/view/create-gl-map.ts`) rather than on `@maptiler/sdk`'s global `config.apiKey`, so two
-  maps with different keys don't clash. Maps work. Why: console noise only, and the design is
-  intended. **Revisit** before 1.1, to silence it, or if a feature starts relying on the global
-  config.
-
-- **Milestone 2 review leftovers.** _Deferred 2026-11-04 (#4 reviews)._ Small gaps that don't affect
-  today's maps:
-  - A collocation site whose collocated monitor isn't in the store shows no name for it (its id is
-    available).
-  - On a map 640px or narrower, data credits arriving after the user collapsed the credits re-open
-    them, because the control is replaced. Data credits are blank today.
-  - After `dispose()` mid-load, a load-once store (HMS, collocation) stays `loading`, as the
-    monitors store does.
-  - No e2e covers fire's zoom-10 switch or the Live map's click easing (client tests cover the layer
-    zoom ranges).
-  - Readings are cut to whole numbers on every map. A ppm-scale entry type such as CO would read "4"
-    in Moderate's color.
-
-  **Revisit** before 1.1, when a host hits one, or when a host shows a ppm-scale entry type.
-
-- **List button options leftovers.** _Deferred 2026-11-05 (#5 review)._ Edge cases of
-  `featureList`'s position and reveal that monitor-map's top-right setup and ordinary map sizes
-  don't hit:
-  - On a map under about 175px tall with the engine's controls, a top-right List button can sit past
-    the map's bottom edge (the list shrinks, the button doesn't).
-  - On a wide map, full credits plus several data credits can wrap along the whole bottom edge,
-    under a bottom-left button or a left-hand panel's bottom (only the button's own corner and the
-    far corner on its side are measured).
-  - On a short map, a bottom-corner panel can grow under the selection bar.
-  - Tab order stays engine controls → credits → List button. Getting the button before the credits
-    means mounting it inside the engine's control container, which is rebuilt when `active` toggles.
-  - The panel's offsets are the custom properties `--mapsdk-list-near`/`-far`; a host setting those
-    names would move it.
-
-  **Revisit** before 1.1, when a host allows very short maps or bottom-corner lists, or when data
-  credits become non-blank.
-
-- **The demo page doesn't show the newer opt-in features.** _Deferred 2026-11-15 (the user, #32);
-  re-checked 2026-12-14._ Missing: `monitorsPlugin`'s `detail` and `figureLabel`, including the
-  cluster line; the chevron on checkbox rows with children; and the narrow toolbar's `search` slot.
-  No-figure regions are in the demo now, with the label "Not enough data", but not with the default
-  "No data". Why: the demo isn't shipped, so the package is unaffected. **Revisit** before 1.1, or
-  when the user asks.
-
 ## Layers and data
+
+- **No e2e covers fire's zoom-10 switch or the Live map's click easing.** _Deferred 2026-11-04 (#4
+  reviews); re-dated 2026-12-15 by the user._ HMS fire draws groups below zoom 10 and hotspots from
+  it, and a click on the Live map eases the camera to the feature. Client tests cover the layers'
+  zoom ranges; nothing drives either in a real map. Why: both work, and an e2e for them is slow to
+  write against the stub style. **Revisit when** someone next changes fire's zoom ranges or the
+  click easing.
+
+- **Readings are cut to whole numbers on every map.** _Deferred 2026-11-04 (#4 reviews); re-dated
+  2026-12-15 by the user._ The monitor and collocation tooltips cut readings to whole numbers, as
+  sjvair.com's map does, so a ppm-scale entry type such as CO would read "4" in Moderate's color.
+  Why: every entry type hosts show today reads in whole units. **Revisit when** a host shows a
+  ppm-scale entry type.
 
 - **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
   asked for. **Revisit** on request.
@@ -221,6 +184,23 @@ Set on 2026-11-25 by the user: none of these blocked 1.0.0.
   in view). Spatial arrow-key navigation is tricky to get right and the list covers the need.
   **Revisit if** keyboard users find the list too indirect.
 
+- **List button options leftovers.** _Deferred 2026-11-05 (#5 review); re-dated 2026-12-15 by the
+  user._ Edge cases of `featureList`'s position and reveal that monitor-map's top-right setup and
+  ordinary map sizes don't hit:
+  - On a map under about 175px tall with the engine's controls, a top-right List button can sit past
+    the map's bottom edge (the list shrinks, the button doesn't).
+  - On a wide map, full credits plus several data credits can wrap along the whole bottom edge,
+    under a bottom-left button or a left-hand panel's bottom (only the button's own corner and the
+    far corner on its side are measured).
+  - On a short map, a bottom-corner panel can grow under the selection bar.
+  - Tab order stays engine controls → credits → List button. Getting the button before the credits
+    means mounting it inside the engine's control container, which is rebuilt when `active` toggles.
+  - The panel's offsets are the custom properties `--mapsdk-list-near`/`-far`; a host setting those
+    names would move it.
+
+  **Revisit when** a host allows very short maps or bottom-corner lists, or when data credits become
+  non-blank.
+
 ## Toolbar and basemap
 
 - **A middle, icons-only toolbar layout.** _Deferred 2026-11-11 (options toolbar spec,
@@ -242,6 +222,19 @@ Set on 2026-11-25 by the user: none of these blocked 1.0.0.
   unversioned style ids.
 
 ## Dropped
+
+- **"MapTiler Cloud API key is not set" console warning.** _Found 2026-11-09; dropped 2026-12-15 by
+  the user._ Every map open logs it: `@maptiler/sdk`'s `Map` constructor warns whenever the global
+  `config.apiKey` is empty, and map-sdk puts the key on each map's requests instead
+  (`maptilerKeyTransform` in `src/lib/view/create-gl-map.ts`), so two maps with different keys
+  don't clash. The only ways to silence it were wrapping `console.warn`, which the user didn't want,
+  or setting the global key, which the SDK's telemetry and helpers would then use for every map on
+  the page. The warning stays; the README says a host may set the global key itself.
+
+- **The demo page doesn't show the newer opt-in features.** _Deferred 2026-11-15 (the user, #32);
+  dropped 2026-12-15 by the user._ Missing were `monitorsPlugin`'s `detail` and `figureLabel`, the
+  chevron on checkbox rows with children, the narrow toolbar's `search` slot, and no-figure regions
+  with the default "No data" label. The demo isn't shipped, so the package is unaffected.
 
 - **Making `MapContext`'s newer members optional.** _Deferred 2026-11-08 and 2026-11-11; dropped
   2026-12-14 by the user._ Members added since the first betas (`focusedAnchor`, `anchorFor`,

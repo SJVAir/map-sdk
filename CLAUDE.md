@@ -101,7 +101,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `setReading`, which blanks the markers and refetches; stations from `getMonitors` with
   `dataset: "weather"`, the monitor types from the dataset catalog, values from the bulk daily open
   summaries; `temperature_f`/`dew_point_f` keys; an empty or failed first load is `unavailable`,
-  reason `weather-data`). Each exposes a
+  reason `weather-data`). A store disposed while loading is `unavailable`, reason `disposed`
+  (`abort.ts`'s `DISPOSED`); a loaded one keeps its status. Each exposes a
   `dataSource`. `cleanFires` is exported from here.
 - **Plugins** (`src/lib/plugins/`): the general `pointsPlugin` (icons, clusters; `selectedStyle`,
   `icon.mutedColor`, `zoomRange`, `legendDisplay`, `legendTitle`, `detail` for features with no
