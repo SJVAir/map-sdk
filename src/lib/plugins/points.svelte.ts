@@ -16,9 +16,10 @@ import type {
 	Providers
 } from "../core/plugin.js";
 import { decodeRef, selectionId } from "../data/refs.js";
-import { levelFor, NO_LEVEL } from "../data/scale.js";
+import { levelFor, NO_LEVEL, numericValue } from "../data/scale.js";
 import type { Scale } from "../data/scale-types.js";
 import type { DataSource, MapFeatureProperties } from "../data/types.js";
+import { formatValue } from "../ui/value-format.js";
 import { asDataURI, SELECTED_OVERLAY_PADDING, selectedOverlay } from "./icons.js";
 import {
 	clusterHit,
@@ -73,7 +74,8 @@ export interface PointsOptions<P extends MapFeatureProperties> {
 	 */
 	selectedStyle?: "ring" | "enlarge";
 	icon?: {
-		category(props: P): string;
+		/** `scale` is the resolved scale: null while it resolves or when unavailable. */
+		category(props: P, scale: Scale | null): string;
 		/**
 		 * An SVG `size` pixels square, filled with `color`; `theme` for outlines. `levelIndex` is the
 		 * level's position in the scale, or -1 for the neutral image.
@@ -131,6 +133,22 @@ export interface PointsOptions<P extends MapFeatureProperties> {
 	 */
 	count?: { property: string };
 	/**
+	 * Text on each marker from a numeric property: by default the value at the display precision
+	 * (`format` replaces it). None for a muted feature or one without a numeric value. On the marker
+	 * the text is black or white by its level's color; a feature `beside` gives an offset (in ems)
+	 * has it drawn off the marker in `--foreground` with a `--background` halo. Not with `count`.
+	 */
+	label?: {
+		property: string;
+		format?(value: number, env: PointsTooltipEnv, props: P): string;
+		beside?(props: P): [number, number] | null;
+	};
+	/**
+	 * Turns each icon by a numeric property plus `offset` degrees (0 where it isn't a number),
+	 * aligned to the map. Icon markers only.
+	 */
+	rotate?: { property: string; offset?: number };
+	/**
 	 * A short text for a feature with no level (e.g. "Level 2 charger"), shown in the feature list,
 	 * its accessible name, and the generic tooltip where "No level" would be. Ignored for a
 	 * feature with a level.
@@ -167,6 +185,12 @@ export interface PointsOptions<P extends MapFeatureProperties> {
 const CATEGORY_PROP = "mapsdk:category";
 const SORT_KEY_PROP = "mapsdk:sortKey";
 const MUTED_PROP = "mapsdk:muted";
+const LABEL_PROP = "mapsdk:label";
+const LABEL_OFFSET_PROP = "mapsdk:labelOffset";
+const LABEL_BESIDE_PROP = "mapsdk:labelBeside";
+/** The basemap's bold font (MapTiler styles ship these glyphs). */
+const LABEL_FONT = ["Roboto Bold", "Noto Sans Bold"];
+const LABEL_HALO_WIDTH = 1.5;
 /** The icon image suffix for muted features; no scale level key starts with "mapsdk:". */
 const MUTED_IMAGE = "mapsdk:muted";
 
@@ -182,6 +206,20 @@ const countOf = (property: string): ExpressionSpecification => [
 	["to-number", ["get", property], 1],
 	1
 ];
+/** `icon-rotate` from a numeric property plus an offset (0 where it isn't a number). */
+function rotateLayout(rotate: { property: string; offset?: number }) {
+	const value: ExpressionSpecification = ["get", rotate.property];
+	return {
+		"icon-rotate": [
+			"case",
+			["==", ["typeof", value], "number"],
+			["+", value, rotate.offset ?? 0],
+			0
+		] as ExpressionSpecification,
+		"icon-rotation-alignment": "map" as const
+	};
+}
+
 /**
  * Points with value-based color: anything with coordinates. Draws circles, or icons by
  * category (one image per category and level color), optionally clustered per group, with a
@@ -190,6 +228,9 @@ const countOf = (property: string): ExpressionSpecification => [
 export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOptions<P>): MapPlugin {
 	const { id: pluginId, source, layerLabel, icon, cluster } = options;
 	if (options.count && icon) throw new Error("map-sdk: count needs circle markers");
+	if (options.rotate && !icon) throw new Error("map-sdk: rotate needs icon markers");
+	if (options.label && options.count) throw new Error("map-sdk: label and count both draw text");
+	const label = options.label;
 	const countProp = options.count?.property ?? null;
 	const selectable = options.selectable ?? false;
 	const enlarge = options.selectedStyle === "enlarge";
@@ -410,19 +451,44 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			return ["concat", ctx.id(iconPrefix()), category, ":", levelKey] as ExpressionSpecification;
 		}
 
+		/** A feature's label text: "" when muted or without a numeric value. */
+		function labelText(
+			spec: NonNullable<PointsOptions<P>["label"]>,
+			props: P,
+			muted: boolean,
+			env: PointsTooltipEnv | null
+		): string {
+			const value = numericValue(
+				(props as Record<string, unknown>)[spec.property] as number | string | null | undefined
+			);
+			if (muted || value === null || !env) return "";
+			return spec.format
+				? spec.format(value, env, props)
+				: formatValue(value, env.precision, env.format);
+		}
+
 		/** The plain feature collection for one group, with the properties layers read. */
 		function groupData(
 			collection: FeatureCollection<Geometry, P> | null,
-			group: string
+			group: string,
+			scale: Scale | null = null
 		): FeatureCollection {
 			const out: Feature[] = [];
+			const env = label ? tooltipEnv() : null;
 			for (const feature of collection?.features ?? []) {
 				const props = feature.properties;
 				if (!props || groupOf(props) !== group) continue;
 				const extra: Record<string, unknown> = {};
-				if (icon) extra[CATEGORY_PROP] = icon.category(props);
-				if (icon?.muted) extra[MUTED_PROP] = icon.muted(props);
+				const muted = icon?.muted?.(props) ?? false;
+				if (icon) extra[CATEGORY_PROP] = icon.category(props, scale);
+				if (icon?.muted) extra[MUTED_PROP] = muted;
 				if (options.sortKey) extra[SORT_KEY_PROP] = options.sortKey(props);
+				if (label) {
+					const beside = label.beside?.(props) ?? null;
+					extra[LABEL_PROP] = labelText(label, props, muted, env);
+					extra[LABEL_OFFSET_PROP] = beside ?? [0, 0];
+					extra[LABEL_BESIDE_PROP] = beside !== null;
+				}
 				out.push({
 					type: "Feature",
 					geometry: feature.geometry,
@@ -482,7 +548,8 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 						"icon-size": 1 / IMAGE_RATIO,
 						"icon-allow-overlap": true,
 						"icon-ignore-placement": true,
-						...(sortKey ? { "symbol-sort-key": sortKey as ExpressionSpecification } : {})
+						...(sortKey ? { "symbol-sort-key": sortKey as ExpressionSpecification } : {}),
+						...(options.rotate ? rotateLayout(options.rotate) : {})
 					}
 				};
 			}
@@ -499,6 +566,37 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 					"circle-opacity": opacityExpression(scale, "value", 1),
 					"circle-stroke-color": countProp ? theme.countMarkerText : theme.foreground,
 					"circle-stroke-width": countProp ? 1.5 : 1
+				}
+			};
+		}
+
+		/** The `label` text; never interactive (the marker takes the hit). */
+		function labelLayer(scale: Scale, sourceId: string): LayerSpecWithoutId {
+			const sortKey = options.sortKey ? ["get", SORT_KEY_PROP] : undefined;
+			const beside: ExpressionSpecification = ["==", ["get", LABEL_BESIDE_PROP], true];
+			return {
+				type: "symbol",
+				source: sourceId,
+				filter: ["all", UNCLUSTERED, ["!=", ["get", LABEL_PROP], ""]] as FilterSpecification,
+				layout: {
+					"text-field": ["get", LABEL_PROP],
+					"text-font": LABEL_FONT,
+					"text-size": 11,
+					"text-offset": ["array", "number", 2, ["get", LABEL_OFFSET_PROP]],
+					"text-allow-overlap": true,
+					"text-ignore-placement": true,
+					...(sortKey ? { "symbol-sort-key": sortKey as ExpressionSpecification } : {})
+				},
+				paint: {
+					// On the marker: black or white by the level's color (WCAG 1.4.3).
+					"text-color": [
+						"case",
+						beside,
+						theme.foreground,
+						readableTextExpression(scale, "value", theme.neutral)
+					],
+					"text-halo-color": theme.countMarkerText,
+					"text-halo-width": ["case", beside, LABEL_HALO_WIDTH, 0]
 				}
 			};
 		}
@@ -599,6 +697,13 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 					);
 				}
 			}
+			if (label) {
+				for (const group of groups) {
+					layers.push(
+						ctx.addLayer(layerLocal("label", group), zoomed(labelLayer(scale, sources.get(group)!)))
+					);
+				}
+			}
 			pointLayerIds = pointIds;
 			if (!enlarge) {
 				for (const group of groups) {
@@ -662,13 +767,14 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			const byKey = new Map<string, string>();
 			const rank = new Map<string, number>();
 			/* eslint-enable svelte/prefer-svelte-reactivity */
+			const usable = scale === null || scale === "unavailable" ? null : scale;
 			for (const feature of collection?.features ?? []) {
 				const props = feature.properties;
 				if (!props) continue;
 				const group = groupOf(props);
 				present.add(group);
 				byKey.set(props.refKey, group);
-				if (icon) categories.add(icon.category(props));
+				if (icon) categories.add(icon.category(props, usable));
 				if (options.sortKey) {
 					rank.set(group, Math.max(rank.get(group) ?? -Infinity, options.sortKey(props)));
 				}
@@ -677,7 +783,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			groupByKey = byKey;
 			dataGeneration++;
 			for (const group of present) {
-				const data = groupData(collection, group);
+				const data = groupData(collection, group, usable);
 				const existing = sources.get(group);
 				if (existing) {
 					(gl.getSource(existing) as { setData(d: FeatureCollection): void }).setData(data);
@@ -748,6 +854,8 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 		ctx.effect(() => {
 			const collection = source.features;
 			const scale = currentScale();
+			// The label text follows the display precision once it loads.
+			if (label) scales.precision();
 			untrack(() => render(collection, scale));
 		});
 

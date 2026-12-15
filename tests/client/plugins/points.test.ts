@@ -1,3 +1,4 @@
+import { createExpression } from "@maplibre/maplibre-gl-style-spec";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushSync, tick } from "svelte";
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
@@ -5,7 +6,7 @@ import type { GeoJSONSourceSpecification, LayerSpecification } from "@maptiler/s
 import { InteractionRouter } from "../../../src/lib/core/interactions.svelte.js";
 import type { Providers } from "../../../src/lib/core/plugin.js";
 import { PluginHost } from "../../../src/lib/core/plugin-host.svelte.js";
-import type { FormatProvider } from "../../../src/lib/data/format.js";
+import { createDefaultFormat, type FormatProvider } from "../../../src/lib/data/format.js";
 import { defaultMessages } from "../../../src/lib/data/messages.js";
 import type { MetadataProvider } from "../../../src/lib/data/metadata.js";
 import { NO_LEVEL } from "../../../src/lib/data/scale.js";
@@ -37,14 +38,15 @@ function metadata(result: Scale | "unavailable" | Promise<Scale | "unavailable">
 
 async function setup(
 	options: Partial<PointsOptions<Props>> & { source: TestSource<Props> },
-	meta: MetadataProvider = metadata(pm25Scale)
+	meta: MetadataProvider = metadata(pm25Scale),
+	format: FormatProvider = {} as FormatProvider
 ) {
 	const selected = new SvelteMap<string, ReadonlySet<string>>();
 	const router = new InteractionRouter();
 	const providers: Providers = {
 		metadata: meta,
 		messages: defaultMessages,
-		format: {} as FormatProvider
+		format
 	};
 	const host = new PluginHost({
 		mapUid: "m1",
@@ -1097,5 +1099,233 @@ describe("pointsPlugin count", () => {
 			"get",
 			"point_count_abbreviated"
 		]);
+	});
+});
+
+describe("pointsPlugin label and rotate", () => {
+	type Station = Props & { direction?: unknown };
+	type Sym = Extract<LayerSpecification, { type: "symbol" }>;
+	const draw = (category: string, color: string) => `<svg>${category}${color}</svg>`;
+	const icon = { category: (p: Station) => p.type ?? "", draw, size: 24 };
+	const format = createDefaultFormat("America/Los_Angeles");
+
+	/** Evaluates a data expression for a feature with `properties`. */
+	function evaluate(expr: unknown, properties: Record<string, unknown>, type = "string"): unknown {
+		const result = createExpression(expr, { type } as never);
+		if (result.result !== "success") throw new Error(JSON.stringify(result.value));
+		return result.value.evaluate({ zoom: 0 }, { type: 1, properties } as never);
+	}
+	const props = (gl: FakeGl, refKey: string) =>
+		sourceData(gl, "m1:pts:points").features.find((f) => f.properties!.refKey === refKey)!
+			.properties!;
+	function precisionMeta(precision: number | Promise<number>) {
+		return {
+			scale: vi.fn(() => Promise.resolve(pm25Scale)),
+			entryType: vi.fn(async () => ({ label: "PM2.5", units: "µg/m³", precision: await precision }))
+		} as unknown as MetadataProvider;
+	}
+	async function labelSetup(
+		rows: Station[],
+		extra: Partial<PointsOptions<Station>>,
+		meta: MetadataProvider = precisionMeta(1)
+	) {
+		const source = new TestSource<Station>({ features: points(rows), scale: PM25_REF });
+		const result = await setup({ source, ...extra } as never, meta, format);
+		await settle();
+		return { source, ...result };
+	}
+
+	it("a plugin without label or rotate adds the same layers as before", async () => {
+		const today = {
+			icon: ["icon-image", "icon-size", "icon-allow-overlap", "icon-ignore-placement"],
+			circle: [] as string[]
+		};
+		for (const kind of ["icon", "circle"] as const) {
+			const source = new TestSource<Props>({ features: points(ROWS), scale: pm25Scale });
+			const { gl } = await setup(
+				kind === "icon" ? { source, circle: undefined, icon } : { source, circle: { radius: 6 } }
+			);
+			await settle();
+			expect(layerIds(gl)).toEqual(["m1:pts:points", "m1:pts:selected"]);
+			const layout = (layer(gl, "m1:pts:points") as Sym).layout ?? {};
+			expect(Object.keys(layout).sort()).toEqual([...today[kind]].sort());
+			expect(layout).not.toHaveProperty("icon-rotate");
+			expect(layout).not.toHaveProperty("text-field");
+			const data = sourceData(gl, "m1:pts:points").features[0].properties!;
+			expect(Object.keys(data).filter((k) => k.startsWith("mapsdk:label"))).toEqual([]);
+		}
+	});
+
+	it("label draws the formatted value above the icons", async () => {
+		const formatLabel = vi.fn((value: number) => `${value}°`);
+		const rows = [
+			{ refKey: "monitor:a", name: "A", value: 12.34, type: "t" },
+			{ refKey: "monitor:b", name: "B", value: 5, type: "t" }
+		];
+		const { gl } = await labelSetup(rows, {
+			circle: undefined,
+			icon,
+			label: { property: "value" }
+		});
+		expect(layerIds(gl)).toEqual(["m1:pts:points", "m1:pts:label", "m1:pts:selected"]);
+		const label = layer(gl, "m1:pts:label") as Sym;
+		expect(label.type).toBe("symbol");
+		expect(label.layout!["text-field"]).toEqual(["get", "mapsdk:label"]);
+		expect(label.layout!["text-font"]).toEqual(["Roboto Bold", "Noto Sans Bold"]);
+		expect(label.layout!["text-size"]).toBe(11);
+		expect(label.layout!["text-allow-overlap"]).toBe(true);
+		expect(label.layout!["text-ignore-placement"]).toBe(true);
+		expect(label.filter).toEqual([
+			"all",
+			["!", ["has", "point_count"]],
+			["!=", ["get", "mapsdk:label"], ""]
+		]);
+		expect(props(gl, "monitor:a")["mapsdk:label"]).toBe("12.3");
+		expect(props(gl, "monitor:a")["mapsdk:labelOffset"]).toEqual([0, 0]);
+
+		const custom = await labelSetup(rows, {
+			label: { property: "value", format: formatLabel }
+		});
+		expect(layerIds(custom.gl)).toEqual(["m1:pts:points", "m1:pts:label", "m1:pts:selected"]);
+		expect(props(custom.gl, "monitor:b")["mapsdk:label"]).toBe("5°");
+		expect(formatLabel).toHaveBeenCalledWith(
+			5,
+			expect.objectContaining({ precision: 1, scale: pm25Scale, format }),
+			expect.objectContaining({ refKey: "monitor:b" })
+		);
+	});
+
+	it("label text is black or white by the level colour, and foreground with a halo beside", async () => {
+		const rows = [
+			{ refKey: "monitor:on", name: "On", value: 4, type: "round" },
+			{ refKey: "monitor:off", name: "Off", value: 4, type: "arrow" }
+		];
+		const { gl } = await labelSetup(rows, {
+			circle: undefined,
+			icon,
+			label: {
+				property: "value",
+				beside: (p) => (p.type === "arrow" ? [1.6, 0] : null)
+			}
+		});
+		const label = layer(gl, "m1:pts:label") as Sym;
+		const on = props(gl, "monitor:on");
+		const off = props(gl, "monitor:off");
+		expect(on["mapsdk:labelOffset"]).toEqual([0, 0]);
+		expect(off["mapsdk:labelOffset"]).toEqual([1.6, 0]);
+		const readable = readableTextExpression(pm25Scale, "value", FALLBACK_THEME_COLORS.neutral);
+		const color = (p: Record<string, unknown>) => evaluate(label.paint!["text-color"], p, "color");
+		const rgba = (c: unknown) => (c as { toString(): string }).toString();
+		expect(rgba(color(on))).toBe(rgba(evaluate(readable, on, "color")));
+		expect(rgba(color(off))).toBe(rgba(evaluate(FALLBACK_THEME_COLORS.foreground, {}, "color")));
+		expect(evaluate(label.paint!["text-halo-width"], on, "number")).toBe(0);
+		expect(evaluate(label.paint!["text-halo-width"], off, "number")).toBe(1.5);
+		expect(rgba(evaluate(label.paint!["text-halo-color"], off, "color"))).toBe(
+			rgba(evaluate(FALLBACK_THEME_COLORS.countMarkerText, {}, "color"))
+		);
+		expect(
+			evaluate(label.layout!["text-offset"], off, { type: "array", value: "number" } as never)
+		).toEqual([1.6, 0]);
+	});
+
+	it("no label for muted features or features without a numeric value; zero is labelled", async () => {
+		const rows = [
+			{ refKey: "monitor:null", name: "N", value: null, type: "t" },
+			{ refKey: "monitor:muted", name: "M", value: 30, type: "off" },
+			{ refKey: "monitor:zero", name: "Z", value: 0, type: "t" }
+		];
+		const { gl } = await labelSetup(rows, {
+			circle: undefined,
+			icon: { ...icon, muted: (p) => p.type === "off" },
+			label: { property: "value" }
+		});
+		expect(props(gl, "monitor:null")["mapsdk:label"]).toBe("");
+		expect(props(gl, "monitor:muted")["mapsdk:label"]).toBe("");
+		expect(props(gl, "monitor:zero")["mapsdk:label"]).toBe("0.0");
+		const zero = await labelSetup([rows[2]], { label: { property: "value" } }, precisionMeta(0));
+		expect(props(zero.gl, "monitor:zero")["mapsdk:label"]).toBe("0");
+	});
+
+	it("label follows the display precision once it loads", async () => {
+		const precision = Promise.withResolvers<number>();
+		const { gl } = await labelSetup(
+			[{ refKey: "monitor:a", name: "A", value: 0.15 }],
+			{ label: { property: "value" } },
+			precisionMeta(precision.promise)
+		);
+		// A range scale shows 0 decimals until the metadata's precision is known.
+		expect(props(gl, "monitor:a")["mapsdk:label"]).toBe("0");
+		precision.resolve(2);
+		await settle();
+		await settle();
+		expect(props(gl, "monitor:a")["mapsdk:label"]).toBe("0.15");
+	});
+
+	it("rotate turns icons by the property plus offset, map-aligned", async () => {
+		const { gl } = await labelSetup([{ refKey: "monitor:a", name: "A", value: 1, type: "t" }], {
+			circle: undefined,
+			icon,
+			rotate: { property: "direction", offset: 180 }
+		});
+		expect(layerIds(gl)).toEqual(["m1:pts:points", "m1:pts:selected"]);
+		const points = layer(gl, "m1:pts:points") as Sym;
+		expect(points.layout!["icon-rotation-alignment"]).toBe("map");
+		const rotate = points.layout!["icon-rotate"];
+		expect(evaluate(rotate, { direction: 90 }, "number")).toBe(270);
+		expect(evaluate(rotate, {}, "number")).toBe(0);
+		expect(evaluate(rotate, { direction: "90" }, "number")).toBe(0);
+
+		const plain = await labelSetup([{ refKey: "monitor:a", name: "A", value: 1, type: "t" }], {
+			circle: undefined,
+			icon,
+			rotate: { property: "direction" }
+		});
+		const plainRotate = (layer(plain.gl, "m1:pts:points") as Sym).layout!["icon-rotate"];
+		expect(evaluate(plainRotate, { direction: 90 }, "number")).toBe(90);
+	});
+
+	it("category gets the resolved scale, null while it resolves", async () => {
+		const scale = Promise.withResolvers<Scale>();
+		const category = vi.fn<(p: Station, scale: Scale | null) => string>((p) => p.type ?? "");
+		const source = new TestSource<Station>({
+			features: points([{ refKey: "monitor:a", name: "A", value: 1, type: "t" }]),
+			scale: PM25_REF
+		});
+		await setup(
+			{ source, circle: undefined, icon: { ...icon, category } } as never,
+			{
+				scale: vi.fn(() => scale.promise),
+				entryType: vi.fn(() => Promise.resolve("unavailable"))
+			} as unknown as MetadataProvider
+		);
+		expect(category).toHaveBeenCalled();
+		expect(category.mock.calls.every(([, s]) => s === null)).toBe(true);
+		category.mockClear();
+		scale.resolve(pm25Scale);
+		await settle();
+		expect(category).toHaveBeenCalled();
+		expect(category.mock.calls.every(([, s]) => s === pm25Scale)).toBe(true);
+	});
+
+	it("rotate without icon and label with count throw", () => {
+		const source = new TestSource<Station>({ scale: pm25Scale });
+		expect(() =>
+			pointsPlugin<Station>({
+				id: "x",
+				layerLabel: "X",
+				source,
+				circle: { radius: 5 },
+				rotate: { property: "direction" }
+			})
+		).toThrow("map-sdk: rotate needs icon markers");
+		expect(() =>
+			pointsPlugin<Station>({
+				id: "x",
+				layerLabel: "X",
+				source,
+				count: { property: "value" },
+				label: { property: "value" }
+			})
+		).toThrow("map-sdk: label and count both draw text");
 	});
 });
