@@ -77,12 +77,12 @@ describe("WeatherStationTooltip", () => {
 		expect(boxOf(root)).not.toHaveClass("neutral");
 	});
 
-	it("leaves the device out and doesn't underline the name", async () => {
+	it("leaves the device out and underlines the name, as a monitor's", async () => {
 		const root = show(station(), temperatureScale);
 		expect(text(root)).not.toContain("CIMIS Weather Station");
 		const name = root.querySelector(".mapsdk-weather-name") as HTMLElement;
 		expect(name.textContent).toBe("Fresno State");
-		expect(getComputedStyle(name).textDecorationLine).toBe("none");
+		expect(getComputedStyle(name).textDecorationLine).toBe("underline");
 	});
 
 	it("zero degrees reads 0.0 °F, Freezing", async () => {

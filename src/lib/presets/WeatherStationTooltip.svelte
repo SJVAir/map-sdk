@@ -92,6 +92,7 @@
 
 	.mapsdk-weather-name {
 		font-weight: 700;
+		text-decoration: underline;
 	}
 
 	.mapsdk-weather-ago {
