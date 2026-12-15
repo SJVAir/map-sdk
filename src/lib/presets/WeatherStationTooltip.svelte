@@ -9,9 +9,10 @@
 	import MonitorReadingBox from "./MonitorReadingBox.svelte";
 	import { compassPoint } from "./wind-direction.js";
 
-	// A weather station's tooltip: its latest reading in a level-colored box (neutral when the
-	// station is inactive or the scale is not known yet), the station's name and device, and when
-	// the reading was taken. A wind reading with a direction also says where it blows from.
+	// A weather station's tooltip, laid out as MonitorTooltip is: the reading's name, value and
+	// units in a level-colored box (neutral when the station is inactive or the scale is not known
+	// yet), beside when it was taken, the station's name, the level, and how long ago. Wind with a
+	// direction says where it blows from; precipitation, a day's total, says since midnight.
 
 	interface Props {
 		item: FeatureListItem;
@@ -27,81 +28,79 @@
 	const number = $derived(numericValue(item.value));
 	const units = $derived(scale?.units ?? item.units);
 	const shown = $derived(number === null ? null : formatValue(number, item.precision, format));
+	const current = $derived(station.isActive && shown !== null);
 
 	const time = $derived.by(() => {
 		if (!station.timestamp || Number.isNaN(Date.parse(station.timestamp))) return null;
 		const formatted = format.dateTime(station.timestamp);
 		const zone = format.zoneLabel();
-		return zone ? messages("mapsdk_time_with_zone", { time: formatted, zone }) : formatted;
+		return {
+			at: zone ? messages("mapsdk_time_with_zone", { time: formatted, zone }) : formatted,
+			ago: messages("mapsdk_monitor_updated", { when: format.relativeTime(station.timestamp) })
+		};
+	});
+
+	const value = $derived.by(() => {
+		if (!station.isActive) return messages("mapsdk_weather_no_recent_reading");
+		if (shown === null) return messages("mapsdk_no_reading");
+		return messages("mapsdk_weather_value", { value: shown, units });
 	});
 
 	const direction = $derived(numericValue(station.direction));
-	const windFrom = $derived(
-		shown !== null && direction !== null && level && level.key !== "calm"
-			? messages(`mapsdk_weather_wind_from_${compassPoint(direction)}`, {
-					speed: shown,
-					units
-				})
-			: null
-	);
-
-	const asOf = $derived(time ? messages("mapsdk_weather_as_of", { time }) : null);
-
-	const box = $derived.by(() => {
-		if (!station.isActive) {
-			return {
-				color: null,
-				value: messages("mapsdk_weather_no_recent_reading"),
-				large: false,
-				figure: time ? messages("mapsdk_weather_last_reading", { time }) : undefined
-			};
+	/** Under the level: where the wind blows from, or that a precipitation total is today's. */
+	const note = $derived.by(() => {
+		if (!current) return null;
+		if (station.reading === "wind") {
+			return direction !== null && level && level.key !== "calm"
+				? messages(`mapsdk_weather_wind_from_${compassPoint(direction)}`)
+				: null;
 		}
-		if (shown === null) {
-			return {
-				color: null,
-				value: messages("mapsdk_no_reading"),
-				large: false,
-				figure: asOf ?? undefined
-			};
-		}
-		const params = { value: shown, units, level: level?.label ?? "" };
-		let figure: string | undefined = windFrom ?? asOf ?? undefined;
-		if (!windFrom && station.reading === "precipitation" && time) {
-			figure = messages("mapsdk_weather_today_since_midnight", { time });
-		}
-		return {
-			color: level?.color || null,
-			value: level
-				? messages("mapsdk_weather_value", params)
-				: messages("mapsdk_weather_value_no_level", params),
-			large: true,
-			figure
-		};
+		return station.reading === "precipitation" ? messages("mapsdk_weather_since_midnight") : null;
 	});
-	// With a wind line in the box, the time goes under it.
-	const under = $derived(station.isActive && shown !== null && windFrom ? asOf : null);
 </script>
 
 <div class="mapsdk-weather-tip mapsdk-tooltip-wide">
 	<MonitorReadingBox
 		{messages}
-		color={box.color}
-		header={item.name}
-		value={box.value}
-		large={box.large}
-		figure={box.figure}
-		subheading={station.device}
+		color={current ? level?.color || null : null}
+		header={messages(`mapsdk_weather_reading_${station.reading}`)}
+		{value}
+		large={current}
 	/>
-	{#if under}
-		<span>{under}</span>
-	{/if}
+	<div class="mapsdk-weather-detail">
+		{#if time}
+			<span>{time.at}</span>
+		{/if}
+		<span class="mapsdk-weather-name text-lg">{item.name}</span>
+		{#if current && level}
+			<span>{level.label}</span>
+		{/if}
+		{#if note}
+			<span>{note}</span>
+		{/if}
+		{#if time}
+			<span class="mapsdk-weather-ago text-base">{time.ago}</span>
+		{/if}
+	</div>
 </div>
 
 <style>
 	.mapsdk-weather-tip {
 		display: flex;
+		gap: 0.5rem;
+	}
+
+	.mapsdk-weather-name {
+		font-weight: 700;
+	}
+
+	.mapsdk-weather-ago {
+		margin-top: auto;
+	}
+
+	.mapsdk-weather-detail {
+		display: flex;
 		flex-direction: column;
-		align-items: center;
 		gap: 0.25rem;
 	}
 </style>

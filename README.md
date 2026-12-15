@@ -572,8 +572,10 @@ The badges' glyphs are Lucide's `school` and `baby` icons (lucide.dev, ISC licen
 (`@sjvair/sdk` 5.1.0's `weather` dataset), coloured by one reading at a time: temperature, humidity,
 dew point, wind or precipitation. Each marker carries the value as text, wind's as an arrow that
 points the way the wind blows with its speed beside it. A station with no recent reading is drawn
-in the inactive grey. The stations are listed and have a tooltip (the value, its level, when it was
-read, and for wind the compass direction); they are never selectable. Scales, levels, units and
+in the inactive grey. The stations are listed and have a tooltip laid out as a monitor's: the
+reading's name, value and units in the level-coloured box, and beside it when it was read, the
+station's name, the level, for wind the compass direction and for precipitation "Since midnight",
+and how long ago. They are never selectable. Scales, levels, units and
 the siting note all come from the metadata provider (the default reads `getWeatherMeta`).
 
 - **`createWeatherStationsStore({ pollIntervalMs? })`** (from `@sjvair/map-sdk/stores`) loads the
@@ -1144,9 +1146,8 @@ local sjvair.com stack at `http://localhost:8000`.
 - **New message keys:** `mapsdk_options_weather_stations`, `mapsdk_weather_reading_temperature`,
   `mapsdk_weather_reading_humidity`, `mapsdk_weather_reading_dewpoint`,
   `mapsdk_weather_reading_wind`, `mapsdk_weather_reading_precipitation`,
-  `mapsdk_weather_value`, `mapsdk_weather_value_no_level`, `mapsdk_weather_as_of`,
-  `mapsdk_weather_today_since_midnight`, `mapsdk_weather_no_recent_reading`,
-  `mapsdk_weather_last_reading`, `mapsdk_weather_wind_from_n`, `_ne`, `_e`, `_se`, `_s`, `_sw`,
+  `mapsdk_weather_value`, `mapsdk_weather_since_midnight`, `mapsdk_weather_no_recent_reading`,
+  `mapsdk_weather_wind_from_n`, `_ne`, `_e`, `_se`, `_s`, `_sw`,
   `_w` and `_nw` (each `mapsdk_weather_wind_from_*`), `mapsdk_weather_unavailable`,
   `mapsdk_weather_legend_wind_note`, `mapsdk_weather_marker_temperature`,
   `mapsdk_weather_marker_dewpoint`, `mapsdk_weather_marker_humidity` and

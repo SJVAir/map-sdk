@@ -279,7 +279,7 @@ export const humidityScale: Scale = {
 		range("dry", "Dry", "#dfc27d", 20, 40, null),
 		range("comfortable", "Comfortable", "#cfe3d4", 40, 60, null),
 		range("humid", "Humid", "#80cdc1", 60, 80, null),
-		range("very-humid", "Very humid", "#018571", 80, null, null)
+		range("very-humid", "Very humid", "#016c5f", 80, null, null)
 	]
 };
 

@@ -11,8 +11,10 @@ import WeatherStationTooltip from "../../src/lib/presets/WeatherStationTooltip.s
 import { precipitationScale, temperatureScale, windspeedScale } from "../fixtures/scales.js";
 
 const format = createDefaultFormat("America/Los_Angeles");
-const AS_OF = "as of 4:00 pm Monday Dec 14, 2026";
+const AT = "4:00 pm Monday Dec 14, 2026";
 const TIMESTAMP = "2026-12-15T00:00:00Z";
+/** "Last updated …": how long ago depends on today, so specs match it loosely. */
+const AGO = "Last updated \\S.*";
 
 function station(extra: Partial<WeatherStationProperties> = {}): WeatherStationProperties {
 	return {
@@ -67,66 +69,90 @@ function show(s: WeatherStationProperties, scale: Scale | null, precision = 1) {
 const boxOf = (root: HTMLElement) => root.querySelector(".mapsdk-reading-box") as HTMLElement;
 
 describe("WeatherStationTooltip", () => {
-	it("temperature: name, value with units and level, as of, device", async () => {
+	it("temperature: the box has only the reading, value and units", async () => {
 		const root = show(station(), temperatureScale);
-		expect(text(root)).toBe(`Fresno State 72.4 °F · Mild ${AS_OF} CIMIS Weather Station`);
+		expect(text(boxOf(root))).toBe("Temperature 72.4 °F");
+		expect(text(root)).toMatch(new RegExp(`^Temperature 72.4 °F ${AT} Fresno State Mild ${AGO}$`));
 		expect(getComputedStyle(boxOf(root)).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
 		expect(boxOf(root)).not.toHaveClass("neutral");
 	});
 
-	it("zero degrees reads 0.0 °F · Freezing", async () => {
+	it("leaves the device out and doesn't underline the name", async () => {
+		const root = show(station(), temperatureScale);
+		expect(text(root)).not.toContain("CIMIS Weather Station");
+		const name = root.querySelector(".mapsdk-weather-name") as HTMLElement;
+		expect(name.textContent).toBe("Fresno State");
+		expect(getComputedStyle(name).textDecorationLine).toBe("none");
+	});
+
+	it("zero degrees reads 0.0 °F, Freezing", async () => {
 		const root = show(station({ value: 0 }), temperatureScale);
-		expect(text(root)).toContain("0.0 °F · Freezing");
+		expect(text(boxOf(root))).toBe("Temperature 0.0 °F");
+		expect(text(root)).toContain("Fresno State Freezing");
 		expect(text(root)).not.toContain("No reading");
 	});
 
-	it("zero inches reads 0.00 in · None", async () => {
+	it("zero inches reads 0.00 in, None", async () => {
 		const root = show(station({ value: 0, reading: "precipitation" }), precipitationScale, 2);
-		expect(text(root)).toContain("0.00 in · None");
+		expect(text(boxOf(root))).toBe("Precipitation 0.00 in");
+		expect(text(root)).toContain("Fresno State None Since midnight");
 	});
 
-	it("precipitation: today since midnight", async () => {
+	it("precipitation: since midnight under the level", async () => {
 		const root = show(station({ value: 0.25, reading: "precipitation" }), precipitationScale, 2);
-		expect(text(root)).toBe(
-			"Fresno State 0.25 in · Moderate Today since midnight · as of 4:00 pm Monday Dec 14, 2026 CIMIS Weather Station"
+		expect(text(root)).toMatch(
+			new RegExp(`^Precipitation 0.25 in ${AT} Fresno State Moderate Since midnight ${AGO}$`)
 		);
 	});
 
-	it("wind: speed from the compass point", async () => {
+	it("wind: the compass point under the level", async () => {
 		const root = show(station({ value: 12.6, direction: 270, reading: "wind" }), windspeedScale);
-		expect(text(root)).toBe(
-			`Fresno State 12.6 mph · Gentle breeze 12.6 mph from the west CIMIS Weather Station ${AS_OF}`
+		expect(text(boxOf(root))).toBe("Wind 12.6 mph");
+		expect(text(root)).toMatch(
+			new RegExp(`^Wind 12.6 mph ${AT} Fresno State Gentle breeze From the west ${AGO}$`)
 		);
 	});
 
 	it("calm wind or no direction: no direction line", async () => {
 		const calm = show(station({ value: 0.5, direction: 90, reading: "wind" }), windspeedScale);
-		expect(text(calm)).not.toContain("from the");
-		expect(text(calm)).toContain(AS_OF);
+		expect(text(calm)).not.toContain("From the");
 		const none = show(station({ value: 12.6, direction: null, reading: "wind" }), windspeedScale);
-		expect(text(none)).not.toContain("from the");
-		expect(text(none)).toContain(AS_OF);
+		expect(text(none)).not.toContain("From the");
 	});
 
-	it("inactive: no recent reading and the last reading time, neutral box", async () => {
+	it("inactive: no recent reading in a neutral box, no level, and when it last reported", async () => {
 		const root = show(station({ isActive: false }), temperatureScale);
-		expect(text(root)).toBe(
-			"Fresno State No recent reading Last reading 4:00 pm Monday Dec 14, 2026 CIMIS Weather Station"
+		expect(text(root)).toMatch(
+			new RegExp(`^Temperature No recent reading ${AT} Fresno State ${AGO}$`)
 		);
 		expect(boxOf(root)).toHaveClass("neutral");
 		const noTime = show(station({ isActive: false, timestamp: null }), temperatureScale);
-		expect(text(noTime)).not.toContain("Last reading");
+		expect(text(noTime)).toBe("Temperature No recent reading Fresno State");
+	});
+
+	it("inactive wind or precipitation: no direction or since-midnight line", async () => {
+		const wind = show(
+			station({ isActive: false, value: 12.6, direction: 270, reading: "wind" }),
+			windspeedScale
+		);
+		expect(text(wind)).not.toContain("From the");
+		const rain = show(
+			station({ isActive: false, value: 0.25, reading: "precipitation" }),
+			precipitationScale,
+			2
+		);
+		expect(text(rain)).not.toContain("Since midnight");
 	});
 
 	it("active with no value: No reading, neutral box", async () => {
 		const root = show(station({ value: null }), temperatureScale);
-		expect(text(root)).toBe(`Fresno State No reading ${AS_OF} CIMIS Weather Station`);
+		expect(text(root)).toMatch(new RegExp(`^Temperature No reading ${AT} Fresno State ${AGO}$`));
 		expect(boxOf(root)).toHaveClass("neutral");
 	});
 
-	it("no scale yet: value with units, neutral box", async () => {
+	it("no scale yet: value with units, neutral box, no level", async () => {
 		const root = show(station(), null);
-		expect(text(root)).toBe(`Fresno State 72.4 °F ${AS_OF} CIMIS Weather Station`);
+		expect(text(root)).toMatch(new RegExp(`^Temperature 72.4 °F ${AT} Fresno State ${AGO}$`));
 		expect(boxOf(root)).toHaveClass("neutral");
 	});
 
