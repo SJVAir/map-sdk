@@ -59,6 +59,9 @@ Set on 2026-11-25 by the user: none of these blocked 1.0.0.
 
 ## Layers and data
 
+- **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
+  asked for. **Revisit** on request.
+
 - **Monitor readings round in the list but are cut off in the tooltip.** _Deferred 2026-11-08 (#15;
   the user chose to fix fire only)._ The monitor tooltip cuts its reading to a whole number, as
   sjvair.com's map does, while the feature list and its accessible names round to the metadata's

@@ -137,6 +137,27 @@ person too.
   member's values, so a test has to put the member that sets the value second.
 - **Text on a level color uses `readableTextExpression`,** never a theme token.
 
+## SDK
+
+- **Testing against an unreleased `@sjvair/sdk`.** The SDK's JSR package isn't on npm, so build an
+  npm tarball from the sdk-js worktree with dnt (`@deno/dnt`): name `@jsr/sjvair__sdk`, the
+  version being tested, entry points from every `deno.json` export, `shims: {}`, no tests, no type
+  check, `declaration: "separate"`, the SDK's own import map. `npm pack` the output, then in this
+  repo `npm install --no-save "@sjvair/sdk@file:<tarball>"` and `rm -rf node_modules/.vite`.
+  `npm ci` or `npm install` puts the pinned version back, so redo it after either. Never commit it:
+  `package.json` and `package-lock.json` must have no `file:` entry. Check with
+  `git diff package.json package-lock.json`.
+- **The server's keys differ per reading.** Temperature is `temperature_f`/`temperature_c` and dew
+  point `dew_point_f`/`dew_point_c`; humidity, wind speed, wind direction and precipitation use
+  `value`. Fixtures must use the real keys, or markers show no number.
+- **A min-null level is unbounded below.** The weather scales' "Freezing" has no `min`; code that
+  walks levels by `min` (`levelFor`, the range colour step) has to treat it as the base, and a
+  missing value must be tested explicitly, since a sentinel such as -1 collides with real
+  sub-zero readings.
+- **`$effect.root` does nothing under server compile,** so a rune helper that depends on it
+  returns undefined in a server-project test. `weatherStationsOptions` is built from a per-map
+  `WeakMap` and `$derived` for this reason.
+
 ## Releasing
 
 Every push, merge, tag and release needs the user's own yes (`CLAUDE.md`).

@@ -89,17 +89,23 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   state, and every source/layer id is namespaced `${mapUid}:${pluginId}:${local}`.
 - **Data** (`src/lib/data/`, entry `./data`): types (`DataSource`, `FeatureRef`,
   `SpatialSelection`, `FireFeatureProperties`), `Scale` helpers (`levelFor`, `NO_LEVEL`), refs,
-  selection rules, `staticSource`, and the three providers (`metadata`, `messages`, `format`) with
+  selection rules, `staticSource`, and the three providers (`metadata` (optional `datasetNote`), `messages`, `format`) with
   defaults (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific).
   `messages/en.json` holds every `mapsdk_*` UI string.
 - **Stores** (`src/lib/stores/`, entry `./stores`): `createMonitorsStore()` (live monitors list and
   readings with polling, `meta`), `createHmsSmokeStore`, `createHmsFireStore`, and
-  `createCollocationSitesStore`, the last three on the shared `load-once` core. Each exposes a
+  `createCollocationSitesStore`, the last three on the shared `load-once` core, and
+  `createWeatherStationsStore` (`weather-stations-store.svelte.ts`: one reading at a time with
+  `setReading`, which blanks the markers and refetches; stations from `getMonitors` with
+  `dataset: "weather"`, the monitor types from the dataset catalog, values from the bulk daily open
+  summaries; `temperature_f`/`dew_point_f` keys; an empty or failed first load is `unavailable`,
+  reason `weather-data`). Each exposes a
   `dataSource`. `cleanFires` is exported from here.
 - **Plugins** (`src/lib/plugins/`): the general `pointsPlugin` (icons, clusters; `selectedStyle`,
   `icon.mutedColor`, `zoomRange`, `legendDisplay`, `legendTitle`, `detail` for features with no
   level, `truncateValues` to cut values off instead of rounding, `marksPlaces` for `drawnAt`,
-  answers per point refreshed at the map's `idle`; `tooltipOnTouch`; `count` numbers circle
+  answers per point refreshed at the map's `idle`; `tooltipOnTouch`; `label` (a number on each marker, `beside` for an offset) and `rotate` (icon
+  angle from a property); `icon.category(props, scale)`; `count` numbers circle
   markers and sums them in clusters as `mapsdk:count`; the number is black or white by the
   level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`)) and
   `shapesPlugin` (`zoomRange` from `zoom-range.svelte.ts`, shared with points; out of range it
@@ -140,7 +146,10 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `school-icons.ts`'s school-house badges with Lucide's `school`/`baby` paths (ISC) and
   school-house count bubbles, `SchoolTooltip` and `SchoolClusterTooltip`, a `symbols` legend with
   one row per badge, labels from `locationTypeLabel`, never selectable, `marksPlaces`), and
-  `groupFires`, with the monitor, cluster (its "within a X mi² area" line from `cluster-area.ts`'s
+  `weatherStationsPlugin` (`weather-stations.svelte.ts`: arrows for wind with `wind-direction.ts`,
+  value text markers, `WeatherStationTooltip`, inactive stations in `MONITOR_INACTIVE_COLOR`, the
+  siting note from `datasetNote`, a legend note and an unavailable message), and `groupFires`,
+  with the monitor, cluster (its "within a X mi² area" line from `cluster-area.ts`'s
   convex hull), collocation (`CollocationTooltip`), and fire (`FireTooltip`, the reading box)
   tooltips. Smoke takes no hover. Presets never fetch.
 - **Options** (`src/lib/options/`): `OptionsToolbar` (monitor-map 5.0's toolbar, shared): plain
@@ -159,7 +168,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   (`basemapOptions`, `settingsGroup`, `hmsOptions`, `schoolsOptions`) and
   `monitors-options.svelte.ts` (`monitorsOptions(map)`: Pollutant and Monitors from the
   `MetadataProvider`'s optional `monitorGroups`/`monitorTypeGroup`/`monitorTypeReports`/
-  `entryTypeHelp`, into per-map `$state`). Rows bound to `basemapKey` show `map.basemap.current`.
+  `entryTypeHelp`, into per-map `$state`) and `weather-stations-options.svelte.ts`
+  (`weatherStationsOptions(map)`: a checkbox with a reading radio, labels cached per map in a
+  `WeakMap`, so call it in a `$derived`). Rows bound to `basemapKey` show `map.basemap.current`.
 - **View** (`src/lib/view/`): `MapView.svelte` creates the GL map (`create-gl-map.ts`: per-map key
   through `transformRequest`, theme watching, `active` releases WebGL). Props include `controls`
   (`"mapsdk"` | `"engine"` | `"none"`), `selectionBar`, `tooltip` (`"pinned"` | `"pointer"`), `card`
