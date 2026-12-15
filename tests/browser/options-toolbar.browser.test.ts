@@ -235,7 +235,7 @@ describe("OptionsToolbar, wide", () => {
 		).toBe(false);
 	});
 
-	it("a checkbox with a radio child: wide dropdown and narrow panel", async () => {
+	it("a checkbox with a radio child: wide dropdown", async () => {
 		const { row, defaults } = weatherStationsOptions(newMap());
 		const state = new ToolbarState({
 			groups: [{ id: "layers", label: "Layers", rows: [row] }],

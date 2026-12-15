@@ -31,10 +31,13 @@ function answersFor(map: MapContext): Answers {
 	if (known) return known;
 	// Svelte doesn't track a state created inside the reading effect or derived (the host's first
 	// call), so create it in a root of its own. The root holds no effects: nothing to clean up.
-	let created!: Answers;
+	const make = (): Answers => ({ labels: new SvelteMap(), asked: new Set() });
+	let created: Answers | undefined;
 	$effect.root(() => {
-		created = { labels: new SvelteMap(), asked: new Set() };
+		created = make();
 	});
+	// A server compile never runs the root's callback: nothing is tracked there, so a plain one will do.
+	created ??= make();
 	answersByMap.set(map, created);
 	return created;
 }
@@ -43,7 +46,9 @@ function answersFor(map: MapContext): Answers {
  * The Weather Stations row for one map: a checkbox with a radio child choosing the reading the
  * stations are coloured by. Reading labels come from the map's metadata provider (the weather
  * scales' labels), falling back to messages until they arrive or when they're unavailable; wind is
- * always its message. Reads state the provider fills, so call it in a `$derived`.
+ * always its message. Reads state the provider fills, so call it in a `$derived`. The answers are
+ * cached per `MapContext` (a `WeakMap`), so two maps never share them and they are collected with
+ * the map.
  */
 export function weatherStationsOptions(
 	map: MapContext,
@@ -66,6 +71,7 @@ export function weatherStationsOptions(
 					});
 				} catch (error) {
 					console.error("map-sdk: a metadata provider method failed", error);
+					asked.delete(reading);
 					return;
 				}
 				p.then(
