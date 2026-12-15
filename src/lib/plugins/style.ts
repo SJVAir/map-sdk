@@ -130,7 +130,11 @@ type Output = string | number;
  */
 export type ValueInput = "value" | ExpressionSpecification;
 
-/** Breakpoint input for null and non-numeric values: below every real level. */
+/**
+ * Breakpoint input for null and non-numeric values: below the first level of a scale starting at
+ * 0 or above. A scale reaching -1 (a level unbounded below, as temperatures have) gets an explicit
+ * missing check instead (see `rangeStep`).
+ */
 export const MISSING_VALUE = -1;
 const MISSING = MISSING_VALUE;
 
@@ -205,7 +209,16 @@ export function hasNumericValue(input: ValueInput): ExpressionSpecification {
 
 /**
  * Half-open range lookup matching `levelFor`: a level covers [min, max), the value `max` goes
- * to the next level, and a gap or an unbounded-below input falls to `fallback`.
+ * to the next level, and a gap falls to `fallback`. A level with no min but a max covers every
+ * value below its max (the step's base output); otherwise a value below the first level falls to
+ * `fallback`.
+ *
+ * Missing values: `numeric` reads them as `MISSING_VALUE` (-1), below the first level of a scale
+ * that starts at 0 or above, so they fall to `fallback` with no extra check (those scales'
+ * expressions are unchanged). Where a level covers -1 (unbounded below, or a min at or below -1),
+ * the step is wrapped in an explicit `hasNumericValue` check that gives `fallback`. That check sees
+ * an expression input's own `MISSING_VALUE` as a number: such an input (a cluster average) on such
+ * a scale reads it as -1.
  */
 function rangeStep(
 	scale: Scale,
@@ -214,9 +227,12 @@ function rangeStep(
 	pick: (level: Level) => Output | null
 ): ExpressionSpecification {
 	const stops: Output[] = [];
-	let last: number | null = null;
+	// The first level unbounded below, as `levelFor` would find it.
+	const below = scale.levels.find((l) => l.min === null && l.max != null);
+	const base = below ? (pick(below) ?? fallback) : fallback;
+	let last: number | null = below ? (below.max as number) : null;
 	const levels = scale.levels
-		.filter((l) => l.min !== null)
+		.filter((l) => l.min !== null && (below === undefined || (l.min as number) >= last!))
 		.sort((a, b) => (a.min as number) - (b.min as number));
 	for (const level of levels) {
 		const min = level.min as number;
@@ -228,7 +244,9 @@ function rangeStep(
 	}
 	if (last !== null) stops.push(last, fallback);
 	if (stops.length === 0) return ["literal", fallback] as unknown as ExpressionSpecification;
-	return ["step", numeric(input), fallback, ...stops] as unknown as ExpressionSpecification;
+	const step = ["step", numeric(input), base, ...stops] as unknown as ExpressionSpecification;
+	if (!below && (stops[0] as number) > MISSING) return step;
+	return ["case", hasNumericValue(input), step, fallback] as unknown as ExpressionSpecification;
 }
 
 function categoryMatch(
