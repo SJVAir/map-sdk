@@ -71,8 +71,8 @@ const boxOf = (root: HTMLElement) => root.querySelector(".mapsdk-reading-box") a
 describe("WeatherStationTooltip", () => {
 	it("temperature: the box has only the reading, value and units", async () => {
 		const root = show(station(), temperatureScale);
-		expect(text(boxOf(root))).toBe("Temperature 72.4 °F");
-		expect(text(root)).toMatch(new RegExp(`^Temperature 72.4 °F ${AT} Fresno State Mild ${AGO}$`));
+		expect(text(boxOf(root))).toBe("Temperature 72 °F");
+		expect(text(root)).toMatch(new RegExp(`^Temperature 72 °F ${AT} Fresno State Mild ${AGO}$`));
 		expect(getComputedStyle(boxOf(root)).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
 		expect(boxOf(root)).not.toHaveClass("neutral");
 	});
@@ -85,11 +85,21 @@ describe("WeatherStationTooltip", () => {
 		expect(getComputedStyle(name).textDecorationLine).toBe("underline");
 	});
 
-	it("zero degrees reads 0.0 °F, Freezing", async () => {
+	it("zero degrees reads 0 °F, Freezing", async () => {
 		const root = show(station({ value: 0 }), temperatureScale);
-		expect(text(boxOf(root))).toBe("Temperature 0.0 °F");
+		expect(text(boxOf(root))).toBe("Temperature 0 °F");
 		expect(text(root)).toContain("Fresno State Freezing");
 		expect(text(root)).not.toContain("No reading");
+	});
+
+	it("temperature rounds to a whole degree, as the marker does", async () => {
+		expect(text(boxOf(show(station({ value: 72.5 }), temperatureScale)))).toBe("Temperature 73 °F");
+		expect(text(boxOf(show(station({ value: -0.4 }), temperatureScale)))).toBe("Temperature 0 °F");
+	});
+
+	it("other readings keep their precision", async () => {
+		const root = show(station({ value: 12.6, direction: 270, reading: "wind" }), windspeedScale);
+		expect(text(boxOf(root))).toBe("Wind 12.6 mph");
 	});
 
 	it("zero inches reads 0.00 in, None", async () => {
@@ -152,7 +162,7 @@ describe("WeatherStationTooltip", () => {
 
 	it("no scale yet: value with units, neutral box, no level", async () => {
 		const root = show(station(), null);
-		expect(text(root)).toMatch(new RegExp(`^Temperature 72.4 °F ${AT} Fresno State ${AGO}$`));
+		expect(text(root)).toMatch(new RegExp(`^Temperature 72 °F ${AT} Fresno State ${AGO}$`));
 		expect(boxOf(root)).toHaveClass("neutral");
 	});
 

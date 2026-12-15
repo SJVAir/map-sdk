@@ -27,7 +27,12 @@
 	const level = $derived(item.level !== NO_LEVEL ? item.level : null);
 	const number = $derived(numericValue(item.value));
 	const units = $derived(scale?.units ?? item.units);
-	const shown = $derived(number === null ? null : formatValue(number, item.precision, format));
+	// Temperature reads as its marker does: a whole degree (never "-0").
+	const shown = $derived.by(() => {
+		if (number === null) return null;
+		if (station.reading === "temperature") return formatValue(Math.round(number) || 0, 0, format);
+		return formatValue(number, item.precision, format);
+	});
 	const current = $derived(station.isActive && shown !== null);
 
 	const time = $derived.by(() => {
