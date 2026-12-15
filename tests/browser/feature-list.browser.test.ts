@@ -121,6 +121,23 @@ describe("FeatureList", () => {
 		);
 	});
 
+	it("shows valueText in place of value and units, in the row and its name", async () => {
+		const { map } = newMap("single", [
+			item("1", "Alpha", {
+				value: 62,
+				units: "pct",
+				valueText: "Healthier than 62% of tracts"
+			})
+		]);
+		render(FeatureList, { map });
+		await expect.element(listbox()).toBeVisible();
+		const row = option("Alpha");
+		expect(row.querySelector(".mapsdk-list-value")!.textContent!.trim()).toBe(
+			"Healthier than 62% of tracts"
+		);
+		expect(row.getAttribute("aria-label")).toBe("Alpha, Healthier than 62% of tracts, Good");
+	});
+
 	it("shows each row's value rounded to its precision", async () => {
 		const { map } = newMap("single", [item("1", "Arvin", { value: 7.971, precision: 1 })]);
 		render(FeatureList, { map });

@@ -3,7 +3,7 @@
 	import type { MessageProvider } from "../data/messages.js";
 	import type { FeatureListItem } from "../core/plugin.js";
 	import { NO_LEVEL } from "../data/scale.js";
-	import { levelText, shownValue } from "./feature-list.js";
+	import { levelText, shownReading } from "./feature-list.js";
 	import { levelChip } from "./level-chip.js";
 
 	// The generic tooltip body under a feature's name: its value and a chip with its level. Shared
@@ -27,14 +27,14 @@
 		return chip ? `background:${chip.background};color:${chip.text}` : "";
 	});
 	// A category reading shows only its level chip: its value is the level's code.
-	const valueText = $derived(shownValue(item, format));
+	const reading = $derived(shownReading(item, format));
 </script>
 
 {#if levelPlace.kind !== "omit"}
 	<div class="mapsdk-tooltip-item">
-		{#if valueText !== null}
+		{#if reading !== null}
 			<div class="mapsdk-tooltip-value">
-				{valueText}{#if item.units}&nbsp;{item.units}{/if}
+				{reading.value}{#if reading.units}&nbsp;{reading.units}{/if}
 			</div>
 		{/if}
 		{#if levelPlace.kind === "detail"}

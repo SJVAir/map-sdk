@@ -90,6 +90,12 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	 */
 	detail?(props: P): string | undefined;
 	/**
+	 * Already-translated text for a feature with a level, shown in place of its value and units in
+	 * the list row, its accessible name and the tooltip. Trimmed; empty or undefined means none.
+	 * Not called for a feature with no level (nor while the scale loads or is unavailable).
+	 */
+	valueText?(props: P): string | undefined;
+	/**
 	 * False: hovering a shape shows no tooltip and doesn't hide what is beneath it
 	 * (`MapPlugin.hoverable`); list focus still shows it. Default true.
 	 */
@@ -301,6 +307,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 			// visible row while the scale is loading or unavailable).
 			const wantsDetail = level === NO_LEVEL && (noFigure || !outlineNoFigure);
 			const detail = wantsDetail ? options.detail?.(props)?.trim() : undefined;
+			const text = level !== NO_LEVEL ? options.valueText?.(props)?.trim() : undefined;
 			items.push({
 				refKey: props.refKey,
 				ref,
@@ -314,6 +321,7 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 				...(bbox && { bbox }),
 				selectable: selectable && selectionId(ref) !== null,
 				...(detail && { detail }),
+				...(text && { valueText: text }),
 				...(noFigure && { noFigure: true, ...(noFigureLabel && { noFigureLabel }) })
 			});
 		}

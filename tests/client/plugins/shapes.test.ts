@@ -1272,3 +1272,37 @@ describe("shapesPlugin pickable", () => {
 		expect(router.hitsAt([0, 0])[0].pluginId).toBe("shp");
 	});
 });
+
+describe("shapesPlugin valueText", () => {
+	const make = () => new TestSource<Props>({ features: POLYGONS, scale: smokeScale });
+	const byName = (plugin: { features?: () => { name: string }[] }, name: string) =>
+		plugin.features!().find((i) => i.name === name) as Record<string, unknown>;
+
+	it("is on levelled items only, trimmed, and called only for them", async () => {
+		const valueText = vi.fn((p: Props) => `  v=${p.value}  `);
+		const { plugin } = await setup({ source: make(), noFigure: "outline", valueText });
+		valueText.mockClear();
+		expect(byName(plugin, "Bravo").valueText).toBe("v=heavy");
+		expect("valueText" in byName(plugin, "Alpha")).toBe(false);
+		// Two lookups above, each reads features() once: Bravo is the only levelled feature.
+		expect(valueText).toHaveBeenCalledTimes(2);
+		expect(valueText.mock.calls.every(([p]) => p.name === "Bravo")).toBe(true);
+	});
+
+	it("a blank text is unset", async () => {
+		const { plugin } = await setup({ source: make(), valueText: () => "" });
+		expect("valueText" in byName(plugin, "Bravo")).toBe(false);
+	});
+
+	it("is not given while the scale is loading or unavailable", async () => {
+		const pending = new Promise<Scale>(() => {});
+		for (const meta of [pending, "unavailable"] as const) {
+			const source = new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF });
+			const valueText = vi.fn(() => "x");
+			const { plugin } = await setup({ source, valueText }, meta);
+			await settle();
+			expect(plugin.features!().some((i) => "valueText" in i)).toBe(false);
+			expect(valueText).not.toHaveBeenCalled();
+		}
+	});
+});
