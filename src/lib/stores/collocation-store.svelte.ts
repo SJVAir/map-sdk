@@ -28,7 +28,10 @@ export interface CollocationSitesStore {
 	 * once loaded. It doesn't load the monitors store: init that too.
 	 */
 	init(options?: SignalOptions): Promise<void>;
-	/** Cancels the in-flight request. A disposed store does nothing. */
+	/**
+	 * Cancels the in-flight request. A store still loading becomes `unavailable` (reason
+	 * `"disposed"`); one that loaded keeps its status. A disposed store does nothing.
+	 */
 	dispose(): void;
 }
 

@@ -10,7 +10,8 @@
 	// Ported from monitor-map's CollocationTooltip: the reference monitor's reading beside its
 	// details, then the collocated monitor's with the box on the other side. Readings are whole
 	// numbers cut off, not rounded, as monitor-map's. The reference monitor's own name is shown
-	// here (the site's name when it isn't loaded), not above.
+	// here (the site's name when it isn't loaded), not above; a collocated monitor missing from the
+	// monitors store is named by its id.
 
 	interface Props {
 		site: CollocationFeatureProperties;
@@ -63,7 +64,7 @@
 			referenceInterval
 		),
 		side(
-			site.colocatedName,
+			site.colocatedName ?? site.colocatedId,
 			messages("mapsdk_collocation_colocated"),
 			site.colocatedValue,
 			site.colocatedTimestamp,

@@ -16,7 +16,7 @@ import {
 	weatherEntryType,
 	type WeatherReading
 } from "../data/weather.js";
-import { untilAborted, type SignalOptions } from "./abort.js";
+import { DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
 
 // Follows the monitors store (monitors-store.svelte.ts): the same init, update, polling and
 // cancelling rules, for one weather reading at a time.
@@ -61,7 +61,10 @@ export interface WeatherStationsStore {
 	readonly status: DataStatus;
 	/** The stations with the reading's values, for `weatherStationsPlugin`, with its scale. */
 	readonly dataSource: DataSource<WeatherStationProperties>;
-	/** Stops polling and cancels in-flight requests. A disposed store does nothing. */
+	/**
+	 * Stops polling and cancels in-flight requests. A store still loading becomes `unavailable` (reason
+	 * `"disposed"`); one that loaded keeps its status. A disposed store does nothing.
+	 */
 	dispose(): void;
 }
 
@@ -561,6 +564,7 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 		this.pauseAutoUpdate();
 		this.#updateController?.abort();
 		if (this.#initRun) this.#abortInitRun(this.#initRun);
+		if (this.#status.state === "loading") this.#status = DISPOSED;
 	}
 }
 

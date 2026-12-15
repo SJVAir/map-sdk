@@ -183,6 +183,19 @@ describe("credits", () => {
 		await expect.element(page.getByText(/SJVAir/)).toBeVisible();
 	});
 
+	it("credits opened and then collapsed with the button stay folded when data credits arrive", async () => {
+		const { credits } = await narrowWithLateCredits();
+		await userEvent.click(button());
+		await vi.waitFor(() => expect(shown()).toBe(true));
+		await userEvent.click(button());
+		await vi.waitFor(() => expect(shown()).toBe(false));
+		credits.resolve("SJVAir");
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("SJVAir"));
+		await new Promise((r) => setTimeout(r, 50));
+		expect(shown()).toBe(false);
+		expect(attrib()!.hasAttribute("open")).toBe(false);
+	});
+
 	it("a drag folds opened credits, and a later credits change keeps them folded", async () => {
 		const { gl, credits } = await narrowWithLateCredits();
 		await userEvent.click(button());

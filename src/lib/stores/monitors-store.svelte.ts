@@ -11,7 +11,7 @@ import {
 import { encodeRef } from "../data/refs.js";
 import type { ScaleRef } from "../data/scale-types.js";
 import type { DataSource, DataStatus, MonitorFeatureProperties } from "../data/types.js";
-import { anySignal, untilAborted, type SignalOptions } from "./abort.js";
+import { anySignal, DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
 
 // Ported from monitor-map's `monitorsManager` (src/lib/monitors/monitors.svelte.ts): the same
 // init, update, polling, and cancelling rules, as a factory with entry types as plain strings.
@@ -92,7 +92,10 @@ export interface MonitorsStore {
 	resumeAutoUpdate(): void;
 	/** The monitors and their readings for `monitorsPlugin`, with the entry type's scale. */
 	readonly dataSource: DataSource<MonitorFeatureProperties>;
-	/** Stops polling and cancels in-flight requests. A disposed store does nothing. */
+	/**
+	 * Stops polling and cancels in-flight requests. A store still loading becomes `unavailable` (reason
+	 * `"disposed"`); one that loaded keeps its status. A disposed store does nothing.
+	 */
 	dispose(): void;
 }
 
@@ -442,6 +445,7 @@ class LiveMonitorsStore implements MonitorsStore {
 					state: "error",
 					error,
 					retry: () => {
+						if (this.#disposed) return;
 						this.#status = { state: "loading" };
 						this.#refresh();
 					}
@@ -459,6 +463,7 @@ class LiveMonitorsStore implements MonitorsStore {
 		this.pauseAutoUpdate();
 		this.#updateController?.abort();
 		if (this.#initRun) this.#abortInitRun(this.#initRun);
+		if (this.#status.state === "loading") this.#status = DISPOSED;
 	}
 }
 

@@ -31,7 +31,10 @@ export interface HmsSmokeStore {
 	 * aborted. A no-op once loaded.
 	 */
 	init(options?: SignalOptions): Promise<void>;
-	/** Cancels the in-flight request. A disposed store does nothing. */
+	/**
+	 * Cancels the in-flight request. A store still loading becomes `unavailable` (reason
+	 * `"disposed"`); one that loaded keeps its status. A disposed store does nothing.
+	 */
 	dispose(): void;
 }
 
@@ -47,7 +50,10 @@ export interface HmsFireStore {
 	readonly hotspots: DataSource;
 	/** As `HmsSmokeStore.init`. */
 	init(options?: SignalOptions): Promise<void>;
-	/** Cancels the in-flight request. A disposed store does nothing. */
+	/**
+	 * Cancels the in-flight request. A store still loading becomes `unavailable` (reason
+	 * `"disposed"`); one that loaded keeps its status. A disposed store does nothing.
+	 */
 	dispose(): void;
 }
 

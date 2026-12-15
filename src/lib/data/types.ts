@@ -54,7 +54,10 @@ export type DataStatus =
 	| { state: "error"; error: unknown; retry(): void }
 	| {
 			state: "unavailable";
-			/** A code for the host's own logic (map-sdk's own is "scale"); never shown. */
+			/**
+			 * A code for the host's own logic (map-sdk's own are "scale", "weather-data", and
+			 * "disposed" for a store disposed while loading); never shown.
+			 */
 			reason: string;
 			/** Already-translated text the legend shows for it; without one, a generic line. */
 			message?: string;
@@ -78,7 +81,7 @@ export interface CollocationFeatureProperties extends MonitorFeatureProperties {
 	 */
 	referenceName: string | null;
 	colocatedId: string;
-	/** Null when the collocated monitor isn't in the monitors store. */
+	/** Null when the collocated monitor isn't in the monitors store (the tooltip shows `colocatedId`). */
 	colocatedName: string | null;
 	/** The collocated monitor's type, for its tooltip's "(N avg)" note; null when unknown. */
 	colocatedType: string | null;

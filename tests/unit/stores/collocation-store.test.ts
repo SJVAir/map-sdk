@@ -202,5 +202,6 @@ describe("collocation sites store", () => {
 		store.dispose();
 		await expect(pending).rejects.toBeDefined();
 		expect(signal!.aborted).toBe(true);
+		expect(store.status).toEqual({ state: "unavailable", reason: "disposed" });
 	});
 });

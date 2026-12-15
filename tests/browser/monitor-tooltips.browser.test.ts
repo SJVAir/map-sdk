@@ -575,4 +575,18 @@ describe("CollocationTooltip", () => {
 		expect(document.body.textContent).not.toContain("avg)");
 		expect(document.body.textContent!.match(/Updated/g)).toHaveLength(1);
 	});
+
+	it("names a collocated monitor missing from the store by its id", async () => {
+		render(CollocationTooltip, {
+			site: site({ colocatedName: null, colocatedId: "z9y8x7w6v5" }),
+			scale: pm25Scale,
+			messages: defaultMessages,
+			format,
+			referenceInterval: null,
+			colocatedInterval: null
+		});
+		const name = page.getByText("z9y8x7w6v5");
+		await expect.element(name).toBeVisible();
+		expect(name.element().classList).toContain("mapsdk-collocation-name");
+	});
 });
