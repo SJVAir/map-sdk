@@ -27,6 +27,21 @@ const CATALOG = {
 
 const NOW = "2026-12-14T20:00:00Z"; // 12:00 Dec 14 PST
 
+/**
+ * The value fields as the server serializes them: temperature and dew point in both units (the
+ * Celsius field is a sentinel, so reading it shows), everything else as `value`.
+ */
+function latestValue(entryType: string, value: unknown): Record<string, unknown> {
+	switch (entryType) {
+		case "temperature":
+			return { temperature_f: value, temperature_c: "-999" };
+		case "dewpoint":
+			return { dew_point_f: value, dew_point_c: "-999" };
+		default:
+			return { value };
+	}
+}
+
 /** A weather station row as `getMonitors(entryType, { dataset: "weather" })` returns it. */
 function row(
 	id: string,
@@ -44,7 +59,7 @@ function row(
 		position: { type: "Point", coordinates: [-119.7, 36.8] },
 		latest: {
 			entry_type: entryType,
-			value,
+			...latestValue(entryType, value),
 			timestamp: options.timestamp ?? "2026-12-14T11:00:00-08:00"
 		}
 	};
@@ -279,6 +294,42 @@ describe("loading a reading", () => {
 		expect(props(store)?.[0].value).toBe(0);
 	});
 
+	it("reads the open-day rows' Pacific-offset timestamps (the server's format)", async () => {
+		// The server serializes summary timestamps as the period start in Pacific time with its
+		// offset (api/v2/summaries/serializers.py `_timestamp`).
+		vi.setSystemTime("2026-12-14T08:05:00Z"); // 00:05 Dec 14 PST, 08:05 Dec 14 UTC
+		sdk.getMonitors.mockResolvedValue([
+			row("a", "precipitation", "0", { timestamp: "2026-12-14T00:00:00-08:00" })
+		]);
+		sdk.getMonitorSummariesBulkDailyOpen.mockResolvedValue([
+			{
+				id: "a",
+				summaries: [
+					{ timestamp: "2026-12-13T00:00:00-08:00", sum: 0.4 },
+					{ timestamp: "2026-12-14T00:00:00-08:00", sum: 0.02 }
+				]
+			}
+		]);
+		store.setReading("precipitation");
+		await store.init();
+
+		expect(props(store)?.[0].value).toBe(0.02);
+	});
+
+	it("takes a date-only open-day timestamp as that Pacific date", async () => {
+		vi.setSystemTime("2026-12-15T07:30:00Z"); // 23:30 Dec 14 PST, already Dec 15 in UTC
+		sdk.getMonitors.mockResolvedValue([
+			row("a", "precipitation", "0", { timestamp: "2026-12-14T23:00:00-08:00" })
+		]);
+		sdk.getMonitorSummariesBulkDailyOpen.mockResolvedValue([
+			{ id: "a", summaries: [{ timestamp: "2026-12-14", sum: 0.15 }] }
+		]);
+		store.setReading("precipitation");
+		await store.init();
+
+		expect(props(store)?.[0].value).toBe(0.15);
+	});
+
 	it("fetches the catalog's monitor types once per store, and again after a failure", async () => {
 		sdk.getDatasetCatalog.mockRejectedValueOnce(new Error("catalog down"));
 		store.setReading("precipitation");
@@ -292,6 +343,37 @@ describe("loading a reading", () => {
 		await flush();
 		expect(sdk.getMonitorSummariesBulkDailyOpen).toHaveBeenCalledTimes(2);
 		expect(sdk.getDatasetCatalog).toHaveBeenCalledTimes(2);
+	});
+
+	it.each([
+		["temperature", { temperature_f: "68.4", temperature_c: "20.2" }],
+		["dewpoint", { dew_point_f: "68.4", dew_point_c: "20.2" }],
+		["humidity", { value: "68.4" }]
+	] as const)("reads %s from the server's key for it", async (reading, fields) => {
+		sdk.getMonitors.mockResolvedValue([
+			{ ...row("a", reading, null), latest: { entry_type: reading, ...fields, timestamp: NOW } }
+		]);
+		store.setReading(reading);
+		await store.init();
+
+		expect(props(store)?.[0].value).toBe(68.4);
+	});
+
+	it("reads wind speed and direction from value", async () => {
+		sdk.getMonitors.mockImplementation(async (entryType: string) => [
+			{
+				...row("a", entryType, null),
+				latest: {
+					entry_type: entryType,
+					value: entryType === "windspeed" ? "5" : "45",
+					timestamp: NOW
+				}
+			}
+		]);
+		store.setReading("wind");
+		await store.init();
+
+		expect(props(store)?.[0]).toMatchObject({ value: 5, direction: 45 });
 	});
 
 	it("keeps a zero reading as 0", async () => {

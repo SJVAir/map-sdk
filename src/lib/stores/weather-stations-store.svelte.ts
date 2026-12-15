@@ -85,7 +85,8 @@ interface StationRow {
 	device: string;
 	is_active: boolean;
 	position: Point | null;
-	latest: { value?: unknown; timestamp?: string | null };
+	/** The value sits under the entry type's own key (see `valueKey`). */
+	latest: { [key: string]: unknown; timestamp?: string | null };
 }
 
 type Collection = FeatureCollection<Point, WeatherStationProperties>;
@@ -117,13 +118,33 @@ function numeric(raw: unknown): number | null {
 }
 
 /** The station's latest value. */
-function rowValue(row: StationRow): number | null {
-	return numeric(row.latest?.value);
+/**
+ * The key the server puts an entry type's value under: temperature and dew point are sent in both
+ * units, and the scales are in °F; every other weather entry type uses `value`.
+ */
+function valueKey(entryType: string): string {
+	switch (entryType) {
+		case "temperature":
+			return "temperature_f";
+		case "dewpoint":
+			return "dew_point_f";
+		default:
+			return "value";
+	}
 }
 
-/** The calendar date of `value` in Pacific time, as YYYY-MM-DD; null when it doesn't parse. */
+/** The station's latest value for `entryType`. */
+function rowValue(row: StationRow, entryType: string): number | null {
+	return numeric(row.latest?.[valueKey(entryType)]);
+}
+
+/**
+ * The calendar date of `value` in Pacific time, as YYYY-MM-DD; null when it doesn't parse. A
+ * date-only string is already that date (parsing it would read it as UTC midnight).
+ */
 function pacificDate(value: string | Date | null | undefined): string | null {
 	if (value === null || value === undefined) return null;
+	if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
 	const date = typeof value === "string" ? new Date(value) : value;
 	return Number.isNaN(date.getTime()) ? null : pacificDateFormat.format(date);
 }
@@ -153,9 +174,9 @@ function toCollection(
 }
 
 /** Value, timestamp and activity straight from the row (no direction). */
-function plainValues(row: StationRow): StationValues {
+function plainValues(row: StationRow, entryType: string): StationValues {
 	return {
-		value: rowValue(row),
+		value: rowValue(row, entryType),
 		direction: null,
 		timestamp: row.latest?.timestamp ?? null,
 		isActive: row.is_active
@@ -313,7 +334,7 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 				return this.#loadPrecipitation(signal);
 			default:
 				return getStations(weatherEntryType(reading), signal).then((rows) =>
-					toCollection(rows, reading, plainValues)
+					toCollection(rows, reading, (row) => plainValues(row, weatherEntryType(reading)))
 				);
 		}
 	}
@@ -327,8 +348,8 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 		return toCollection(speeds, "wind", (row) => {
 			const directionRow = directionById.get(row.id);
 			return {
-				...plainValues(row),
-				direction: directionRow?.is_active ? rowValue(directionRow) : null
+				...plainValues(row, "windspeed"),
+				direction: directionRow?.is_active ? rowValue(directionRow, "winddirection") : null
 			};
 		});
 	}
@@ -350,7 +371,7 @@ class LiveWeatherStationsStore implements WeatherStationsStore {
 			})
 		);
 		return toCollection(rows, "precipitation", (row) => {
-			const plain = plainValues(row);
+			const plain = plainValues(row, "precipitation");
 			const value = todayTotal.has(row.id)
 				? todayTotal.get(row.id)!
 				: // No rain row for today: dry if the station reported today, else unknown.
