@@ -614,6 +614,43 @@ describe("polling", () => {
 		expect(polling()).toBe(false);
 	});
 
+	it("a pause during init sticks: the load is shown but polling doesn't start", async () => {
+		const first = deferred<unknown[]>();
+		sdk.getMonitors.mockReturnValueOnce(first.promise);
+		const run = store.init();
+		await flush();
+
+		store.pauseAutoUpdate();
+		first.resolve([row("a", "temperature", "1")]);
+		await run;
+
+		expect(store.initialized).toBe(true);
+		expect(props(store)?.[0].value).toBe(1);
+		expect(polling()).toBe(false);
+		vi.advanceTimersByTime(1_200_000);
+		expect(sdk.getMonitors).toHaveBeenCalledTimes(1);
+
+		// Resuming afterwards refreshes, then polls.
+		store.resumeAutoUpdate();
+		expect(sdk.getMonitors).toHaveBeenCalledTimes(2);
+		expect(polling()).toBe(true);
+	});
+
+	it("a resume after a pause during init lets init start polling", async () => {
+		const first = deferred<unknown[]>();
+		sdk.getMonitors.mockReturnValueOnce(first.promise);
+		const run = store.init();
+		await flush();
+
+		store.pauseAutoUpdate();
+		store.resumeAutoUpdate();
+		first.resolve([row("a", "temperature", "1")]);
+		await run;
+
+		expect(polling()).toBe(true);
+		expect(sdk.getMonitors).toHaveBeenCalledTimes(1);
+	});
+
 	it("a change while paused fetches once and stays paused", async () => {
 		await store.init();
 		store.pauseAutoUpdate();

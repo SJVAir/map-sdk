@@ -31,6 +31,27 @@
 				}))
 	);
 
+	/**
+	 * Whether every block label fits its column, breaking only between words. When one word is wider
+	 * than its column (many levels, or a narrow legend) the labels show as a swatch list instead,
+	 * as a gradient's do, so none is split mid-word.
+	 */
+	let labelsFit = $state(true);
+
+	/** Measures the under-the-bar labels (rendered hidden while they don't fit) as they resize. */
+	function measureLabels(list: HTMLElement) {
+		void items.length;
+		const check = () => {
+			labelsFit = [...list.children].every(
+				(li) => (li as HTMLElement).scrollWidth <= (li as HTMLElement).clientWidth
+			);
+		};
+		check();
+		const observer = new ResizeObserver(check);
+		observer.observe(list);
+		return () => observer.disconnect();
+	}
+
 	const gradient = $derived(
 		bar.kind === "gradient" && bar.stops.length > 0
 			? bar.stops.length === 1
@@ -55,14 +76,33 @@
 			<span class="mapsdk-legend-block" style:background={item.color}></span>
 		{/each}
 	</div>
-	<ul class="mapsdk-legend-block-labels text-xs" style:--blocks={items.length}>
-		{#each items as item, i (i)}
-			<li>
-				{item.label}
-				{#if item.threshold}<span class="mapsdk-legend-threshold">{item.threshold}</span>{/if}
-			</li>
-		{/each}
-	</ul>
+	<div class="mapsdk-legend-block-label-area">
+		<ul
+			class="mapsdk-legend-block-labels text-xs"
+			class:measuring={!labelsFit}
+			aria-hidden={labelsFit ? undefined : "true"}
+			style:--blocks={items.length}
+			{@attach measureLabels}
+		>
+			{#each items as item, i (i)}
+				<li>
+					{item.label}
+					{#if item.threshold}<span class="mapsdk-legend-threshold">{item.threshold}</span>{/if}
+				</li>
+			{/each}
+		</ul>
+		{#if !labelsFit}
+			<ul class="mapsdk-legend-items text-xs">
+				{#each items as item, i (i)}
+					<li>
+						<span class="mapsdk-legend-swatch" style:background={item.color}></span>
+						<span>{item.label}</span>
+						{#if item.threshold}<span class="mapsdk-legend-threshold">{item.threshold}</span>{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
 {:else}
 	<ul class="mapsdk-legend-items text-xs">
 		{#each items as item, i (i)}
@@ -108,10 +148,23 @@
 		text-align: center;
 	}
 
+	/* Labels break only between words; a word wider than its column overflows, which
+	   measureLabels sees and answers with the swatch list. */
 	.mapsdk-legend-block-labels li {
 		position: relative;
 		padding: 0 0.125rem;
-		overflow-wrap: anywhere;
+	}
+
+	.mapsdk-legend-block-label-area {
+		position: relative;
+	}
+
+	/* Kept in the layout at full width, unseen, so a wider legend can bring the labels back. */
+	.mapsdk-legend-block-labels.measuring {
+		position: absolute;
+		inset: 0 0 auto;
+		visibility: hidden;
+		pointer-events: none;
 	}
 
 	.mapsdk-legend-ticks {

@@ -83,7 +83,7 @@
 	"mapsdk_collocation_reference": "Reference monitor",
 	"mapsdk_collocation_colocated": "Collocated monitor",
 	"mapsdk_collocation_interval_avg": "({interval} avg)",
-	"mapsdk_collocation_updated": "Last updated {when}",
+	"mapsdk_collocation_updated": "Updated {when}",
 	"mapsdk_card_close": "Close",
 	"mapsdk_options_toolbar_label": "Map options",
 	"mapsdk_options_open": "Open map options",

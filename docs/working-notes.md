@@ -36,6 +36,9 @@ person too.
   hover-sensitive file. Adding a 300 ms wait helps reproduce it.
 - **Before calling a flake fixed,** run `taskset -c 0,1 npx vitest run --project browser` several
   times.
+- **Time a grace or delay from the event that starts it,** not from a fixed wait after a real
+  pointer move: under load the move itself can outlast the grace. Record the event's `timeStamp` and
+  check the gap (`tests/browser/lens.browser.test.ts`, "hover raises the lens").
 - **Theme tokens are unset in browser specs.** A "transparent" check on `--muted` passes whatever
   the code does, and `var(--border)` drops the whole border, so set the tokens in the test.
   Toolbar-fit tests also depend on fonts, so pin the label widths.

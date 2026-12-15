@@ -8,7 +8,7 @@ import type { MapPlugin } from "../../src/lib/core/plugin.js";
 import { createDefaultFormat } from "../../src/lib/data/format.js";
 import { defaultMessages } from "../../src/lib/data/messages.js";
 import Legend from "../../src/lib/ui/Legend.svelte";
-import { pm25Scale, smokeScale } from "../fixtures/scales.js";
+import { pm25Scale, smokeScale, temperatureScale } from "../fixtures/scales.js";
 
 function fakeMap(plugins: Array<Pick<MapPlugin, "id" | "legend" | "label">>): MapContext {
 	return { plugins, messages: defaultMessages, format: createDefaultFormat() } as never;
@@ -211,6 +211,63 @@ describe("Legend", () => {
 		expect(li.scrollWidth).toBeLessThanOrEqual(li.clientWidth);
 		expect(li.getBoundingClientRect().width).toBeCloseTo(block.getBoundingClientRect().width, 0);
 		expect(li.getBoundingClientRect().height).toBeGreaterThan(20);
+	});
+
+	describe("block labels too wide for their columns", () => {
+		/** A host box of `width` px holding an unframed temperature legend (8 blocks). */
+		function temperatureLegend(width: number): HTMLElement {
+			applyTheme("light");
+			const box = document.createElement("div");
+			box.style.width = `${width}px`;
+			document.body.append(box);
+			const weather = fakeMap([
+				{
+					id: "w",
+					legend: () => ({
+						pluginId: "w",
+						title: "Temperature",
+						units: "°F",
+						scale: temperatureScale,
+						display: "blocks"
+					})
+				}
+			]);
+			render(Legend, { target: box, props: { map: weather, framed: false } });
+			return box;
+		}
+		const underBar = () => document.querySelector<HTMLElement>(".mapsdk-legend-block-labels")!;
+		const swatchList = () =>
+			document.querySelector<HTMLElement>(".mapsdk-legend-section .mapsdk-legend-items");
+
+		it("never splits a word: a narrow legend lists the labels with swatches under the bar", async () => {
+			temperatureLegend(300);
+			await vi.waitFor(() => expect(swatchList()).not.toBeNull());
+			const items = [...swatchList()!.querySelectorAll("li")];
+			expect(
+				items.map((li) => li.querySelector("span:not(.mapsdk-legend-swatch)")!.textContent)
+			).toEqual(temperatureScale.levels.map((level) => level.label));
+			// Each label sits on one line: no word broken across lines.
+			for (const li of items) expect(li.getBoundingClientRect().height).toBeLessThan(24);
+			// The bar stays; the under-bar labels are kept only to measure, hidden from everyone.
+			expect(document.querySelectorAll(".mapsdk-legend-block")).toHaveLength(8);
+			expect(underBar()).toHaveClass("measuring");
+			expect(underBar().getAttribute("aria-hidden")).toBe("true");
+			expect(getComputedStyle(underBar()).visibility).toBe("hidden");
+		});
+
+		it("a wide legend keeps the labels under the bar, and narrowing it switches", async () => {
+			const box = temperatureLegend(1400);
+			await expect.element(page.getByText("Freezing", { exact: true })).toBeVisible();
+			expect(swatchList()).toBeNull();
+			expect(underBar()).not.toHaveClass("measuring");
+			for (const li of underBar().querySelectorAll<HTMLElement>("li")) {
+				expect(li.scrollWidth).toBeLessThanOrEqual(li.clientWidth);
+			}
+			box.style.width = "300px";
+			await vi.waitFor(() => expect(swatchList()).not.toBeNull());
+			box.style.width = "1400px";
+			await vi.waitFor(() => expect(swatchList()).toBeNull());
+		});
 	});
 
 	it("gives range levels' thresholds to screen readers", async () => {

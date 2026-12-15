@@ -532,7 +532,7 @@ describe("CollocationTooltip", () => {
 		expect(text).toContain("Collocated monitor");
 		expect(text).toContain("Moderate");
 		expect(text).toContain("Unhealthy for Sensitive Groups");
-		expect(text.match(/Last updated \d+ (minutes|hours|days?) ago/g)).toHaveLength(2);
+		expect(text.match(/Updated \d+ (minutes|hours|days?) ago/g)).toHaveLength(2);
 		const reference = page.getByText("12").element().parentElement!;
 		expect(getComputedStyle(reference).backgroundColor).toBe("rgb(255, 255, 0)");
 		const colocated = page.getByText("40").element().parentElement!;
@@ -573,6 +573,6 @@ describe("CollocationTooltip", () => {
 		await expect.element(page.getByText("No level")).toBeVisible();
 		await expect.element(page.getByText("Collocated monitor")).toBeVisible();
 		expect(document.body.textContent).not.toContain("avg)");
-		expect(document.body.textContent!.match(/Last updated/g)).toHaveLength(1);
+		expect(document.body.textContent!.match(/Updated/g)).toHaveLength(1);
 	});
 });
