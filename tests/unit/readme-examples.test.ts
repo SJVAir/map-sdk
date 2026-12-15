@@ -302,19 +302,28 @@ describe("README examples", () => {
 		};
 		const map = createMap({ config: { maptilerKey: "k" } });
 		const source = staticSource(tracts, { dataset: "hpi", entryType: "hpi" });
+		const leastHealthy = staticSource(tracts, { dataset: "hpi", entryType: "hpi" });
 		map.addPlugin(
 			shapesPlugin({
 				id: "tract-hpi",
 				source,
+				layerLabel: "Healthy Places Index",
+				mode: "choropleth",
+				valueText: (props) => `Healthier than ${props.value}% of California tracts`
+			})
+		);
+		map.addPlugin(
+			shapesPlugin({
+				id: "tract-hpi-edge",
+				source: leastHealthy,
 				layerLabel: "Least healthy tracts",
 				mode: "choropleth",
 				style: "outline",
 				pickable: false,
-				listed: false,
-				valueText: (props) => `Healthier than ${props.value}% of California tracts`
+				listed: false
 			})
 		);
-		expect(map.plugins[0].id).toBe("tract-hpi");
+		expect(map.plugins.map((p) => p.id)).toEqual(["tract-hpi", "tract-hpi-edge"]);
 		map.destroy();
 	});
 

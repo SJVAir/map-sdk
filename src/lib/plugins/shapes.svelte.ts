@@ -58,14 +58,17 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	/**
 	 * `fill` (default) shades the shapes by level. `outline` (choropleth only) draws no fill: each
 	 * shape gets an edge 2px wide in its level's color at full line opacity. The `outline` option
-	 * is ignored then, because the edge layer is always drawn. Under `noFigure: "outline"`, a shape
-	 * with no level keeps a 1px `--foreground` edge.
+	 * is ignored then, because the edge layer is always drawn, and so is `fillOpacity`. With the
+	 * default `noFigure: "neutral"`, a shape with no level gets a 2px neutral edge, so pass only the
+	 * features to outline. Under `noFigure: "outline"`, a shape with no level keeps a 1px
+	 * `--foreground` edge.
 	 */
 	style?: "fill" | "outline";
 	/**
 	 * Whether this layer's features take hover and clicks. Default true. `false` registers none of
-	 * its layers for interaction, so they pass to whatever is beneath; the features are still
-	 * listed (see `listed`).
+	 * its layers for interaction, so clicks and hover pass to whatever is beneath; the pointer
+	 * cursor and `featuresAt` skip it too. List focus, selection and the legend are unchanged, and
+	 * the features are still listed (see `listed`).
 	 */
 	pickable?: boolean;
 	/**

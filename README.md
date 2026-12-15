@@ -252,8 +252,9 @@ Three more options on `shapesPlugin`, all unset by default (a host that sets non
 
 - `style: "outline"` (choropleth only) draws no fill: each shape's edge is in its level's color at
   full opacity, and the legend's swatches are drawn as outlines to match. `outline` and
-  `fillOpacity` are ignored under it. A shape inside an outline is still hit anywhere inside, not
-  only on its edge.
+  `fillOpacity` are ignored under it. A shape drawn as an outline is still hit anywhere inside it,
+  not only on its edge. A shape with no level gets a 2px neutral edge by default (see `noFigure`),
+  so pass only the features you want outlined.
 - `pickable: false` registers none of the plugin's layers for input: clicks, hover, the pointer
   cursor and `featuresAt` go to whatever is drawn beneath, as if the layer weren't there. Listing,
   focusing and pinning from the list, selection by the host, and the legend are unchanged; pass
@@ -266,16 +267,26 @@ Three more options on `shapesPlugin`, all unset by default (a host that sets non
 `regionsPlugin` doesn't pass them through; use `shapesPlugin`.
 
 ```ts
+// Shaded layer: listed, hoverable, with its own value text.
 map.addPlugin(
 	shapesPlugin({
 		id: "tract-hpi",
 		source: tracts,
+		layerLabel: "Healthy Places Index",
+		mode: "choropleth",
+		valueText: (props) => `Healthier than ${props.value}% of California tracts`
+	})
+);
+// Outline layer: draws the least healthy tracts' edges over it and takes no input.
+map.addPlugin(
+	shapesPlugin({
+		id: "tract-hpi-edge",
+		source: leastHealthy,
 		layerLabel: "Least healthy tracts",
 		mode: "choropleth",
 		style: "outline",
 		pickable: false,
-		listed: false,
-		valueText: (props) => `Healthier than ${props.percentile}% of California tracts`
+		listed: false
 	})
 );
 ```
