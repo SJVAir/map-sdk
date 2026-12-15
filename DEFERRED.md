@@ -92,6 +92,17 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   of 30 recentres on a dashboard-like grid. Why: rare, one frame, and only a tint; a fix needs
   per-tile hiding or double-buffered section sources. **Revisit when** someone notices it.
 
+- **`regionsPlugin` doesn't pass `style`, `pickable`, `valueText`, `tooltip`, `hoverable` or
+  `listed` through.** _Deferred 2026-12-15 (HPI spec)._ Why: the only host that needs them uses
+  `shapesPlugin` directly for a non-pollutant layer. **Revisit when** a host draws pollutant
+  regions and wants one of them.
+
+- **Outline swatches carry no outer contrast outline.** _Deferred 2026-12-15 (HPI spec)._ A legend
+  outline swatch is a 2px border in the level's color, like the line on the map, with no
+  `--swatch-outline` ring; a very light level color reads faintly on a light legend. Why: the one
+  outline scale (HPI's least-healthy) is dark. **Revisit when** a host uses `style: "outline"` with
+  a light level color.
+
 ## Selection, cards and touch
 
 - **iOS Safari: tap detection is unchecked on a real iPhone.** _Found 2026-11-25 (#41,
@@ -220,6 +231,10 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   its basemap by the id without `-v<n>`; an id with no version at all goes to the default basemap
   rather than its own. MapTiler's ids all carry a version today. **Revisit if** MapTiler adds
   unversioned style ids.
+
+- **Grouped radio choices.** _Deferred 2026-12-15 (HPI spec)._ `group` is read by `select` rows
+  only. Why: the only host that needs headings uses a select. **Revisit when** a host wants
+  headings in a radio list.
 
 ## Dropped
 

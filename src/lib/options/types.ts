@@ -16,6 +16,12 @@ export interface OptionChoice {
 	icon?: OptionIcon;
 	/** Other values this choice also shows as chosen (a basemap for each of its variants). */
 	matches?: string[];
+	/**
+	 * Already-translated heading this choice sits under in a `select` row: consecutive choices with
+	 * the same `group` form one `<optgroup>`, in choice order; a choice without one sits outside any
+	 * group. Trimmed; empty means none. Radio rows ignore it.
+	 */
+	group?: string;
 }
 
 export interface OptionCheckbox {
