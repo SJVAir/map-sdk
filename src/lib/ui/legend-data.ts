@@ -44,8 +44,25 @@ export type LegendEntry =
 			pluginId: string;
 			title: string;
 			symbols: Array<{ label: string; markup: string }>;
+			unitsLine?: string;
+			note?: Snippet;
 	  }
 	| { kind: "status"; pluginId: string; layer: string; status: DataStatus; note?: Snippet };
+
+/** The entry for a `symbols` legend, with its units line and note when the plugin gave them. */
+export function symbolsEntry(
+	data: Extract<LegendData, { symbols: unknown }>
+): Extract<LegendEntry, { kind: "symbols" }> {
+	const { pluginId, title, symbols, unitsLine, note } = data;
+	return {
+		kind: "symbols",
+		pluginId,
+		title,
+		symbols,
+		...(unitsLine && { unitsLine }),
+		...(note && { note })
+	};
+}
 
 /** The most decimals a level bound is shown with. */
 const MAX_TICK_DECIMALS = 4;

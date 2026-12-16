@@ -3,6 +3,7 @@ import { createDefaultFormat } from "../../../src/lib/data/format.js";
 import {
 	legendSection,
 	shareSections,
+	symbolsEntry,
 	swatchOverBackground,
 	type LegendEntry
 } from "../../../src/lib/ui/legend-data.js";
@@ -309,5 +310,23 @@ describe("unit line and note", () => {
 		]);
 		expect(shared.kind === "scale" && shared.section.unitsLine).toBe("lbs per section");
 		expect(shared.kind === "scale" && shared.section.note).toBe(note);
+	});
+});
+
+describe("symbolsEntry", () => {
+	const symbols = [{ label: "Notice", markup: "<svg></svg>" }];
+	const note = (() => {}) as never;
+
+	it("carries unitsLine and note when set", () => {
+		expect(
+			symbolsEntry({ pluginId: "s", title: "S", symbols, unitsLine: "notices", note })
+		).toEqual({ kind: "symbols", pluginId: "s", title: "S", symbols, unitsLine: "notices", note });
+	});
+
+	it("leaves them out when unset", () => {
+		const entry = symbolsEntry({ pluginId: "s", title: "S", symbols });
+		expect(entry).toEqual({ kind: "symbols", pluginId: "s", title: "S", symbols });
+		expect(entry).not.toHaveProperty("unitsLine");
+		expect(entry).not.toHaveProperty("note");
 	});
 });

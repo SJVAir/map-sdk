@@ -639,6 +639,45 @@ describe("symbol legends", () => {
 	});
 });
 
+describe("symbol legends with a units line and note", () => {
+	const SVG = '<svg width="16" height="16" aria-hidden="true"><rect width="16" height="16"/></svg>';
+	const build = (extra: object) =>
+		fakeMap([
+			{
+				id: "spray",
+				legend: () => ({
+					pluginId: "spray",
+					title: "Spray notices",
+					symbols: [{ label: "Notice", markup: SVG }],
+					...extra
+				})
+			}
+		]);
+
+	it("draws the units line under the title and the note at the foot", async () => {
+		applyTheme("light");
+		const note = createRawSnippet(() => ({ render: () => "<p>About spray notices</p>" }));
+		render(Legend, { map: build({ unitsLine: "Planned applications", note }) });
+		await expect.element(page.getByRole("heading", { name: "Spray notices" })).toBeVisible();
+		const units = document.querySelector(".mapsdk-legend-units")!;
+		expect(units.textContent).toBe("Planned applications");
+		const list = document.querySelector(".mapsdk-legend-symbols")!;
+		const foot = document.querySelector(".mapsdk-legend-note")!;
+		expect(foot.textContent).toContain("About spray notices");
+		expect(units.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(list.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		const results = await axe.run(document.querySelector(".mapsdk-legend")!);
+		expect(results.violations).toEqual([]);
+	});
+
+	it("renders as before without them", async () => {
+		render(Legend, { map: build({}) });
+		await expect.element(page.getByRole("list", { name: "Spray notices" })).toBeVisible();
+		expect(document.querySelector(".mapsdk-legend-units")).toBeNull();
+		expect(document.querySelector(".mapsdk-legend-note")).toBeNull();
+	});
+});
+
 describe("symbol legends with equal labels", () => {
 	it("renders both rows when two symbols share a label", async () => {
 		const SVG =

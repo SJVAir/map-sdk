@@ -4,7 +4,7 @@
 	import type { MapContext } from "../core/create-map.svelte.js";
 	import { watchTheme } from "../view/create-gl-map.js";
 	import LegendBar from "./LegendBar.svelte";
-	import { legendSection, shareSections, type LegendEntry } from "./legend-data.js";
+	import { legendSection, shareSections, symbolsEntry, type LegendEntry } from "./legend-data.js";
 
 	let {
 		map,
@@ -51,8 +51,7 @@
 					}
 					if ("symbols" in data) {
 						if (data.symbols.length === 0) return [];
-						const { pluginId, title, symbols } = data;
-						return [{ kind: "symbols", pluginId, title, symbols }];
+						return [symbolsEntry(data)];
 					}
 					const section = legendSection(data, map.format);
 					return section ? [{ kind: "scale", section }] : [];
@@ -143,6 +142,9 @@
 		{:else if entry.kind === "symbols"}
 			<div class="mapsdk-legend-section">
 				<h3 class="text-sm">{entry.title}</h3>
+				{#if entry.unitsLine}
+					<p class="mapsdk-legend-units text-xs">{entry.unitsLine}</p>
+				{/if}
 				<ul class="mapsdk-legend-symbols text-sm" aria-label={entry.title}>
 					{#each entry.symbols as symbol, i (i)}
 						<li>
@@ -152,6 +154,9 @@
 						</li>
 					{/each}
 				</ul>
+				{#if entry.note}
+					<div class="mapsdk-legend-note text-xs">{@render entry.note()}</div>
+				{/if}
 			</div>
 		{:else}
 			{@const status = entry.status}
