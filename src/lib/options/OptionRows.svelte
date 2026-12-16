@@ -45,7 +45,7 @@
 {#each rows as row (`${row.kind}:${row.id}`)}
 	{#if row.kind === "checkbox"}
 		{@const on = ctx.valueOf(row.id) === true}
-		<label class="mapsdk-option-row text-sm" title={row.help}>
+		<label class="mapsdk-option-row text-sm">
 			<input
 				type="checkbox"
 				class="mapsdk-focus"
