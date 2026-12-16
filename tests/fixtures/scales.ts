@@ -344,3 +344,20 @@ export const precipitationScale: Scale = {
 		range("very-heavy", "Very heavy", "#08306b", 1, null, null)
 	]
 };
+
+export const sprayNoticeScale: Scale = {
+	id: "spray-notice",
+	label: "Spray Notices",
+	units: "",
+	kind: "category",
+	source: {
+		name: "California Department of Pesticide Regulation, SprayDays",
+		url: "https://spraydays.cdpr.ca.gov"
+	},
+	averaging_hours: null,
+	daily_statistic: null,
+	daily_statistic_label: null,
+	period_statistic: null,
+	period_statistic_label: null,
+	levels: [category("notice", "Spray notice", "#e64980", "notice", null, null)]
+};

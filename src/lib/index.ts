@@ -49,6 +49,10 @@ export {
 	weatherStationsPlugin,
 	type WeatherStationsPluginOptions
 } from "./presets/weather-stations.svelte.js";
+export {
+	sprayNoticesPlugin,
+	type SprayNoticesPluginOptions
+} from "./presets/spray-notices.svelte.js";
 export { WEATHER_READINGS, type WeatherReading } from "./data/weather.js";
 export type { WeatherStationProperties } from "./data/types.js";
 export type {
