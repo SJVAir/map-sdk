@@ -213,12 +213,13 @@ couldn't be loaded." when unavailable (kept on an unavailable status, as `hostLe
 ## Toolbar row (`sprayNoticesOptions`, `src/lib/options/`)
 
 ```ts
-sprayNoticesOptions(map, { key?: "sprayNotices", icons?: { row?: OptionIcon } })
+sprayNoticesOptions({ key?: "sprayNotices", icons?: { row?: OptionIcon }, help?: string })
   => { row: OptionCheckbox; defaults: OptionValues }   // defaults: { sprayNotices: false }
 ```
 
 A plain checkbox, label "Pesticide Sprays" (`mapsdk_spray_notices_row`), help text the
-explainer's `summary` when the store's meta or provider has it (else none). The host supplies
+explainer's `summary`, which the host passes from the store's `meta` (else none). It takes no
+`MapContext`: nothing in it comes from the metadata provider (plan). The host supplies
 the icon (monitor-map: Lucide `PaintGun`).
 
 ## Constraints
