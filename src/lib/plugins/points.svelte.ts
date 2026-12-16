@@ -146,11 +146,13 @@ export interface PointsOptions<P extends MapFeatureProperties> {
 		beside?(props: P, scale: Scale | null): [number, number] | null;
 	};
 	/**
-	 * A number from a property in a small white pill (black text and edge) at each icon's
-	 * top-right, where the value is 2 or more (e.g. notices held by one badge); none below 2 or for
+	 * An integer count from a property, in a small white pill (black text and edge) at each icon's
+	 * top-right, where the count is 2 or more (e.g. notices held by one badge); none below 2 or for
 	 * a muted feature. It overlaps like the icons, follows `zoomRange` and moves out with an
 	 * enlarged selected icon; clustered, only unclustered points get one (a host `cluster.layers`
-	 * shows the bubbles' own sums). Icon markers only; not with `count` or `label`.
+	 * shows the bubbles' own sums). The default "ring" selection's check badge draws over the chip
+	 * at the same corner: use `selectedStyle: "enlarge"` or `selectable: false` with it. Icon
+	 * markers only; not with `count` or `label`.
 	 */
 	countChip?: { property: string };
 	/**
@@ -659,7 +661,8 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 
 		/** The chip's `icon-offset` (image pixels) and `text-offset` (ems), times `factor`. */
 		function chipOffsets(factor: number): { icon: [number, number]; text: [number, number] } {
-			const px = (icon?.size ?? 0) * CHIP_OFFSET;
+			// Construction throws without `icon`.
+			const px = icon!.size * CHIP_OFFSET;
 			const iconPx = px * IMAGE_RATIO;
 			const em = px / CHIP_TEXT_SIZE;
 			return { icon: [iconPx * factor, -iconPx * factor], text: [em * factor, -em * factor] };

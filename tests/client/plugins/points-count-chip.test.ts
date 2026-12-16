@@ -242,6 +242,8 @@ describe("pointsPlugin countChip", () => {
 		expect(chip().layout!["text-offset"]).toEqual([tx, ty]);
 	});
 
+	// Recorded before `countChip` existed: it pins the output without the option. A diff here means
+	// the option leaked into plugins that don't use it; don't update it with -u without checking.
 	it("changes nothing when absent: layers and source data as before", async () => {
 		const { gl } = await setup({
 			icon: { ...ICON, muted: (p) => p.off === true },
