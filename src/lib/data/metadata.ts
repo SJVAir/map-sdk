@@ -4,10 +4,12 @@ import {
 	getForecastsMeta,
 	getHMSMeta,
 	getMonitorsMeta,
+	getPesticidesMeta,
 	getRegionsMeta,
 	getWeatherMeta
 } from "@sjvair/sdk";
 import type { Scale, ScaleRef } from "./scale-types.js";
+import { SPRAY_NOTICES_DATASET } from "./spray-notices.js";
 import { WEATHER_DATASET } from "./weather.js";
 
 export interface EntryTypeInfo {
@@ -84,7 +86,14 @@ interface LooseMonitorsMeta {
 const AIR_QUALITY = "air-quality";
 
 /** Datasets whose meta carries `scales` keyed by entry-type id. */
-const SCALE_DATASETS = ["hms-smoke", "hms-fire", "calheatscore", "forecasts", "weather"] as const;
+const SCALE_DATASETS = [
+	"hms-smoke",
+	"hms-fire",
+	"calheatscore",
+	"forecasts",
+	"weather",
+	SPRAY_NOTICES_DATASET
+] as const;
 type ScaleDataset = (typeof SCALE_DATASETS)[number];
 
 function hasScales(dataset: string): dataset is ScaleDataset {
@@ -143,7 +152,8 @@ export function createDefaultMetadata(): MetadataProvider {
 		"hms-smoke": hmsMeta,
 		"hms-fire": hmsMeta,
 		calheatscore: memoize(() => getCalHeatScoreMeta()),
-		forecasts: memoize(() => getForecastsMeta())
+		forecasts: memoize(() => getForecastsMeta()),
+		[SPRAY_NOTICES_DATASET]: memoize(() => getPesticidesMeta())
 	};
 
 	/** The value, `"unavailable"` when `read` finds nothing or the fetch fails; only the caller's abort rejects. */
