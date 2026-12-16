@@ -126,6 +126,11 @@ export interface ShapesOptions<P extends MapFeatureProperties> {
 	 * `pointsPlugin` (blocks read better with many classes).
 	 */
 	legendDisplay?: "gradient" | "blocks";
+	/**
+	 * `false`: a blocks legend shows each level's label alone, without the "from {value}" threshold
+	 * text, for levels whose labels already state their range. Default `true`.
+	 */
+	legendThresholds?: boolean;
 }
 
 /** The check image is drawn at this multiple of its size and scaled down, for sharp HiDPI. */
@@ -266,9 +271,11 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 				? { ...hosted, display: options.legendDisplay }
 				: hosted;
 		if (!data || !("scale" in data)) return data;
-		if (outlineStyle) return withNoFigure({ ...data, swatch: "outline" });
-		if (!outlineNoFigure) return data;
-		return withNoFigure(data);
+		const shown: LegendData =
+			options.legendThresholds === false ? { ...data, thresholds: false } : data;
+		if (outlineStyle) return withNoFigure({ ...shown, swatch: "outline" });
+		if (!outlineNoFigure) return shown;
+		return withNoFigure(shown);
 	};
 	const withNoFigure = (data: LegendData): LegendData => {
 		if (!("scale" in data) || !outlineNoFigure) return data;

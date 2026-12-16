@@ -248,13 +248,17 @@ in each level's color at the fill's opacity; choropleth only), or `"none"` (no o
 doesn't hide what is beneath it, while focusing it from the feature list still pins its tooltip.
 `hmsSmokePlugin` uses it, so a plume, which can cover much of the map, never pops up a tooltip.
 
-Three more options on `shapesPlugin`, all unset by default (a host that sets none sees no change):
+Further options on `shapesPlugin`, all unset by default (a host that sets none sees no change):
 
 - `style: "outline"` (choropleth only) draws no fill: each shape's edge is in its level's color at
   full opacity, and the legend's swatches are drawn as outlines to match. `outline` and
   `fillOpacity` are ignored under it. A shape drawn as an outline is still hit anywhere inside it,
   not only on its edge. A shape with no level gets a 2px neutral edge by default (see `noFigure`),
   so pass only the features you want outlined.
+- `legendThresholds: false` (with `legendDisplay: "blocks"`) shows each level's label alone,
+  without the "from {value}" threshold text that follows it. Use it when the labels already state
+  their range (a label such as "Healthier than 20–40% of California tracts" on a 0–1 scale would
+  otherwise read "… from 0.2"). Default `true`; `pointsPlugin` has no such option.
 - `pickable: false` registers none of the plugin's layers for input: clicks, hover, the pointer
   cursor and `featuresAt` go to whatever is drawn beneath, as if the layer weren't there. Listing,
   focusing and pinning from the list, selection by the host, and the legend are unchanged; pass
@@ -1196,6 +1200,12 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.3.0
+
+- **`shapesPlugin` `legendThresholds: false`:** a blocks legend shows each level's label without
+  its threshold text (`LegendData` and `LegendSection` `thresholds`). Additive; no new message
+  keys; nothing removed; still needs `@sjvair/sdk` `^5.1.0`.
 
 ### 1.2.0
 

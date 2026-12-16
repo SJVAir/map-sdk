@@ -161,6 +161,34 @@ describe("Legend", () => {
 		expect(hidden.getBoundingClientRect().width).toBeLessThanOrEqual(1);
 	});
 
+	it("legendThresholds false: block rows show the label alone; otherwise unchanged", async () => {
+		const blocks = (thresholds?: false) =>
+			fakeMap([
+				{
+					id: "shapes",
+					legend: () => ({
+						pluginId: "shapes",
+						title: "PM2.5",
+						units: "",
+						scale: pm25Scale,
+						display: "blocks",
+						...(thresholds === false && { thresholds })
+					})
+				}
+			]);
+		const rows = () =>
+			[...document.querySelectorAll(".mapsdk-legend-block-labels li")].map((li) =>
+				li.textContent!.replace(/\s+/g, " ").trim()
+			);
+		const view = await render(Legend, { map: blocks(false) });
+		expect(rows()[1]).toBe("Moderate");
+		expect(document.querySelector(".mapsdk-legend-threshold")).toBeNull();
+		expect(rows().some((t) => t.includes("from"))).toBe(false);
+		await view.unmount();
+		render(Legend, { map: blocks() });
+		expect(rows()[1]).toBe("Moderate from 9");
+	});
+
 	it("leaves the threshold text out of a category scale's blocks", async () => {
 		render(Legend, { map });
 		const smoke = document.querySelectorAll(".mapsdk-legend-section")[1];

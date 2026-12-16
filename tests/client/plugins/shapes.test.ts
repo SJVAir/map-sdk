@@ -355,6 +355,18 @@ describe("shapesPlugin", () => {
 		expect("swatch" in plain.plugin.legend!()!).toBe(false);
 	});
 
+	it("legendThresholds false asks the legend to omit thresholds; the default adds no key", async () => {
+		const source = new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF });
+		const { plugin } = await setup({ source, legendThresholds: false });
+		await settle();
+		expect(plugin.legend!()).toMatchObject({ thresholds: false });
+		const plain = await setup({
+			source: new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF })
+		});
+		await settle();
+		expect("thresholds" in plain.plugin.legend!()!).toBe(false);
+	});
+
 	it("outline level in plain mode falls back to the theme outline", async () => {
 		const source = new TestSource<Props>({ features: POLYGONS, scale: SMOKE_REF });
 		const { gl } = await setup({ source, mode: "plain", outline: "level" }, smokeScale, metaSpy);
