@@ -31,6 +31,8 @@
 
 	/** A space between inline tags, where whitespace in the markup would also open a gap. */
 	const SPACE = " ";
+	/** The summary template's placeholder for the chemicals' markup. */
+	const CHEMICALS = "{chemicals}";
 
 	const level = $derived.by(() => {
 		if (!scale) return null;
@@ -102,10 +104,14 @@
 		const counts = rest.methods
 			.map(({ label, count }) => messages("mapsdk_spray_summary_method", { count, method: label }))
 			.join(separator);
-		return {
-			text: messages("mapsdk_spray_summary", { count: rest.count, dates, methods: counts }),
-			chemicals: rest.chemicals
-		};
+		const params = { count: rest.count, dates, methods: counts };
+		if (rest.chemicals.length === 0) {
+			return { parts: [messages("mapsdk_spray_summary_no_chemicals", params)], chemicals: [] };
+		}
+		// The translated template places the chemicals: split on the placeholder (passed through
+		// as itself, so any provider keeps it) and put the list's markup there.
+		const text = messages("mapsdk_spray_summary", { ...params, chemicals: CHEMICALS });
+		return { parts: text.split(CHEMICALS), chemicals: rest.chemicals };
 	});
 </script>
 
@@ -115,84 +121,90 @@
 	{#each chemicals as chemical, i (i)}{#if i > 0}{separator}{/if}<span class="mapsdk-spray-chemical"
 			>{chemical.name}{#if chemical.concern}{SPACE}<span class="mapsdk-spray-concern"
 					><span aria-hidden="true">⚠</span>{#if spelled}{` ${ofConcern}`}{:else}<span
-							class="mapsdk-spray-hidden">{` ${ofConcern}`}</span
+							class="sr-only">{` ${ofConcern}`}</span
 						>{/if}</span
 				>{/if}</span
 		>{/each}
 {/snippet}
 
-<div class="mapsdk-spray-tip mapsdk-tooltip-wide">
-	<span class="mapsdk-spray-chip text-xs">
-		<span
-			class="mapsdk-spray-swatch"
-			class:neutral={!level?.color}
-			style:background={level?.color || null}
-			aria-hidden="true"
-		></span>
-		{chip}
-	</span>
-	<span class="mapsdk-spray-title text-lg">{title}</span>
-	<span class="mapsdk-spray-where text-xs">{where}</span>
+<!-- A section left with no notices shows nothing (the store drops such groups). -->
+{#if notices.length > 0}
+	<div class="mapsdk-spray-tip mapsdk-tooltip-wide">
+		<span class="mapsdk-spray-chip text-xs">
+			<span
+				class="mapsdk-spray-swatch"
+				class:neutral={!level?.color}
+				style:background={level?.color || null}
+				aria-hidden="true"
+			></span>
+			{chip}
+		</span>
+		<span class="mapsdk-spray-title text-lg">{title}</span>
+		<span class="mapsdk-spray-where text-xs">{where}</span>
 
-	{#if single}
-		<span class="mapsdk-spray-tag text-xs" class:open={single.state === "open"}>{tag(single)}</span>
-		<dl class="mapsdk-spray-facts text-sm">
-			<dt>{messages("mapsdk_spray_scheduled")}</dt>
-			<dd>{when(single.scheduled_application)}</dd>
-			<dt>{messages("mapsdk_spray_through")}</dt>
-			<dd>{when(single.scheduled_end)}</dd>
-			<dt>{messages("mapsdk_spray_method")}</dt>
-			<dd>{methodLabel(single, methods)}</dd>
-			<dt>{messages("mapsdk_spray_treated")}</dt>
-			<dd>{amount(single) ?? messages("mapsdk_spray_not_given")}</dd>
-			<dt>{messages("mapsdk_spray_products", { count: single.products.length })}</dt>
-			<dd>
-				{single.products.length
-					? single.products.map((p) => p.name).join(separator)
-					: messages("mapsdk_spray_none_listed")}
-			</dd>
-			<dt>{messages("mapsdk_spray_chemicals", { count: single.chemicals.length })}</dt>
-			<dd>
-				{#if single.chemicals.length}
-					{@render chemicalList(chemicalsOf(single), true)}
-				{:else}
-					{messages("mapsdk_spray_none_listed")}
-				{/if}
-			</dd>
-		</dl>
-	{:else if summary}
-		<ul class="mapsdk-spray-rows text-sm">
-			{#each summary.rows as notice (notice.id)}
-				<li class="mapsdk-spray-row">
-					<span class="mapsdk-spray-row-head">
-						<strong>{shortDateTimeOf(format, notice.scheduled_application)}</strong>
-						<span class="mapsdk-spray-tag text-xs" class:open={notice.state === "open"}
-							>{tag(notice)}</span
-						>
-					</span>
-					<span>{rowDetail(notice)}</span>
-					{#if notice.chemicals.length}
-						<span>{@render chemicalList(chemicalsOf(notice), false)}</span>
+		{#if single}
+			<span class="mapsdk-spray-tag text-xs" class:open={single.state === "open"}
+				>{tag(single)}</span
+			>
+			<dl class="mapsdk-spray-facts text-sm">
+				<dt>{messages("mapsdk_spray_scheduled")}</dt>
+				<dd>{when(single.scheduled_application)}</dd>
+				<dt>{messages("mapsdk_spray_through")}</dt>
+				<dd>{when(single.scheduled_end)}</dd>
+				<dt>{messages("mapsdk_spray_method")}</dt>
+				<dd>{methodLabel(single, methods)}</dd>
+				<dt>{messages("mapsdk_spray_treated")}</dt>
+				<dd>{amount(single) ?? messages("mapsdk_spray_not_given")}</dd>
+				<dt>{messages("mapsdk_spray_products", { count: single.products.length })}</dt>
+				<dd>
+					{single.products.length
+						? single.products.map((p) => p.name).join(separator)
+						: messages("mapsdk_spray_none_listed")}
+				</dd>
+				<dt>{messages("mapsdk_spray_chemicals", { count: single.chemicals.length })}</dt>
+				<dd>
+					{#if single.chemicals.length}
+						{@render chemicalList(chemicalsOf(single), true)}
+					{:else}
+						{messages("mapsdk_spray_none_listed")}
 					{/if}
-				</li>
-			{/each}
-		</ul>
-		{#if restLine}
-			<p class="mapsdk-spray-rest text-sm">
-				{restLine.text}{#if restLine.chemicals.length}{messages(
-						"mapsdk_spray_summary_chemicals"
-					)}{@render chemicalList(restLine.chemicals, false)}{/if}
-			</p>
+				</dd>
+			</dl>
+		{:else if summary}
+			<ul class="mapsdk-spray-rows text-sm">
+				{#each summary.rows as notice (notice.id)}
+					<li class="mapsdk-spray-row">
+						<span class="mapsdk-spray-row-head">
+							<strong>{shortDateTimeOf(format, notice.scheduled_application)}</strong>
+							<span class="mapsdk-spray-tag text-xs" class:open={notice.state === "open"}
+								>{tag(notice)}</span
+							>
+						</span>
+						<span>{rowDetail(notice)}</span>
+						{#if notice.chemicals.length}
+							<span>{@render chemicalList(chemicalsOf(notice), false)}</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+			{#if restLine}
+				<p class="mapsdk-spray-rest text-sm">
+					{#each restLine.parts as part, i (i)}{#if i > 0}{@render chemicalList(
+								restLine.chemicals,
+								false
+							)}{/if}{part}{/each}
+				</p>
+			{/if}
 		{/if}
-	{/if}
 
-	{#if explainer || source}
-		<div class="mapsdk-spray-foot text-xs">
-			{#if explainer}<p>{explainer}</p>{/if}
-			{#if source}<p>{source}</p>{/if}
-		</div>
-	{/if}
-</div>
+		{#if explainer || source}
+			<div class="mapsdk-spray-foot text-xs">
+				{#if explainer}<p>{explainer}</p>{/if}
+				{#if source}<p>{source}</p>{/if}
+			</div>
+		{/if}
+	</div>
+{/if}
 
 <style>
 	.mapsdk-spray-tip {
@@ -285,17 +297,6 @@
 
 	.mapsdk-spray-concern {
 		font-weight: 600;
-	}
-
-	.mapsdk-spray-hidden {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		padding: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 
 	.mapsdk-spray-rest {

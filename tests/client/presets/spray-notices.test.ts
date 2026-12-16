@@ -1,5 +1,6 @@
 import type { GeoJSONSourceSpecification, LayerSpecification } from "@maptiler/sdk";
 import type { FeatureCollection } from "geojson";
+import { readableColor } from "color2k";
 import { flushSync, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InteractionRouter } from "../../../src/lib/core/interactions.svelte.js";
@@ -123,7 +124,7 @@ describe("sprayNoticesPlugin", () => {
 		expect(plugin.label).toBe("Pesticide Sprays");
 		expect(plugin.selectable).toBe(false);
 		expect(plugin.tooltipShowsName).toBe(true);
-		expect(plugin.tooltipOnTouch).not.toBe(false);
+		expect(plugin.tooltipOnTouch).toBe(true);
 		expect(plugin.tooltip).toBeTypeOf("function");
 		expect(plugin.drawnAt).toBeUndefined();
 		expect(plugin.hoverTooltip).toBeUndefined();
@@ -143,6 +144,8 @@ describe("sprayNoticesPlugin", () => {
 		expect(badge).toBeDefined();
 		expect(badge).toContain('<rect x="2" y="10" width="11" height="4" rx="1"/>');
 		expect(badge).toContain('stroke="#ffffff"');
+		// White outline only: no other fixed color.
+		expect(badge).not.toContain("rgba(");
 	});
 
 	it("lists each section with the count, section and county, or the variants", async () => {
@@ -168,7 +171,9 @@ describe("sprayNoticesPlugin", () => {
 		expect(bubble.type).toBe("symbol");
 		expect(JSON.stringify(bubble.layout!["icon-image"])).toContain("bubble");
 		expect(JSON.stringify(bubble.layout!["text-field"])).toContain('["get","notices"]');
-		expect(bubble.paint!["text-color"]).toBe("#ffffff");
+		// Black or white by the bubble's color, as count markers' numbers (WCAG 1.4.3).
+		expect(bubble.paint!["text-color"]).toBe(readableColor("#e64980"));
+		expect(bubble.paint!["text-color"]).not.toBe("#ffffff");
 		expect(svgs.some((s) => s.includes("#e64980") && !s.includes("<g "))).toBe(true);
 		expect(plugin.hoverTooltip).toBeTypeOf("function");
 	});

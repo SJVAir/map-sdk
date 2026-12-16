@@ -44,12 +44,9 @@ const PAINT_GUN = [
 	'<rect x="2" y="10" width="11" height="4" rx="1"/>'
 ];
 
-/** The rounded square: its fill, a white outline, and a faint dark edge. */
+/** The rounded square: its fill and a white outline. */
 function outline(fill: string): string {
-	return (
-		`${SQUARE} ${fill} stroke="#ffffff" stroke-width="1.5"/>` +
-		`${SQUARE} fill="none" stroke="rgba(0,0,0,.35)" stroke-width=".6"/>`
-	);
+	return `${SQUARE} ${fill} stroke="#ffffff" stroke-width="1.5"/>`;
 }
 
 /** The badge's shapes: the square, then the white glyph. */

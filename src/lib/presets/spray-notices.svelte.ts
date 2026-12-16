@@ -7,6 +7,7 @@ import type { SprayNoticeGroupProperties, SprayNoticesMeta } from "../data/spray
 import type { DataSource, DataStatus } from "../data/types.js";
 import { CLUSTERED, type ClusterLayers } from "../plugins/points-clusters.js";
 import { pointsPlugin } from "../plugins/points.svelte.js";
+import { levelChip } from "../ui/level-chip.js";
 import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, componentSnippet } from "./monitors.js";
 import { inBox } from "./school-icons.js";
 import {
@@ -150,9 +151,14 @@ export function sprayNoticesPlugin(options: SprayNoticesPluginOptions): MapPlugi
 					radius: CLUSTER_RADIUS,
 					maxZoom: CLUSTER_MAX_ZOOM,
 					properties: { [NOTICES]: ["+", ["get", "count"]] },
-					layers: ({ sourceId, scale, iconImage, iconSizeScale }): ClusterLayers => {
+					layers: ({ sourceId, scale, theme, iconImage, iconSizeScale }): ClusterLayers => {
 						// The scale's one level: the bubbles take its color, as the badges do.
-						const levelKey = scale.levels[0]?.key ?? "";
+						const level = scale.levels[0];
+						const levelKey = level?.key ?? "";
+						// Black or white by that color, as `readableTextExpression` picks for count
+						// markers (a cluster has no `value` for it to read).
+						const ink =
+							levelChip(level?.color)?.text ?? levelChip(theme.neutral)?.text ?? "#000000";
 						return [
 							{
 								local: "clusters",
@@ -175,7 +181,7 @@ export function sprayNoticesPlugin(options: SprayNoticesPluginOptions): MapPlugi
 										"text-allow-overlap": true,
 										"text-ignore-placement": true
 									},
-									paint: { "text-color": "#ffffff" }
+									paint: { "text-color": ink }
 								}
 							}
 						];
@@ -197,6 +203,8 @@ export function sprayNoticesPlugin(options: SprayNoticesPluginOptions): MapPlugi
 				format: env.format
 			})
 	});
+
+	plugin.tooltipOnTouch = true;
 
 	/** One note snippet per text, so a re-read legend hands back the same snippet. */
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, not reactive

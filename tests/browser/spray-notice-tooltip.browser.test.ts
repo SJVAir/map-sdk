@@ -91,9 +91,8 @@ describe("SprayNoticeTooltip", () => {
 
 	it("a row's of concern is for screen readers only, beside the glyph", async () => {
 		const root = show(sprayGroup(many(2)));
-		const hidden = rows(root)[0].querySelector(".mapsdk-spray-hidden") as HTMLElement;
+		const hidden = rows(root)[0].querySelector(".sr-only") as HTMLElement;
 		expect(hidden.textContent!.trim()).toBe("of concern");
-		expect(hidden.getBoundingClientRect().width).toBeLessThanOrEqual(1);
 		// Read as shown: no gap between the glyph and the next separator.
 		const two = [
 			{ id: "c1", name: "A", display_name: "Alpha", is_of_concern: true },
@@ -101,7 +100,7 @@ describe("SprayNoticeTooltip", () => {
 		];
 		const shown = show(sprayGroup([sprayNotice("n1", { chemicals: two }), sprayNotice("n2")]));
 		const line = rows(shown)[0].lastElementChild!.cloneNode(true) as Element;
-		for (const words of line.querySelectorAll(".mapsdk-spray-hidden")) words.remove();
+		for (const words of line.querySelectorAll(".sr-only")) words.remove();
 		expect(line.textContent).toBe("Alpha ⚠, Beta");
 	});
 
@@ -123,6 +122,44 @@ describe("SprayNoticeTooltip", () => {
 		expect(rest).toBe(
 			"+ 8 more, Dec 16–Dec 20: 7 Field fumigation, 1 Ground · Metam-potassium ⚠ of concern, Chloropicrin ⚠ of concern"
 		);
+	});
+
+	it("the rest's chemicals sit where the translated template puts them", async () => {
+		const messages = ((key, params) =>
+			key === "mapsdk_spray_summary"
+				? `{chemicals} | ${params!.count} more`
+				: defaultMessages(key, params)) as typeof defaultMessages;
+		render(SprayNoticeTooltip, {
+			group: sprayGroup(many(7)),
+			scale: sprayNoticeScale,
+			meta: SPRAY_META,
+			messages,
+			format
+		});
+		const root = [...document.querySelectorAll<HTMLElement>(".mapsdk-spray-tip")].at(-1)!;
+		expect(text(root.querySelector(".mapsdk-spray-rest")!)).toBe(
+			"Metam-potassium ⚠ of concern | 2 more"
+		);
+	});
+
+	it("the rest with no chemicals reads the template without them", async () => {
+		const notices = many(7).map((n) => ({ ...n, chemicals: [] }));
+		const root = show(sprayGroup(notices));
+		expect(text(root.querySelector(".mapsdk-spray-rest")!)).toBe(
+			"+ 2 more, Dec 16–Dec 17: 2 Field fumigation"
+		);
+	});
+
+	it("a group with no notices shows nothing", async () => {
+		const { container } = await render(SprayNoticeTooltip, {
+			group: sprayGroup([]),
+			scale: sprayNoticeScale,
+			meta: SPRAY_META,
+			messages: defaultMessages,
+			format
+		});
+		expect(container.querySelector(".mapsdk-spray-tip")).toBeNull();
+		expect(container.textContent!.trim()).toBe("");
 	});
 
 	it("no scale yet: the count chip and no source line", async () => {

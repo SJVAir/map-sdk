@@ -57,6 +57,16 @@ describe("summarize", () => {
 		]);
 	});
 
+	it("marks a chemical of concern if any of its notices says so", () => {
+		const plain = { ...DICHLORO, is_of_concern: false };
+		const notices = Array.from({ length: 7 }, (_, i) =>
+			sprayNotice(`n${i}`, { hours: i, chemicals: i === 5 ? [plain] : i === 6 ? [DICHLORO] : [] })
+		);
+		expect(summarize(notices, SPRAY_METHODS).rest!.chemicals).toEqual([
+			{ name: "1,3-Dichloropropene", concern: true }
+		]);
+	});
+
 	it("names a chemical by its CDPR name when it has no display name", () => {
 		const notices = Array.from({ length: 6 }, (_, i) =>
 			sprayNotice(`n${i}`, { hours: i, chemicals: i === 5 ? [SULFUR] : [] })
