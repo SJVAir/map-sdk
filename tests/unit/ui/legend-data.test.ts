@@ -112,6 +112,14 @@ describe("swatchOverBackground", () => {
 	});
 });
 
+describe("legendSection thresholds", () => {
+	const data = { pluginId: "p", title: "P", units: "", scale: smokeScale };
+	it("copies thresholds false; without it the key is absent", () => {
+		expect(legendSection({ ...data, thresholds: false }, format)!.thresholds).toBe(false);
+		expect("thresholds" in legendSection(data, format)!).toBe(false);
+	});
+});
+
 describe("legendSection swatch", () => {
 	const data = { pluginId: "p", title: "P", units: "", scale: smokeScale };
 	it("copies swatch outline; without it the key is absent", () => {

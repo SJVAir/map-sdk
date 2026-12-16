@@ -142,6 +142,8 @@ export type LegendData =
 			 * the legend shows each level as an outlined swatch in the level's color.
 			 */
 			swatch?: "outline";
+			/** `false`: a blocks legend omits each level's threshold text (`legendThresholds: false`). */
+			thresholds?: false;
 	  }
 	| {
 			pluginId: string;

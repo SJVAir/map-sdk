@@ -125,6 +125,7 @@
 					<LegendBar
 						bar={section.bar}
 						swatch={section.swatch}
+						thresholds={section.thresholds}
 						{background}
 						messages={map.messages}
 					/>

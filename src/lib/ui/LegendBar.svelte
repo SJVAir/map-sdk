@@ -6,12 +6,14 @@
 		bar: LegendBar;
 		/** `"outline"`: each level is an outlined swatch in its color, never the contiguous bar. */
 		swatch?: "outline";
+		/** `false`: blocks show their labels without the threshold text. */
+		thresholds?: false;
 		/** The page background as a color color2k can parse. */
 		background: string;
 		messages: MessageProvider;
 	}
 
-	let { bar, swatch, background, messages }: Props = $props();
+	let { bar, swatch, thresholds, background, messages }: Props = $props();
 
 	// An empty color (a level with none) gets a neutral swatch rather than nothing.
 	const NEUTRAL = "var(--muted-foreground)";
@@ -31,7 +33,10 @@
 							? block.color
 							: swatchOverBackground(block.color, block.opacity, background),
 					label: block.label,
-					threshold: block.tick ? messages("mapsdk_legend_threshold", { value: block.tick }) : ""
+					threshold:
+						block.tick && thresholds !== false
+							? messages("mapsdk_legend_threshold", { value: block.tick })
+							: ""
 				}))
 	);
 

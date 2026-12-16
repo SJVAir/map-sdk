@@ -31,6 +31,8 @@ export interface LegendSection {
 	unitsLine?: string;
 	/** Levels drawn as outlined swatches in the level's color (an outline-style layer). */
 	swatch?: "outline";
+	/** `false`: a blocks legend shows each level's label without its threshold text. */
+	thresholds?: false;
 	/** Host content at the section's foot, below "No data". */
 	note?: Snippet;
 }
@@ -120,14 +122,16 @@ export function legendSection(data: LegendData, format: FormatProvider): LegendS
 		...(data.noFigureLabel?.trim() && { noFigureLabel: data.noFigureLabel.trim() }),
 		...(data.unitsLine && { unitsLine: data.unitsLine }),
 		...(data.note && { note: data.note }),
-		...(data.swatch && { swatch: data.swatch })
+		...(data.swatch && { swatch: data.swatch }),
+		...(data.thresholds === false && { thresholds: false as const })
 	};
 }
 
 const sameRef = (a: LegendSection, b: LegendSection) =>
 	a.scaleRef!.dataset === b.scaleRef!.dataset &&
 	a.scaleRef!.entryType === b.scaleRef!.entryType &&
-	a.swatch === b.swatch;
+	a.swatch === b.swatch &&
+	a.thresholds === b.thresholds;
 
 /**
  * One section per shared scale reference, at its first member's place; the others close up. A
