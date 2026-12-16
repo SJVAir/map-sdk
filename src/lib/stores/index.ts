@@ -26,3 +26,14 @@ export {
 } from "./weather-stations-store.svelte.js";
 export { WEATHER_READINGS, type WeatherReading } from "../data/weather.js";
 export type { WeatherStationProperties } from "../data/types.js";
+export {
+	createSprayNoticesStore,
+	type SprayNoticesStore,
+	type SprayNoticesStoreOptions
+} from "./spray-notices-store.svelte.js";
+export type {
+	SprayNotice,
+	SprayNoticeGroupProperties,
+	SprayNoticeState,
+	SprayNoticesMeta
+} from "../data/spray-notices.js";
