@@ -492,6 +492,8 @@ describe("meta", () => {
 
 	it("maps the method labels and the explainer", async () => {
 		await store.init();
+		// The meta isn't awaited by init: let every queued promise settle.
+		await flush();
 
 		expect(store.meta).toEqual({
 			methods: {
@@ -512,7 +514,9 @@ describe("meta", () => {
 	it("has a null explainer without noi_meaning", async () => {
 		sdk.getPesticidesMeta.mockResolvedValue({ ...PESTICIDES_META, notes: {} });
 		await store.init();
+		await flush();
 
+		expect(store.meta?.methods.G).toBe("Ground");
 		expect(store.meta?.explainer).toBeNull();
 	});
 
@@ -520,6 +524,7 @@ describe("meta", () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		sdk.getPesticidesMeta.mockRejectedValueOnce(new Error("down"));
 		await store.init();
+		await flush();
 
 		expect(store.meta).toBeNull();
 		expect(store.status).toEqual({ state: "ready" });
@@ -533,6 +538,22 @@ describe("meta", () => {
 		await vi.advanceTimersByTimeAsync(SIX_HOURS);
 		await flush();
 		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
+	});
+
+	it("a malformed meta is logged, leaves meta null and is fetched again", async () => {
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getPesticidesMeta.mockResolvedValueOnce({});
+		await store.init();
+		await flush();
+
+		expect(store.status).toEqual({ state: "ready" });
+		expect(groups(store)).toHaveLength(1);
+		expect(store.meta).toBeNull();
+		expect(errors).toHaveBeenCalledTimes(1);
+
+		await vi.advanceTimersByTimeAsync(SIX_HOURS);
+		await flush();
+		expect(store.meta?.methods.G).toBe("Ground");
 	});
 
 	it("failed notices are unavailable even when the meta loads", async () => {

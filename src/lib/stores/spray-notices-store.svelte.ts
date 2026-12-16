@@ -362,21 +362,24 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 	}
 
 	/**
-	 * Fetches the meta when it isn't loaded and no request is in flight. A failure is logged and
-	 * forgotten, so the next load asks again. Fetched without a load's signal, since loads share it.
+	 * Fetches the meta when it isn't loaded and no request is in flight. A failure (or a meta that
+	 * can't be read) is logged and forgotten, so the next load asks again. Fetched without a load's signal, since loads share it.
 	 */
 	#loadMeta(): void {
 		if (this.#meta || this.#metaRequest) return;
-		this.#metaRequest = getPesticidesMeta().then(
-			(meta) => {
-				this.#metaRequest = null;
-				if (!this.#disposed) this.#meta = toMeta(meta);
-			},
-			(error: unknown) => {
-				this.#metaRequest = null;
-				if (!this.#disposed) console.error(error);
-			}
-		);
+		// toMeta runs inside the chain, so a malformed meta is caught like a failed request.
+		this.#metaRequest = getPesticidesMeta()
+			.then(toMeta)
+			.then(
+				(meta) => {
+					this.#metaRequest = null;
+					if (!this.#disposed) this.#meta = meta;
+				},
+				(error: unknown) => {
+					this.#metaRequest = null;
+					if (!this.#disposed) console.error(error);
+				}
+			);
 	}
 
 	#startRefreshing(): void {
