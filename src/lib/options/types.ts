@@ -29,6 +29,8 @@ export interface OptionCheckbox {
 	id: string;
 	label: string;
 	icon?: OptionIcon;
+	/** Explains the row; shown as its tooltip. */
+	help?: string;
 	/** Rows shown under it while it's on. */
 	children?: OptionRow[];
 }
