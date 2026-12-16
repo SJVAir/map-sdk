@@ -20,7 +20,10 @@ import { DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
 // `#recompute`), with one timer for the next change.
 
 export interface SprayNoticesStoreOptions {
-	/** How often the notices are fetched again, in milliseconds. Default 21 600 000 (6 hours). */
+	/**
+	 * How often the notices are fetched again, in milliseconds. Default 21 600 000 (6 hours); at
+	 * most 2 147 483 647 (the longest timer delay).
+	 */
 	refreshIntervalMs?: number;
 	/** The current time in milliseconds, which the notices' states follow. Default `Date.now`. */
 	now?: () => number;
@@ -202,7 +205,11 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 	#paused = false;
 
 	constructor(options: SprayNoticesStoreOptions) {
-		this.#refreshIntervalMs = options.refreshIntervalMs ?? DEFAULT_REFRESH_INTERVAL_MS;
+		// A longer delay would make `setInterval` fire at once, over and over.
+		this.#refreshIntervalMs = Math.min(
+			options.refreshIntervalMs ?? DEFAULT_REFRESH_INTERVAL_MS,
+			MAX_TIMER_DELAY_MS
+		);
 		this.#now = options.now ?? Date.now;
 		// eslint-disable-next-line @typescript-eslint/no-this-alias -- getters below read the store
 		const store = this;
@@ -343,26 +350,24 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 	}
 
 	/**
-	 * The live notices. The one place they are fetched; the meta is fetched alongside until it
-	 * loads. It rejects when the notices request fails (a 400 included); a failed meta only logs.
+	 * The live notices. The one place they are fetched. It also starts the meta request until the
+	 * meta loads, without waiting for it: the notices don't need it, and `meta` fills in when it
+	 * arrives. It rejects when the notices request fails (a 400 included).
 	 */
 	async #load(signal: AbortSignal): Promise<TimedNotice[]> {
 		this.#lastFetch = this.#now();
-		const [collection] = await Promise.all([
-			getActivePesticideNotices({ signal }),
-			untilAborted(this.#loadMeta(), signal)
-		]);
+		this.#loadMeta();
+		const collection = await getActivePesticideNotices({ signal });
 		return timedNotices(collection.features);
 	}
 
 	/**
-	 * Fetches the meta once it isn't loaded (and no request is in flight); a failure is forgotten,
-	 * so the next load asks again. Never rejects. Fetched without a load's signal, since loads
-	 * share it.
+	 * Fetches the meta when it isn't loaded and no request is in flight. A failure is logged and
+	 * forgotten, so the next load asks again. Fetched without a load's signal, since loads share it.
 	 */
-	#loadMeta(): Promise<void> {
-		if (this.#meta) return Promise.resolve();
-		this.#metaRequest ??= getPesticidesMeta().then(
+	#loadMeta(): void {
+		if (this.#meta || this.#metaRequest) return;
+		this.#metaRequest = getPesticidesMeta().then(
 			(meta) => {
 				this.#metaRequest = null;
 				if (!this.#disposed) this.#meta = toMeta(meta);
@@ -372,7 +377,6 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 				if (!this.#disposed) console.error(error);
 			}
 		);
-		return this.#metaRequest;
 	}
 
 	#startRefreshing(): void {

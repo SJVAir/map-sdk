@@ -222,6 +222,17 @@ describe("loading", () => {
 		]);
 	});
 
+	it("removes a notice whose window ends exactly now", async () => {
+		sdk.getActivePesticideNotices.mockResolvedValue(
+			collection(notice("kept"), notice("ended", { at: -4 * DAY }))
+		);
+		await store.init();
+
+		expect(groups(store)!.flatMap((group) => group.notices.map((entry) => entry.id))).toEqual([
+			"kept"
+		]);
+	});
+
 	it("zero notices is ready with an empty collection", async () => {
 		sdk.getActivePesticideNotices.mockResolvedValue(collection());
 		await store.init();
@@ -320,6 +331,19 @@ describe("refreshing", () => {
 		await flush();
 
 		expect(groups(store)!.map((group) => group.sectionId)).toEqual(["s-a", "s-b"]);
+	});
+
+	it("caps the refresh interval at the longest timer delay", async () => {
+		const intervals = vi.spyOn(globalThis, "setInterval");
+		sdk.getActivePesticideNotices.mockResolvedValue(collection(notice("a", { at: 100 * DAY })));
+		store = create({ refreshIntervalMs: 50 * DAY });
+		await store.init();
+
+		expect(intervals.mock.calls.map((call) => call[1])).toEqual([MAX_DELAY]);
+		await vi.advanceTimersByTimeAsync(MAX_DELAY - 1);
+		expect(fetches()).toBe(1);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(fetches()).toBe(2);
 	});
 
 	it("refetches on becoming visible after the interval, and not before", async () => {
@@ -452,6 +476,20 @@ describe("refreshing", () => {
 });
 
 describe("meta", () => {
+	it("does not hold back the notices while the meta is pending", async () => {
+		const meta = deferred<unknown>();
+		sdk.getPesticidesMeta.mockReturnValueOnce(meta.promise);
+		await store.init();
+
+		expect(store.status).toEqual({ state: "ready" });
+		expect(groups(store)).toHaveLength(1);
+		expect(store.meta).toBeNull();
+
+		meta.resolve(PESTICIDES_META);
+		await flush();
+		expect(store.meta?.methods.G).toBe("Ground");
+	});
+
 	it("maps the method labels and the explainer", async () => {
 		await store.init();
 
