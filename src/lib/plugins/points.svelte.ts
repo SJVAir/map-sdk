@@ -146,6 +146,14 @@ export interface PointsOptions<P extends MapFeatureProperties> {
 		beside?(props: P, scale: Scale | null): [number, number] | null;
 	};
 	/**
+	 * A number from a property in a small white pill (black text and edge) at each icon's
+	 * top-right, where the value is 2 or more (e.g. notices held by one badge); none below 2 or for
+	 * a muted feature. It overlaps like the icons, follows `zoomRange` and moves out with an
+	 * enlarged selected icon; clustered, only unclustered points get one (a host `cluster.layers`
+	 * shows the bubbles' own sums). Icon markers only; not with `count` or `label`.
+	 */
+	countChip?: { property: string };
+	/**
 	 * Turns each icon by a numeric property plus `offset` degrees (0 where it isn't a number),
 	 * aligned to the map. Icon markers only.
 	 */
@@ -201,6 +209,27 @@ const IMAGE_RATIO = 2;
 /** The icon scale of a selected feature with `selectedStyle: "enlarge"`. */
 const ENLARGE = 1.3;
 const DEFAULT_RADIUS = 6;
+/** The count chip: fixed colours, legible over any badge. */
+const CHIP_FILL = "#ffffff";
+const CHIP_INK = "#000000";
+const CHIP_TEXT_SIZE = 10;
+const CHIP_HEIGHT = 14;
+/** Pill images exist for 1 to this many digits; longer numbers take the widest. */
+const CHIP_MAX_DIGITS = 4;
+/** The chip's centre sits this fraction of `icon.size` right of and above the icon's centre. */
+const CHIP_OFFSET = 0.4;
+/** A pill `digits` wide, drawn at `IMAGE_RATIO`. */
+function chipWidth(digits: number): number {
+	return Math.max(CHIP_HEIGHT, 6 * digits + 8);
+}
+function chipSvg(digits: number): string {
+	const w = chipWidth(digits) * IMAGE_RATIO;
+	const h = CHIP_HEIGHT * IMAGE_RATIO;
+	const edge = IMAGE_RATIO;
+	return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
+    <rect x="${edge / 2}" y="${edge / 2}" width="${w - edge}" height="${h - edge}" rx="${(h - edge) / 2}" fill="${CHIP_FILL}" stroke="${CHIP_INK}" stroke-width="${edge}"/>
+  </svg>`;
+}
 const UNCLUSTERED: FilterSpecification = ["!", ["has", "point_count"]];
 /** A count property, 1 where a feature has none (a marker with no count is one). */
 const countOf = (property: string): ExpressionSpecification => [
@@ -228,7 +257,12 @@ function rotateLayout(rotate: { property: string; offset?: number }) {
  * highlight ring and check mark over selected features.
  */
 export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOptions<P>): MapPlugin {
-	const { id: pluginId, source, layerLabel, icon, cluster } = options;
+	const { id: pluginId, source, layerLabel, icon, cluster, countChip } = options;
+	if (countChip && options.count) {
+		throw new Error("map-sdk: countChip and count both number markers");
+	}
+	if (countChip && options.label) throw new Error("map-sdk: countChip and label both draw text");
+	if (countChip && !icon) throw new Error("map-sdk: countChip needs icon markers");
 	if (options.count && icon) throw new Error("map-sdk: count needs circle markers");
 	if (options.rotate && !icon) throw new Error("map-sdk: rotate needs icon markers");
 	if (options.label && options.count) throw new Error("map-sdk: label and count both draw text");
@@ -394,6 +428,8 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 		let layers: string[] = [];
 		/** The subset of `layers` that draw the points themselves. */
 		let pointLayerIds: string[] = [];
+		/** The subset of `layers` that draw count chips. */
+		let chipLayerIds: string[] = [];
 		const interactiveLayers = new Set<string>();
 		const clusterLayerIds = new Set<string>();
 		const images = new Set<string>();
@@ -414,10 +450,10 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			? icon.size
 			: (countProp ? COUNT_RADIUS : (options.circle?.radius ?? DEFAULT_RADIUS)) * 2;
 
-		function loadImage(local: string, svg: string, size: number): void {
+		function loadImage(local: string, svg: string, size: number, height = size): void {
 			if (images.has(local) || typeof Image === "undefined") return;
 			images.add(local);
-			const image = new Image(size * IMAGE_RATIO, size * IMAGE_RATIO);
+			const image = new Image(size * IMAGE_RATIO, height * IMAGE_RATIO);
 			image.onload = () => {
 				if (!dead) ctx.addImage(local, image);
 			};
@@ -528,6 +564,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			}
 			layers = [];
 			pointLayerIds = [];
+			chipLayerIds = [];
 			built = null;
 		}
 
@@ -620,6 +657,48 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			};
 		}
 
+		/** The chip's `icon-offset` (image pixels) and `text-offset` (ems), times `factor`. */
+		function chipOffsets(factor: number): { icon: [number, number]; text: [number, number] } {
+			const px = (icon?.size ?? 0) * CHIP_OFFSET;
+			const iconPx = px * IMAGE_RATIO;
+			const em = px / CHIP_TEXT_SIZE;
+			return { icon: [iconPx * factor, -iconPx * factor], text: [em * factor, -em * factor] };
+		}
+
+		/** The `countChip` pill and number; never interactive (the icon takes the hit). */
+		function chipLayer(property: string, sourceId: string): LayerSpecWithoutId {
+			const sortKey = options.sortKey ? ["get", SORT_KEY_PROP] : undefined;
+			const count = countOf(property);
+			const offsets = chipOffsets(1);
+			const filter: unknown[] = ["all", [">=", count, 2]];
+			if (cluster) filter.push(UNCLUSTERED);
+			if (icon?.muted) filter.push(["!=", ["get", MUTED_PROP], true]);
+			return {
+				type: "symbol",
+				source: sourceId,
+				filter: filter as FilterSpecification,
+				layout: {
+					"icon-image": [
+						"concat",
+						ctx.id("chip:"),
+						["to-string", ["min", ["length", ["to-string", count]], CHIP_MAX_DIGITS]]
+					],
+					"icon-size": 1 / IMAGE_RATIO,
+					"icon-offset": offsets.icon,
+					"icon-allow-overlap": true,
+					"icon-ignore-placement": true,
+					"text-field": ["to-string", count],
+					"text-font": LABEL_FONT,
+					"text-size": CHIP_TEXT_SIZE,
+					"text-offset": offsets.text,
+					"text-allow-overlap": true,
+					"text-ignore-placement": true,
+					...(sortKey ? { "symbol-sort-key": sortKey as ExpressionSpecification } : {})
+				},
+				paint: { "text-color": CHIP_INK }
+			};
+		}
+
 		function overlayLayer(sourceId: string): LayerSpecWithoutId {
 			const sortKey = options.sortKey ? ["get", SORT_KEY_PROP] : undefined;
 			return {
@@ -706,6 +785,19 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 					);
 				}
 			}
+			if (countChip) {
+				const chipIds: string[] = [];
+				for (const group of groups) {
+					chipIds.push(
+						ctx.addLayer(
+							layerLocal("chip", group),
+							zoomed(chipLayer(countChip.property, sources.get(group)!))
+						)
+					);
+				}
+				layers.push(...chipIds);
+				chipLayerIds = chipIds;
+			}
 			pointLayerIds = pointIds;
 			if (!enlarge) {
 				for (const group of groups) {
@@ -757,6 +849,20 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 							1 / IMAGE_RATIO
 						];
 			for (const layerId of pointLayerIds) gl.setLayoutProperty(layerId, "icon-size", size);
+			if (chipLayerIds.length === 0) return;
+			// The chips stay at the corner of an enlarged icon.
+			const normal = chipOffsets(1);
+			const large = chipOffsets(ENLARGE);
+			const picked = ["in", ["get", "refKey"], ["literal", [...keys]]];
+			for (const name of ["icon", "text"] as const) {
+				const offset =
+					keys.size === 0
+						? normal[name]
+						: ["case", picked, ["literal", large[name]], ["literal", normal[name]]];
+				for (const layerId of chipLayerIds) {
+					gl.setLayoutProperty(layerId, `${name}-offset`, offset);
+				}
+			}
 		}
 
 		function render(reactive: FeatureCollection<Geometry, P> | null, scale: Resolved | null): void {
@@ -820,6 +926,12 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 				}
 			}
 			applySelection(untrack(() => ctx.selectedKeys));
+		}
+
+		if (countChip) {
+			for (let digits = 1; digits <= CHIP_MAX_DIGITS; digits++) {
+				loadImage(`chip:${digits}`, chipSvg(digits), chipWidth(digits), CHIP_HEIGHT);
+			}
 		}
 
 		if (!enlarge) {
