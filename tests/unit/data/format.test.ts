@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultFormat } from "../../../src/lib/data/format.js";
+import {
+	createDefaultFormat,
+	shortDateOf,
+	shortDateTimeOf,
+	type FormatProvider
+} from "../../../src/lib/data/format.js";
 
 describe("default format", () => {
 	const format = createDefaultFormat("America/Los_Angeles");
@@ -58,6 +63,30 @@ describe("default format", () => {
 
 		it("defaults now to the current time", () => {
 			expect(format.relativeTime(new Date(Date.now() - 3 * 60_000))).toBe("3 minutes ago");
+		});
+	});
+
+	describe("short dates", () => {
+		it("formats a short date and time in Pacific time", () => {
+			expect(format.shortDateTime!("2026-12-14T15:30:00Z")).toBe("Mon Dec 14, 7:30 am");
+			expect(format.shortDateTime!("2026-07-01T07:05:00Z")).toBe("Wed Jul 1, 12:05 am");
+		});
+
+		it("formats a short date in Pacific time", () => {
+			expect(format.shortDate!("2026-12-13T15:00:00Z")).toBe("Dec 13");
+			expect(format.shortDate!(new Date("2026-12-14T07:00:00Z"))).toBe("Dec 13");
+		});
+
+		it("falls back to dateTime when a host provides no short formats", () => {
+			const host: FormatProvider = { ...format, shortDateTime: undefined, shortDate: undefined };
+			const value = "2026-12-14T15:30:00Z";
+			expect(shortDateTimeOf(host, value)).toBe(format.dateTime(value));
+			expect(shortDateOf(host, value)).toBe(format.dateTime(value));
+		});
+
+		it("uses the provider's own short formats when present", () => {
+			expect(shortDateTimeOf(format, "2026-12-14T15:30:00Z")).toBe("Mon Dec 14, 7:30 am");
+			expect(shortDateOf(format, "2026-12-13T15:00:00Z")).toBe("Dec 13");
 		});
 	});
 });
