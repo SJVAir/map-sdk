@@ -28,8 +28,18 @@ const EXPLAINER = SPRAY_META.explainer!.summary;
 
 const text = (root: Element) => root.textContent!.replace(/\s+/g, " ").trim();
 
-function show(group: SprayNoticeGroupProperties, scale: Scale | null = sprayNoticeScale) {
-	render(SprayNoticeTooltip, { group, scale, meta: SPRAY_META, messages: defaultMessages, format });
+function show(
+	group: SprayNoticeGroupProperties,
+	scale: Scale | null = sprayNoticeScale,
+	formatter = format
+) {
+	render(SprayNoticeTooltip, {
+		group,
+		scale,
+		meta: SPRAY_META,
+		messages: defaultMessages,
+		format: formatter
+	});
 	return [...document.querySelectorAll<HTMLElement>(".mapsdk-spray-tip")].at(-1)!;
 }
 
@@ -102,6 +112,16 @@ describe("SprayNoticeTooltip", () => {
 		expect(all).not.toContain("+");
 		expect(all).toContain(SOURCE);
 		expect(all).toContain("plan, not proof");
+	});
+
+	it("off a Pacific device, times say PT in both forms", async () => {
+		const eastern = createDefaultFormat("America/New_York");
+		const one = show(sprayGroup([sprayNotice("n1")]), sprayNoticeScale, eastern);
+		expect(text(one)).toContain("Scheduled Mon Dec 14, 7:30 am PT");
+		expect(text(one)).toContain("May begin through Fri Dec 18, 7:30 am PT");
+		const several = show(sprayGroup(many(2)), sprayNoticeScale, eastern);
+		expect(text(rows(several)[0].firstElementChild!)).toBe("Mon Dec 14, 7:30 am PT Window open");
+		expect(text(rows(several)[1].firstElementChild!)).toBe("Mon Dec 14, 7:30 pm PT Window open");
 	});
 
 	it("a row's of concern is for screen readers only, beside the glyph", async () => {
@@ -184,13 +204,21 @@ describe("SprayNoticeTooltip", () => {
 		expect(root.querySelector(".mapsdk-spray-swatch")).toHaveClass("neutral");
 	});
 
-	it("stays short: one notice at most 300px, thirteen at most 405px (20rem wide)", async () => {
+	it("stays short: five rows at most, one summary line, nothing scrolls", async () => {
+		// The structure keeps the card short; the heights are ceilings with room for a line or two
+		// of wrap, since they depend on the machine's system-ui font (measured 277px and 403px in
+		// Chromium on Linux at the phone-sized 20rem). A tight bound would fail on another font.
 		const one = show(sprayGroup([sprayNotice("n1")]));
-		expect(one.getBoundingClientRect().height).toBeLessThanOrEqual(300);
+		expect(one.scrollHeight).toBeLessThanOrEqual(one.clientHeight);
+		expect(one.getBoundingClientRect().height).toBeLessThanOrEqual(340);
 		const crowded = show(sprayGroup(many(13)));
-		// 360px needs a 24rem card (measured 355px); at the phone-sized 20rem, five two-line rows,
-		// the summary and the whole explainer measure 403px.
-		expect(crowded.getBoundingClientRect().height).toBeLessThanOrEqual(405);
+		expect(rows(crowded)).toHaveLength(5);
+		expect(crowded.querySelectorAll(".mapsdk-spray-rest")).toHaveLength(1);
+		for (const box of [crowded, ...crowded.querySelectorAll<HTMLElement>("*")]) {
+			expect(getComputedStyle(box).overflowY).not.toMatch(/auto|scroll/);
+		}
+		expect(crowded.scrollHeight).toBeLessThanOrEqual(crowded.clientHeight);
+		expect(crowded.getBoundingClientRect().height).toBeLessThanOrEqual(460);
 	});
 
 	it("has no axe violations", async () => {

@@ -185,7 +185,7 @@
 				{#each summary.rows as notice (notice.id)}
 					<li class="mapsdk-spray-row">
 						<span class="mapsdk-spray-row-head">
-							<strong>{shortDateTimeOf(format, notice.scheduled_application)}</strong>
+							<strong>{when(notice.scheduled_application)}</strong>
 							<span class="mapsdk-spray-tag text-xs" class:open={notice.state === "open"}
 								>{tag(notice)}</span
 							>
