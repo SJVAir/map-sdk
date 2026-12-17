@@ -30,4 +30,13 @@ describe("message catalog", () => {
 		expect(defaultMessages("mapsdk_list_row_no_value", {})).toBe("{name}, no reading");
 		expect(defaultMessages("mapsdk_list_row_no_value")).toBe("{name}, no reading");
 	});
+
+	it("names the toolbar's map style and the cluster types", () => {
+		expect(defaultMessages("mapsdk_options_basemap")).toBe("Map Style");
+		expect(defaultMessages("mapsdk_options_clusters_monitors")).toBe("Monitors");
+		expect(defaultMessages("mapsdk_options_clusters_spray_notices")).toBe("Pesticide Sprays");
+		expect(defaultMessages("mapsdk_options_group_toggle", { label: "Marker Clusters" })).toBe(
+			"Marker Clusters choices"
+		);
+	});
 });

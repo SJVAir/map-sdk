@@ -730,7 +730,7 @@ test("toolbar: a basemap goes to its default variant, and Theme lists its varian
 }) => {
 	const map = todayMap(page);
 	await optionsTrigger(page, "Settings").click();
-	await map.getByRole("combobox", { name: "Basemap" }).selectOption({ label: "Outdoor" });
+	await map.getByRole("combobox", { name: "Map Style" }).selectOption({ label: "Outdoor" });
 	await expect
 		.poll(() =>
 			page.evaluate(

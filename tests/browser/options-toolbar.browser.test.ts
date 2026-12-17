@@ -596,7 +596,7 @@ describe("OptionsToolbar, basemap rows", () => {
 	}
 
 	const shownBasemap = () =>
-		(page.getByRole("combobox", { name: "Basemap" }).element() as HTMLSelectElement).value;
+		(page.getByRole("combobox", { name: "Map Style" }).element() as HTMLSelectElement).value;
 
 	it("a failed style sends no change, and the rows show what the map fell back to", async () => {
 		const { map, gl, state } = await basemapSetup();

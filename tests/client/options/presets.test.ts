@@ -44,7 +44,7 @@ describe("basemapOptions", () => {
 		expect(key).toBe("basemap");
 		expect(defaults).toEqual({ basemap: "streets-v4" });
 		const s = select(rows)!;
-		expect(s.label).toBe("Basemap");
+		expect(s.label).toBe("Map Style");
 		expect(s.id).toBe("basemap");
 		expect(s.choices).toEqual([
 			{ value: "outdoor-v4", label: "Outdoor", matches: ["outdoor-v4-dark"] },
