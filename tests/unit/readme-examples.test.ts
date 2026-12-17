@@ -21,6 +21,8 @@ import {
 	schoolsPlugin,
 	shapesLens,
 	shapesPlugin,
+	sprayNoticesOptions,
+	sprayNoticesPlugin,
 	weatherStationsOptions,
 	weatherStationsPlugin,
 	withCrosshair
@@ -38,6 +40,7 @@ import type {
 import {
 	decodeRef,
 	NO_LEVEL,
+	SPRAY_NOTICES_SCALE,
 	staticSource,
 	WEATHER_DATASET,
 	weatherEntryType,
@@ -53,6 +56,7 @@ import {
 	createHmsFireStore,
 	createHmsSmokeStore,
 	createMonitorsStore,
+	createSprayNoticesStore,
 	createWeatherStationsStore
 } from "../../src/lib/stores/index.js";
 import type { FeatureCollection, Point } from "geojson";
@@ -612,6 +616,38 @@ describe("README examples", () => {
 			entryType: "windspeed"
 		});
 		weather.dispose();
+		map.destroy();
+	});
+
+	it("spray notices: the store, the plugin and the toolbar row", () => {
+		const map = createMap({ config: { maptilerKey: "your-maptiler-key" } });
+		const notices = createSprayNoticesStore();
+		// On the row's first turn-on: await notices.init();
+		map.addPlugin(
+			monitorsPlugin({ source: createMonitorsStore().dataSource, layerLabel: "Monitors" })
+		);
+		const plugin = sprayNoticesPlugin({
+			source: notices.dataSource,
+			meta: () => notices.meta,
+			layerLabel: map.messages("mapsdk_spray_notices_row"),
+			cluster: true
+		});
+		map.addPlugin(plugin, { before: "monitors" });
+		expect(plugin.id).toBe("spray-notices");
+		expect(map.plugins.map((p) => p.id)).toEqual(["spray-notices", "monitors"]);
+		const { row, defaults } = sprayNoticesOptions(map);
+		expect(row).toMatchObject({ kind: "checkbox", id: "sprayNotices", label: "Pesticide Sprays" });
+		expect(defaults).toEqual({ sprayNotices: false });
+		expect(notices.dataSource.scale).toBe(SPRAY_NOTICES_SCALE);
+		expect(SPRAY_NOTICES_SCALE).toEqual({
+			dataset: "pesticide-notices",
+			entryType: "spray-notice"
+		});
+		// Off: pause the refresh and remove the plugin; back on: resume it.
+		notices.pauseAutoUpdate();
+		map.removePlugin(plugin.id);
+		notices.resumeAutoUpdate();
+		notices.dispose();
 		map.destroy();
 	});
 

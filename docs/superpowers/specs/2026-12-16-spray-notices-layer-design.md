@@ -213,14 +213,15 @@ couldn't be loaded." when unavailable (kept on an unavailable status, as `hostLe
 ## Toolbar row (`sprayNoticesOptions`, `src/lib/options/`)
 
 ```ts
-sprayNoticesOptions({ key?: "sprayNotices", icons?: { row?: OptionIcon }, help?: string })
+sprayNoticesOptions(map: MapContext, { key?: "sprayNotices", icons?: { row?: OptionIcon } })
   => { row: OptionCheckbox; defaults: OptionValues }   // defaults: { sprayNotices: false }
 ```
 
-A plain checkbox, label "Pesticide Sprays" (`mapsdk_spray_notices_row`), help text the
-explainer's `summary`, which the host passes from the store's `meta` (else none). It takes no
-`MapContext`: nothing in it comes from the metadata provider (plan). The host supplies
-the icon (monitor-map: Lucide `PaintGun`).
+A plain checkbox, label "Pesticide Sprays" (`mapsdk_spray_notices_row`), read through
+`map.messages` so a host's own message provider applies, and no help text: `OptionCheckbox` has
+no help affordance, and adding one would change the shared toolbar; the explainer is in the legend
+and the card (decided while building, 2026-12-16). The host supplies the icon (monitor-map: Lucide
+`PaintGun`).
 
 ## Constraints
 
@@ -257,6 +258,8 @@ exports. Then monitor-map 5.3.0 pins it. Each release needs the user's yes.
 - Refresh follows a fixed 6-hour interval, not the server's import time. Revisit if users want
   new notices the same morning; it needs the server to say when it last imported.
 - The dashboard's own notice layer could use this preset (map-sdk's side: noted in the README).
+- The count chip sits under the "ring" selection's check badge (spray notices aren't selectable).
+- A chip can draw over an overlapping badge (chips are one layer above all icons).
 
 ## Left to the builder
 

@@ -92,7 +92,11 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `SpatialSelection`, `FireFeatureProperties`), `Scale` helpers (`levelFor`, `NO_LEVEL`), refs,
   selection rules, `staticSource`, `WEATHER_DATASET` and `weatherEntryType`, and the three
   providers (`metadata` (optional `datasetNote(ref)`), `messages`, `format`) with defaults
-  (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific).
+  (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific; the optional
+  `shortDateTime`/`shortDate` give "Mon Dec 14, 7:30 am"/"Dec 13", read through `shortDateTimeOf`/
+  `shortDateOf`, which fall back to `dateTime` for a host's provider without them), and
+  `spray-notices.ts` (`SPRAY_NOTICES_SCALE`, the notice and group types; the default
+  `MetadataProvider` reads the `pesticide-notices` scale from a memoized `getPesticidesMeta`).
   `messages/en.json` holds every `mapsdk_*` UI string.
 - **Stores** (`src/lib/stores/`, entry `./stores`): `createMonitorsStore()` (live monitors list and
   readings with polling, `meta`), `createHmsSmokeStore`, `createHmsFireStore`, and
@@ -101,7 +105,14 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `setReading`, which blanks the markers and refetches; stations from `getMonitors` with
   `dataset: "weather"`, the monitor types from the dataset catalog, values from the bulk daily open
   summaries; `temperature_f`/`dew_point_f` keys; an empty or failed first load is `unavailable`,
-  reason `weather-data`). A store disposed while loading is `unavailable`, reason `disposed`
+  reason `weather-data`), and `createSprayNoticesStore` (`spray-notices-store.svelte.ts`: the
+  weather store's init/pause/resume/abort rules; `getActivePesticideNotices()` with no params and
+  `getPesticidesMeta()` (never holds back the notices; `meta` is method labels and the explainer),
+  refetched every 6 h (`refreshIntervalMs`, capped at the longest timer) and on a return to the tab
+  past it; grouped one feature per `section_id` (else `notice:<id>`), `name` left empty for the
+  preset; each notice's `state` "upcoming"/"open" by the clock with one timer for the next change,
+  expired notices and empty groups dropped; a failed load is `unavailable`, reason
+  `spray-notices`, a failed refresh keeps the notices). A store disposed while loading is `unavailable`, reason `disposed`
   (`abort.ts`'s `DISPOSED`); a loaded one keeps its status. Each exposes a
   `dataSource`. `cleanFires` is exported from here.
 - **Plugins** (`src/lib/plugins/`): the general `pointsPlugin` (icons, clusters; `selectedStyle`,
@@ -109,7 +120,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   level, `truncateValues` to cut values off instead of rounding, `marksPlaces` for `drawnAt`,
   answers per point refreshed at the map's `idle`; `tooltipOnTouch`; `label` (a number on each
   marker, `beside(props, scale)` for an offset) and `rotate` (icon angle from a property);
-  `icon.category(props, scale)`; `count` numbers circle
+  `icon.category(props, scale)`; `countChip` (opt-in: a white pill with a black count and edge at
+  an icon's top-right where the count is 2 or more, in its own layer above all the icons, never
+  interactive, under the "ring" selection's check badge); `count` numbers circle
   markers and sums them in clusters as `mapsdk:count`; the number is black or white by the
   level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`)) and
   `shapesPlugin` (`zoomRange` from `zoom-range.svelte.ts`, shared with points; out of range it
@@ -152,7 +165,12 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   one row per badge, labels from `locationTypeLabel`, never selectable, `marksPlaces`), and
   `weatherStationsPlugin` (`weather-stations.svelte.ts`: arrows for wind with `wind-direction.ts`,
   value text markers, `WeatherStationTooltip`, inactive stations in `MONITOR_INACTIVE_COLOR`, the
-  siting note from `datasetNote`, a legend note and an unavailable message), and `groupFires`,
+  siting note from `datasetNote`, a legend note and an unavailable message), `sprayNoticesPlugin`
+  (`spray-notices.svelte.ts`: the store's source wrapped to name each section through the map's
+  messages, `spray-icons.ts`'s pink badges with Lucide's `paint-gun` path (ISC) and bubbles that
+  sum `notices`, `countChip` on `count`, `SprayNoticeTooltip` (up to 5 rows, then
+  `spray-summary.ts`'s line) and `SprayNoticeClusterTooltip`, a `symbols` legend with `unitsLine`
+  and the explainer as `note`, never selectable, `tooltipOnTouch`), and `groupFires`,
   with the monitor, cluster (its "within a X mi² area" line from `cluster-area.ts`'s
   convex hull), collocation (`CollocationTooltip`), and fire (`FireTooltip`, the reading box)
   tooltips. Smoke takes no hover. Presets never fetch.
@@ -169,7 +187,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   of the bar (a definite width; its empty part passes the pointer). Wide vs narrow comes from `MapView`'s `MapLayout` context
   (`view/map-layout.ts`, 48rem of the map's box); without one it's wide. The host owns the values;
   setting them never fires `onchange`; read-only is `aria-disabled`. Presets: `presets.ts`
-  (`basemapOptions`, `settingsGroup`, `hmsOptions`, `schoolsOptions`) and
+  (`basemapOptions`, `settingsGroup`, `hmsOptions`, `schoolsOptions`),
+  `spray-notices-options.ts` (`sprayNoticesOptions(map, { key?, icons? })`: a plain checkbox
+  labelled through `map.messages`, no help text) and
   `monitors-options.svelte.ts` (`monitorsOptions(map)`: Pollutant and Monitors from the
   `MetadataProvider`'s optional `monitorGroups`/`monitorTypeGroup`/`monitorTypeReports`/
   `entryTypeHelp`, into per-map `$state`) and `weather-stations-options.svelte.ts`
@@ -222,7 +242,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   them doesn't follow the theme). And (2026-11-12) the school markers: `--school-marker` `#5a6b7b`
   and `--child-care-marker` `#15747c`, fixed fallbacks too, with the badges' white outline and
   glyph and the bubbles' white count. And (2026-12-14) inactive weather stations use the inactive
-  monitors' `#969696` (`MONITOR_INACTIVE_COLOR`).
+  monitors' `#969696` (`MONITOR_INACTIVE_COLOR`). And (2026-12-16) the spray notice badges' white
+  outline and glyph, and `pointsPlugin`'s count chip: `#ffffff` with `#000000` text and edge.
 - No hardcoded labels, units, breakpoints, colors, or scales: they come from a `Scale` or the
   metadata provider. Every UI string is a `mapsdk_*` message key in `en.json`; no concatenated
   sentences. Dates and times are formatted in America/Los_Angeles through the `format` provider.
