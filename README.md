@@ -838,7 +838,8 @@ hasInside?, collocation?, none?, icons?, keys?, cluster? })`: monitor-map's Poll
   twice throws. You pass each key to
   its layer: `monitorsPlugin`'s `clustered`, `sprayNoticesPlugin`'s `cluster`, your own.
 - `carryClustered(values, settings, key?)`: values saved before you passed `types` hold one
-  boolean at the clusters key (read from `settings`, so a custom `clusters.key` needs no `key`);
+  boolean at the clusters key (`settingsGroup`'s own Marker Clusters row, found in `settings`
+  even among your other groups, so a custom `clusters.key` needs no `key`);
   this sets every type's key in `settings.defaults` to it (keeping a type's own saved value) and
   drops the old key. Call it on saved values before checking them
   against the defaults; values without the old key come back unchanged.
@@ -1335,6 +1336,14 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.5.1
+
+- **`carryClustered` finds the right clusters key.** Given a toolbar's whole preset, it could take
+  another `group` row whose children are on `` `${id}:…` `` keys (an EV Chargers group over
+  `ev:lvl2`/`ev:lvl3`) for Marker Clusters, so a saved `clustered` was not carried. It now reads
+  only the row `settingsGroup` made, wherever it sits; without one, the key is `"clustered"`.
+  Nothing else changed.
 
 ### 1.5.0
 

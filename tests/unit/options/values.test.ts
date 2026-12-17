@@ -182,25 +182,31 @@ describe("carryClustered", () => {
 		expect(carryClustered(single, { groups: [], defaults: { clustered: true } })).toBe(single);
 	});
 
-	it("finds a custom clusters key in the preset", () => {
-		const custom = {
+	it("never takes a host's own group row for the clusters row", () => {
+		const ev = {
 			groups: [
 				{
-					id: "settings",
-					label: "Settings",
+					id: "layers",
+					label: "Layers",
 					rows: [
 						{
 							kind: "group" as const,
-							id: "mc",
-							label: "Marker Clusters",
-							children: [{ kind: "checkbox" as const, id: "mc:monitors", label: "Monitors" }]
+							id: "ev",
+							label: "EV Chargers",
+							children: [
+								{ kind: "checkbox" as const, id: "ev:lvl2", label: "Level 2" },
+								{ kind: "checkbox" as const, id: "ev:lvl3", label: "Level 3" }
+							]
 						}
 					]
 				}
 			],
-			defaults: { "mc:monitors": true }
+			defaults: { "ev:lvl2": false, "ev:lvl3": false, "clustered:monitors": true }
 		};
-		expect(carryClustered({ mc: false }, custom)).toEqual({ "mc:monitors": false });
+		expect(carryClustered({ ev: true, clustered: false }, ev)).toEqual({
+			ev: true,
+			"clustered:monitors": false
+		});
 	});
 
 	it("reads another clusters key", () => {

@@ -7,7 +7,8 @@ import {
 	schoolsOptions,
 	settingsGroup
 } from "../../../src/lib/options/presets.js";
-import type { OptionRow } from "../../../src/lib/options/types.js";
+import type { OptionRow, OptionsPreset } from "../../../src/lib/options/types.js";
+import { carryClustered } from "../../../src/lib/options/values.js";
 
 const url = (id: string) => `https://tiles.test/maps/${id}/style.json`;
 const style = (id: string, basemap: string, name: string, isDefault = false) => ({
@@ -197,6 +198,54 @@ describe("settingsGroup", () => {
 		const { groups, defaults } = settingsGroup(mapWith(), { clusters: false, reset: false });
 		expect(groups[0].rows.map((r) => r.kind)).toEqual(["select", "radio"]);
 		expect(defaults).toEqual({ basemap: "streets-v4" });
+	});
+});
+
+describe("carryClustered with settingsGroup", () => {
+	const evGroup: OptionsPreset = {
+		groups: [
+			{
+				id: "layers",
+				label: "Layers",
+				rows: [
+					{
+						kind: "group",
+						id: "ev",
+						label: "EV Chargers",
+						children: [
+							{ kind: "checkbox", id: "ev:lvl2", label: "Level 2" },
+							{ kind: "checkbox", id: "ev:lvl3", label: "Level 3" }
+						]
+					}
+				]
+			}
+		],
+		defaults: { "ev:lvl2": false, "ev:lvl3": false }
+	};
+	const toolbar = (settings: OptionsPreset): OptionsPreset => ({
+		groups: [...evGroup.groups, ...settings.groups],
+		defaults: { ...evGroup.defaults, ...settings.defaults }
+	});
+	const types = [{ id: "monitors" as const }, { id: "sprayNotices" as const }];
+
+	it("finds the Marker Clusters row behind a host group shaped like it", () => {
+		const settings = settingsGroup(mapWith(), { clusters: { types } });
+		expect(carryClustered({ clustered: false, "ev:lvl2": true }, toolbar(settings))).toEqual({
+			"clustered:monitors": false,
+			"clustered:sprayNotices": false,
+			"ev:lvl2": true
+		});
+	});
+
+	it("finds a custom clusters key, and a row the host copied", () => {
+		const settings = settingsGroup(mapWith(), { clusters: { key: "mc", types } });
+		const copied: OptionsPreset = {
+			...settings,
+			groups: settings.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r })) }))
+		};
+		const carried = { "mc:monitors": false, "mc:sprayNotices": false };
+		expect(carryClustered({ mc: false }, toolbar(settings))).toEqual(carried);
+		expect(carryClustered({ mc: false }, toolbar(copied))).toEqual(carried);
 	});
 });
 

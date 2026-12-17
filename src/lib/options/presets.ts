@@ -1,6 +1,7 @@
 import type { BasemapStyle } from "../core/basemap.svelte.js";
 import type { MapContext } from "../core/create-map.svelte.js";
 import type { MessageKey } from "../data/messages.js";
+import { CLUSTERS_ROW } from "./values.js";
 import type {
 	OptionCheckbox,
 	OptionIcon,
@@ -137,7 +138,8 @@ export function settingsGroup(map: MapContext, options: SettingsGroupOptions = {
 				defaults[child.id] = true;
 				return child;
 			});
-			sections.push([{ kind: "group", id: key, label, ...(icon && { icon }), children }]);
+			const row: OptionRow = { kind: "group", id: key, label, ...(icon && { icon }), children };
+			sections.push([Object.assign(row, { [CLUSTERS_ROW]: true })]);
 		} else {
 			const row: OptionCheckbox = { kind: "checkbox", id: key, label };
 			if (icon) row.icon = icon;

@@ -1,5 +1,11 @@
 import type { OptionChoice, OptionRow, OptionsPreset, OptionValues } from "./types.js";
 
+/**
+ * Marks settingsGroup's Marker Clusters group row, so carryClustered finds that row and never a
+ * host's own group shaped like it. A symbol key: `{ ...row }` keeps it; it isn't public.
+ */
+export const CLUSTERS_ROW: unique symbol = Symbol("mapsdk:clusters-row");
+
 type GroupRow = Extract<OptionRow, { kind: "group" }>;
 
 export type GroupStatus = "checked" | "unchecked" | "indeterminate" | "empty";
@@ -74,8 +80,8 @@ export function choiceRuns(
 /**
  * Saved values from before per-type Marker Clusters: a boolean at the clusters key becomes each
  * of the settings preset's `${key}:<type>` keys (a type's own saved value is kept), and the key is
- * dropped. The key is the preset's Marker Clusters group id (`clusters.key`, default
- * `"clustered"`); pass `key` to override it. Values without one, or a preset without per-type
+ * dropped. The key is the id of the Marker Clusters group that settingsGroup made (`clusters.key`),
+ * found wherever it sits among the host's groups, else `"clustered"`; pass `key` to override it. Values without one, or a preset without per-type
  * keys, come back as they were. Call it on saved values before checking them against the defaults.
  */
 export function carryClustered(
@@ -92,17 +98,11 @@ export function carryClustered(
 	return next;
 }
 
-/** The id of a group row whose children are all on `${id}:…` keys: settingsGroup's clusters. */
+/** The id of settingsGroup's Marker Clusters group row, marked with `CLUSTERS_ROW`. */
 function clustersKeyOf(settings: OptionsPreset): string | undefined {
 	for (const group of settings.groups) {
 		for (const row of group.rows) {
-			if (
-				row.kind === "group" &&
-				row.children.length > 0 &&
-				row.children.every((child) => child.id.startsWith(`${row.id}:`))
-			) {
-				return row.id;
-			}
+			if (row.kind === "group" && (row as { [CLUSTERS_ROW]?: true })[CLUSTERS_ROW]) return row.id;
 		}
 	}
 	return undefined;
