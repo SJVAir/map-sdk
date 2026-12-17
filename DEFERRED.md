@@ -261,6 +261,14 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   rather than its own. MapTiler's ids all carry a version today. **Revisit if** MapTiler adds
   unversioned style ids.
 
+- **map-sdk's part of the family palette restyle.** _Deferred 2026-11-03 (the design pass spec);
+  reviewed 2026-12-15 by the user: still waiting; recorded here 2026-12-17 (options restyle)._
+  map-sdk's legends and tooltips should use the dashboard's token names (shadcn's, plus `--link`,
+  `--highlight*`, `--card-border`, `--shadow-card`, `--shadow-lifted`, `--radius-control`,
+  `--chart-1…5`, `--overlay`) and inherit the dashboard's theme; the coordinator's `DEFERRED.md`
+  tracks the monitor-map and mobile parts. Why: it needs its own approved plan; the options
+  restyle kept today's colours. **Revisit when** the user raises it.
+
 - **Grouped radio choices.** _Deferred 2026-12-15 (HPI spec)._ `group` is read by `select` rows
   only. Why: the only host that needs headings uses a select. **Revisit when** a host wants
   headings in a radio list.

@@ -74,46 +74,76 @@
 	{:else if row.kind === "group"}
 		{@const status = groupStatus(row, ctx.values)}
 		{#if status !== "empty"}
-			{@const open = status !== "unchecked"}
-			<label class="mapsdk-option-row text-sm">
-				<input
-					type="checkbox"
-					class="mapsdk-focus"
-					checked={status === "checked"}
-					aria-disabled={ro}
-					data-option-group={row.id}
-					{@attach partly(status === "indeterminate")}
-					onclick={guard}
-					onchange={(e) => {
-						ctx.emit(applyGroup(row, ctx.values, status !== "checked"));
-						// The host's values decide what shows; until they arrive, show what they were.
-						e.currentTarget.checked = status === "checked";
-						e.currentTarget.indeterminate = status === "indeterminate";
+			<!-- Open if a child is on the first time its menu opens (rows are drawn while the menu is
+			     hidden, maybe before the host's values arrive); then as the person leaves it. -->
+			{@const starting = status !== "unchecked"}
+			<!-- Per menu: one group id may sit in two menus of a toolbar. -->
+			{@const groupKey = `${menuId}:${row.id}`}
+			{@const open = ctx.menus.groupOpen(groupKey, starting)}
+			{@const listId = `${ctx.uid}-menu-${menuId}-row-${row.id}-list`}
+			<div
+				class="mapsdk-option-group"
+				{@attach () => {
+					if (ctx.menus.isOpen(menuId)) ctx.menus.showGroup(groupKey, starting);
+				}}
+			>
+				<label class="mapsdk-option-row text-sm">
+					<input
+						type="checkbox"
+						class="mapsdk-focus"
+						checked={status === "checked"}
+						aria-disabled={ro}
+						{@attach partly(status === "indeterminate")}
+						onclick={guard}
+						onchange={(e) => {
+							const on = status !== "checked";
+							ctx.emit(applyGroup(row, ctx.values, on));
+							// Turning them on shows them; turning them off leaves the list as it is.
+							if (on && !ctx.readonly) ctx.menus.openGroup(groupKey);
+							// The host's values decide what shows; until they arrive, show what they were.
+							e.currentTarget.checked = status === "checked";
+							e.currentTarget.indeterminate = status === "indeterminate";
+						}}
+					/>
+					{#if row.icon}<OptionIcon icon={row.icon} />{/if}
+					<span class="mapsdk-option-label">{row.label}</span>
+				</label>
+				<button
+					type="button"
+					class="mapsdk-option-group-toggle mapsdk-focus-inset"
+					aria-expanded={open}
+					aria-controls={open ? listId : undefined}
+					aria-label={ctx.map.messages("mapsdk_options_group_toggle", { label: row.label })}
+					onclick={(e) => {
+						// Safari doesn't focus a clicked button; focus in the list it closes would fall
+						// to the page.
+						e.currentTarget.focus();
+						ctx.menus.toggleGroup(groupKey, starting);
 					}}
-				/>
-				{#if row.icon}<OptionIcon icon={row.icon} />{/if}
-				<span class="mapsdk-option-label">{row.label}</span>
-				<span class="mapsdk-option-chevron" class:mapsdk-option-chevron-closed={!open}>
-					<Glyph name="chevronDown" />
-				</span>
-			</label>
-			{#if open}
-				<div
-					class="mapsdk-option-children"
-					data-option-children={row.id}
-					data-under-icon={row.icon ? "" : undefined}
 				>
+					<span class="mapsdk-option-chevron" class:mapsdk-option-chevron-closed={!open}>
+						<Glyph name="chevronDown" />
+					</span>
+				</button>
+			</div>
+			{#if open}
+				<div id={listId} class="mapsdk-option-children" data-under-icon={row.icon ? "" : undefined}>
 					<Self rows={row.children} {menuId} {groupLabel} />
 				</div>
 			{/if}
 		{/if}
 	{:else if row.kind === "radio"}
 		{@const current = ctx.valueOf(row.id)}
-		<div role="radiogroup" aria-label={row.label ?? groupLabel} class="mapsdk-option-radios">
+		<div
+			role="radiogroup"
+			aria-label={row.label ?? groupLabel}
+			class="mapsdk-option-radios"
+			data-headed={row.label ? (row.icon ? "icon" : "text") : undefined}
+		>
 			{#if row.label}
 				<p class="mapsdk-option-heading text-sm" aria-hidden="true">
 					{#if row.icon}<OptionIcon icon={row.icon} />{/if}
-					{row.label}
+					<span class="mapsdk-option-heading-text">{row.label}</span>
 				</p>
 			{/if}
 			{#each row.choices as choice (choice.value)}
@@ -151,10 +181,10 @@
 		</div>
 	{:else if row.kind === "select"}
 		{@const chosen = choiceFor(row, ctx.valueOf(row.id))?.value ?? ""}
-		<div class="mapsdk-option-select">
+		<div class="mapsdk-option-select" data-headed={row.icon ? "icon" : "text"}>
 			<label for={name(row.id)} class="mapsdk-option-heading text-sm">
 				{#if row.icon}<OptionIcon icon={row.icon} />{/if}
-				{row.label}
+				<span class="mapsdk-option-heading-text">{row.label}</span>
 			</label>
 			<select
 				id={name(row.id)}
@@ -209,7 +239,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.375rem 0.75rem;
+		padding: 0.375rem 0.75rem 0.375rem var(--mapsdk-option-inset, 0.75rem);
 		cursor: pointer;
 		white-space: nowrap;
 		user-select: none;
@@ -264,43 +294,76 @@
 		color: var(--muted-foreground);
 	}
 
+	/* A group row: its checkbox row, and the chevron button that opens its list, share one hover. */
+	.mapsdk-option-group {
+		display: flex;
+		align-items: stretch;
+	}
+
+	.mapsdk-option-group:hover {
+		background: var(--accent, var(--muted));
+	}
+
+	.mapsdk-option-group > .mapsdk-option-row {
+		flex: 1;
+		padding-right: 0;
+	}
+
+	.mapsdk-option-group-toggle {
+		display: inline-flex;
+		align-items: center;
+		padding: 0 0.75rem;
+		border: 0;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.mapsdk-option-group-toggle .mapsdk-option-chevron {
+		margin-left: 0;
+	}
+
 	.mapsdk-option-chevron-closed {
 		transform: rotate(-90deg);
 	}
 
-	/* The guide line sits under the parent's checkbox centre. A child's checkbox is centred under
-	   the parent's icon, or starts at its label when it has none. The line is a border outside the
-	   rows (a hovered row's background never covers it) that always takes its 1px, transparent
-	   without a --border, so the alignment holds either way. */
-	.mapsdk-option-children {
-		margin-left: calc(1.25rem - 1px);
-		border-left: 1px solid var(--border, transparent);
-	}
-
-	.mapsdk-option-children > :global(.mapsdk-option-row) {
-		padding-left: 1rem;
-	}
-
-	.mapsdk-option-children[data-under-icon] > :global(.mapsdk-option-row) {
-		padding-left: 1.125rem;
-	}
-
-	/* A nested block: its parent row's padding plus half a checkbox. */
-	.mapsdk-option-children > :global(.mapsdk-option-children) {
-		margin-left: calc(1.5rem - 1px);
-	}
-
-	.mapsdk-option-children[data-under-icon] > :global(.mapsdk-option-children) {
-		margin-left: calc(1.625rem - 1px);
-	}
-
+	/* Columns, from --mapsdk-option-inset (0.75rem at the top, where a nested block's rows start
+	   otherwise): a row's control at the inset, its icon 1.5rem in, its text 3.25rem in (a 1rem
+	   control and a 1.25rem icon, 0.5rem gaps), or 1.5rem in with no icon. A heading has no
+	   control: its icon, or its text when it has none, takes the icon column, and its choices start
+	   where its text does. */
 	.mapsdk-option-heading {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
 		margin: 0;
-		padding: 0.375rem 0.75rem 0;
-		font-weight: 600;
+		padding: 0.375rem 0.75rem 0 calc(var(--mapsdk-option-inset, 0.75rem) + 1.5rem);
+	}
+
+	.mapsdk-option-radios[data-headed="text"] > .mapsdk-option-row {
+		padding-left: calc(var(--mapsdk-option-inset, 0.75rem) + 1.5rem);
+	}
+
+	.mapsdk-option-radios[data-headed="icon"] > .mapsdk-option-row {
+		padding-left: calc(var(--mapsdk-option-inset, 0.75rem) + 3.25rem);
+	}
+
+	/* A nested block's rows start where the parent's text starts: its inset is that, less where
+	   the block begins. The block itself still reads the parent's inset: its guide line sits under
+	   the parent's checkbox centre (the inset plus half of 1rem, less its 1px). The line is a
+	   border outside the rows (a hovered row's background never covers it) that always takes its
+	   1px, transparent without a --border, so the alignment holds either way. */
+	.mapsdk-option-children {
+		margin-left: calc(var(--mapsdk-option-inset, 0.75rem) + 0.5rem - 1px);
+		border-left: 1px solid var(--border, transparent);
+	}
+
+	.mapsdk-option-children > :global(*) {
+		--mapsdk-option-inset: 1rem;
+	}
+
+	.mapsdk-option-children[data-under-icon] > :global(*) {
+		--mapsdk-option-inset: 2.75rem;
 	}
 
 	.mapsdk-option-select {
@@ -309,13 +372,18 @@
 
 	.mapsdk-option-select select {
 		display: block;
-		width: calc(100% - 1.5rem);
-		margin: 0.25rem 0.75rem 0;
+		width: calc(100% - var(--mapsdk-option-inset, 0.75rem) - 2.25rem);
+		margin: 0.25rem 0.75rem 0 calc(var(--mapsdk-option-inset, 0.75rem) + 1.5rem);
 		padding: 0.375rem;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-control, var(--radius));
 		background: var(--background);
 		color: var(--foreground);
+	}
+
+	.mapsdk-option-select[data-headed="icon"] select {
+		width: calc(100% - var(--mapsdk-option-inset, 0.75rem) - 4rem);
+		margin-left: calc(var(--mapsdk-option-inset, 0.75rem) + 3.25rem);
 	}
 
 	.mapsdk-option-action {

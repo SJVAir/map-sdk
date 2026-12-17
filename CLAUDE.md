@@ -20,6 +20,13 @@ Rules that cross repos:
   monitor-map `main` unpinned, and mobile depends on it.
 - When map-sdk needs something `@sjvair/sdk` lacks, change the SDK, not a workaround here. If
   another session owns sdk-js, message it (ListAgents / SendMessage) instead of editing it.
+- **Check before designing** (the user, 2026-12-17). Before proposing any option, read the code it
+  touches in every repo involved (other repos read-only) and say what you checked. Before stating
+  what exists, read it.
+- **Don't design around breaking another SJVAir repo** (the user, 2026-12-17). The user owns them
+  all and updates and releases them together. A new message key, option or changed signature is
+  fine: put things where they belong (map-sdk names its own presets' labels), list the change in
+  the release notes, and tell the coordinator, so the other repo adopts it in its own session.
 
 ## Commands
 
@@ -39,6 +46,10 @@ npm run test:e2e       # Playwright against the demo (Chromium, Firefox, WebKit)
 ```
 
 Run `npm run test:bundle` before committing any change under `src/lib`.
+
+**No flakes** (the user, 2026-12-16). A test that fails only under load or only sometimes has a
+real cause: find and fix it; don't rerun, retry or defer it, CI reruns included. Raise a time limit
+only when the work is measured to need it; a limit that hides a hang is not a fix.
 
 WebKit e2e runs in CI only: locally it needs system libraries installed with sudo, so run the
 `chromium` and `firefox` projects (`npx playwright test --project chromium --project firefox`).
@@ -176,18 +187,25 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   tooltips. Smoke takes no hover. Presets never fetch.
 - **Options** (`src/lib/options/`): `OptionsToolbar` (monitor-map 5.0's toolbar, shared): plain
   declarations (`types.ts`: `OptionGroup`, `OptionRow`, `OptionValues`), pure value logic
-  (`values.ts`: select-all, reset, one change per action), `menus.svelte.ts` (per-toolbar open
-  state), `OptionsMenu` (a trigger and its dropdown, or a narrow-panel section; a press that
+  (`values.ts`: select-all, reset, one change per action, `carryClustered` for a saved single
+  `clustered`), `menus.svelte.ts` (per-toolbar open state: menus, and each `group` row's dropdown,
+  by row id, starting open if a child is on when its menu first opens, kept while the page is
+  open, never in the values), `OptionsMenu` (a trigger and its dropdown, or a narrow-panel section; a press that
   starts inside it never closes it on focusout, so a host's focusable ancestor taking focus from a
-  label press doesn't), the recursive `OptionRows` (group rows and checkbox rows with children draw
-  the chevron; a child's checkbox is centred under the parent's icon, or at its label without one;
-  the guide line is a border that is transparent without `--border`), `Glyph` (inline Lucide
+  label press doesn't), the recursive `OptionRows` (a group row's chevron is its own button,
+  "{label} choices", that opens its list; ticking opens it, unticking leaves it; a checkbox row's
+  children show while it's on, its chevron only a sign; columns: control 0.75rem, icon 2.25rem,
+  text 4rem; a heading's icon, or text without one, in the icon column, its choices at its text;
+  nested rows start at the parent's text; the guide line, under the parent's checkbox, is a border
+  that is transparent without `--border`), `Glyph` (inline Lucide
   chevron/sliders/x, ISC + Feather MIT), and `toolbar-context.ts`. On the narrow bar the `search`
   slot fills the rest
   of the bar (a definite width; its empty part passes the pointer). Wide vs narrow comes from `MapView`'s `MapLayout` context
   (`view/map-layout.ts`, 48rem of the map's box); without one it's wide. The host owns the values;
   setting them never fires `onchange`; read-only is `aria-disabled`. Presets: `presets.ts`
-  (`basemapOptions`, `settingsGroup`, `hmsOptions`, `schoolsOptions`),
+  (`basemapOptions` (the select reads "Map Style"), `settingsGroup` (`clusters.types`:
+  `ClusterType`s, map-sdk's `monitors`/`sprayNotices` or a host's `{ id, label }`, make Marker
+  Clusters a group over `${key}:${id}` keys), `hmsOptions`, `schoolsOptions`),
   `spray-notices-options.ts` (`sprayNoticesOptions(map, { key?, icons? })`: a plain checkbox
   labelled through `map.messages`, no help text) and
   `monitors-options.svelte.ts` (`monitorsOptions(map)`: Pollutant and Monitors from the

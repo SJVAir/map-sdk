@@ -738,6 +738,85 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 							children: [{ kind: "checkbox", id: "ev2fast", label: "Fast" }]
 						}
 					]
+				},
+				{ kind: "checkbox", id: "clusters", label: "Clusters", icon: dot },
+				{
+					kind: "select",
+					id: "style",
+					label: "Map Style",
+					icon: dot,
+					choices: [
+						{ value: "streets", label: "Streets" },
+						{ value: "outdoor", label: "Outdoor" }
+					]
+				},
+				{
+					kind: "radio",
+					id: "theme",
+					label: "Theme",
+					icon: dot,
+					choices: [
+						{ value: "light", label: "Light" },
+						{ value: "dark", label: "Dark" }
+					]
+				},
+				{
+					kind: "radio",
+					id: "plain",
+					label: "Plain",
+					choices: [
+						{ value: "one", label: "One" },
+						{ value: "two", label: "Two" }
+					]
+				},
+				{
+					kind: "checkbox",
+					id: "host",
+					label: "Host",
+					icon: dot,
+					children: [
+						{
+							kind: "group",
+							id: "nested",
+							label: "Nested",
+							children: [{ kind: "checkbox", id: "leaf", label: "Leaf" }]
+						},
+						{
+							kind: "radio",
+							id: "sub",
+							label: "Sub",
+							choices: [
+								{ value: "x", label: "Ex" },
+								{ value: "y", label: "Why" }
+							]
+						},
+						{
+							kind: "select",
+							id: "pick",
+							label: "Pick",
+							icon: dot,
+							choices: [
+								{ value: "p", label: "P" },
+								{ value: "q", label: "Q" }
+							]
+						}
+					]
+				},
+				{
+					kind: "checkbox",
+					id: "weather",
+					label: "Weather",
+					icon: dot,
+					children: [
+						{
+							kind: "radio",
+							id: "reading",
+							choices: [
+								{ value: "temp", label: "Temperature" },
+								{ value: "wind", label: "Wind" }
+							]
+						}
+					]
 				}
 			]
 		}
@@ -746,7 +825,23 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 	async function open(layout: "wide" | "narrow") {
 		const state = new ToolbarState({
 			groups: aligned(),
-			values: { airnow: true, bam: true, ev: true, ev2: true, ev2fast: false }
+			values: {
+				airnow: true,
+				bam: true,
+				ev: true,
+				ev2: true,
+				ev2fast: false,
+				clusters: true,
+				style: "streets",
+				theme: "light",
+				plain: "one",
+				weather: true,
+				reading: "temp",
+				host: true,
+				leaf: true,
+				sub: "x",
+				pick: "p"
+			}
 		});
 		const props = layout === "narrow" ? { class: "narrow-map" } : {};
 		await render(MapViewWithToolbar, { map: newMap(), state, ...props } as never);
@@ -765,16 +860,78 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 	const input = (label: string) => rowOf(label).querySelector("input")!;
 	const icon = (label: string) => rowOf(label).querySelector(".mapsdk-option-icon")!;
 	const text = (label: string) => rowOf(label).querySelector(".mapsdk-option-label")!;
-	const childrenOf = (label: string) => rowOf(label).nextElementSibling!;
+	// A group row's label sits in a wrapper with its chevron button; its list follows the wrapper.
+	const heading = (label: string) =>
+		[...document.querySelectorAll<HTMLElement>(".mapsdk-option-heading")].find(
+			(h) => h.textContent?.trim() === label
+		)!;
+	const headingText = (label: string) =>
+		heading(label).querySelector(".mapsdk-option-heading-text")!;
+	const headingIcon = (label: string) => heading(label).querySelector(".mapsdk-option-icon")!;
+	const radio = (label: string) => page.getByRole("radio", { name: label }).element();
+	const sameLeft = (a: Element, b: Element) =>
+		expect(Math.abs(box(a).left - box(b).left)).toBeLessThanOrEqual(0.5);
+	const childrenOf = (label: string) =>
+		(rowOf(label).closest(".mapsdk-option-group") ?? rowOf(label)).nextElementSibling!;
 
 	for (const layout of ["wide", "narrow"] as const) {
-		it(`${layout}: a child's checkbox is centred under the parent's icon`, async () => {
+		it(`${layout}: under a parent with an icon, a child's checkbox starts at the parent's text`, async () => {
 			await open(layout);
-			for (const child of ["AirNow", "BAM 1022"]) {
-				expect(
-					Math.abs(centreX(input(child)) - centreX(icon("Reference-grade")))
-				).toBeLessThanOrEqual(0.5);
+			for (const child of ["AirNow", "BAM 1022"]) sameLeft(input(child), text("Reference-grade"));
+			sameLeft(radio("Temperature"), text("Weather"));
+		});
+
+		it(`${layout}: a group's chevron draws its focus ring inside, as the dropdown clips its edges`, async () => {
+			await open(layout);
+			const toggle = page
+				.getByRole("button", { name: "Reference-grade choices", exact: true })
+				.element() as HTMLElement;
+			toggle.focus();
+			await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+			expect(document.activeElement).toBe(toggle);
+			expect(getComputedStyle(toggle).outlineOffset).toBe("-3px");
+		});
+
+		it(`${layout}: any row nested under a checkbox starts at the parent's text`, async () => {
+			await open(layout);
+			// A group: its checkbox at the parent's text, its own child at its text.
+			sameLeft(input("Nested"), text("Host"));
+			sameLeft(input("Leaf"), text("Nested"));
+			// Headings take the nested rows' icon column; their choices start at their text.
+			expect(box(headingText("Sub")).left - box(input("Nested")).left).toBeCloseTo(24, 0);
+			sameLeft(radio("Ex"), headingText("Sub"));
+			sameLeft(headingIcon("Pick"), headingText("Sub"));
+			sameLeft(page.getByRole("combobox", { name: "Pick" }).element(), headingText("Pick"));
+		});
+
+		it(`${layout}: headings are not bold`, async () => {
+			await open(layout);
+			for (const label of ["Map Style", "Theme", "Plain"]) {
+				expect(getComputedStyle(heading(label)).fontWeight).toBe("400");
 			}
+		});
+
+		it(`${layout}: a heading's icon sits in the checkbox rows' icon column`, async () => {
+			await open(layout);
+			sameLeft(headingIcon("Map Style"), icon("Clusters"));
+			sameLeft(headingIcon("Theme"), icon("Clusters"));
+			sameLeft(headingText("Theme"), text("Clusters"));
+		});
+
+		it(`${layout}: the choices under a heading start at its text`, async () => {
+			await open(layout);
+			sameLeft(radio("Light"), headingText("Theme"));
+			sameLeft(radio("Dark"), headingText("Theme"));
+			sameLeft(
+				page.getByRole("combobox", { name: "Map Style" }).element(),
+				headingText("Map Style")
+			);
+		});
+
+		it(`${layout}: a heading with no icon has its text in the icon column, its choices under it`, async () => {
+			await open(layout);
+			sameLeft(headingText("Plain"), icon("Clusters"));
+			sameLeft(radio("One"), headingText("Plain"));
 		});
 
 		it(`${layout}: under a parent with no icon, a child's checkbox starts at the parent's label`, async () => {
@@ -790,7 +947,7 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 		it(`${layout}: the guide line is a border, so a hovered row's background doesn't cover it`, async () => {
 			await open(layout);
 			// The test page sets no --border: the line still takes its 1px, so the alignment holds.
-			for (const parent of ["Reference-grade", "EV Chargers", "Level 2"]) {
+			for (const parent of ["Reference-grade", "EV Chargers", "Level 2", "Weather"]) {
 				const style = getComputedStyle(childrenOf(parent));
 				expect(style.borderLeftWidth).toBe("1px");
 				expect(style.borderLeftStyle).toBe("solid");
@@ -799,7 +956,7 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 
 		it(`${layout}: the guide line stays under the parent's checkbox`, async () => {
 			await open(layout);
-			for (const parent of ["Reference-grade", "EV Chargers", "Level 2"]) {
+			for (const parent of ["Reference-grade", "EV Chargers", "Level 2", "Weather"]) {
 				expect(Math.abs(box(childrenOf(parent)).left - centreX(input(parent)))).toBeLessThanOrEqual(
 					1
 				);

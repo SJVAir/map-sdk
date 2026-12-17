@@ -78,32 +78,72 @@ export function basemapOptions(
 	return { rows, key, defaults: { [key]: map.basemap.defaultId } };
 }
 
+/** map-sdk's own layers that cluster, labelled by map-sdk. */
+const CLUSTER_TYPE_LABELS = {
+	monitors: "mapsdk_options_clusters_monitors",
+	sprayNotices: "mapsdk_options_clusters_spray_notices"
+} as const satisfies Record<string, MessageKey>;
+
+/**
+ * One layer under Marker Clusters: map-sdk's `monitors` or `sprayNotices` (labelled by map-sdk),
+ * or a host's own layer with its already-translated `label`.
+ */
+export type ClusterType =
+	| { id: keyof typeof CLUSTER_TYPE_LABELS; label?: never; icon?: OptionIcon }
+	| { id: string; label: string; icon?: OptionIcon };
+
 export interface SettingsGroupOptions {
 	icon?: OptionIcon;
 	/** Joins the other groups with this `cluster` (default `"options"`). */
 	cluster?: string;
-	/** Monitor-map's Marker Clusters row (default key `"clustered"`, on); `false` leaves it out. */
-	clusters?: { key?: string; icon?: OptionIcon } | false;
+	/**
+	 * The Marker Clusters row; `false` leaves it out. Without `types` (or with none), one checkbox
+	 * on `key` (default `"clustered"`), on. With `types`, a select-all group (id `key`) over one
+	 * checkbox per type, on `${key}:${id}`, each on.
+	 */
+	clusters?: { key?: string; icon?: OptionIcon; types?: ClusterType[] } | false;
 	/** The basemap rows; `false` leaves them out. */
 	basemap?: BasemapOptionsOptions | false;
 	/** The Reset Map Options row; `false` leaves it out. */
 	reset?: { icon?: OptionIcon } | false;
 }
 
-/** Monitor-map's Settings group: Marker Clusters, the basemap rows, and Reset Map Options. */
+/** The Settings group: Marker Clusters, the Map Style rows, and Reset Map Options. */
 export function settingsGroup(map: MapContext, options: SettingsGroupOptions = {}): OptionsPreset {
 	const sections: OptionRow[][] = [];
 	const defaults: OptionValues = {};
 	if (options.clusters !== false) {
 		const key = options.clusters?.key ?? "clustered";
-		const row: OptionCheckbox = {
-			kind: "checkbox",
-			id: key,
-			label: map.messages("mapsdk_options_marker_clusters")
-		};
-		if (options.clusters?.icon) row.icon = options.clusters.icon;
-		sections.push([row]);
-		defaults[key] = true;
+		const label = map.messages("mapsdk_options_marker_clusters");
+		const icon = options.clusters?.icon;
+		const types = options.clusters?.types ?? [];
+		if (types.length) {
+			const seen = new Set<string>();
+			for (const type of types) {
+				if (seen.has(type.id)) {
+					throw new Error(`map-sdk: settingsGroup clusters.types lists "${type.id}" twice`);
+				}
+				seen.add(type.id);
+			}
+			const children = types.map((type): OptionCheckbox => {
+				const child: OptionCheckbox = {
+					kind: "checkbox",
+					id: `${key}:${type.id}`,
+					label:
+						type.label ??
+						map.messages(CLUSTER_TYPE_LABELS[type.id as keyof typeof CLUSTER_TYPE_LABELS])
+				};
+				if (type.icon) child.icon = type.icon;
+				defaults[child.id] = true;
+				return child;
+			});
+			sections.push([{ kind: "group", id: key, label, ...(icon && { icon }), children }]);
+		} else {
+			const row: OptionCheckbox = { kind: "checkbox", id: key, label };
+			if (icon) row.icon = icon;
+			sections.push([row]);
+			defaults[key] = true;
+		}
 	}
 	if (options.basemap !== false) {
 		const basemap = basemapOptions(map, options.basemap || {});

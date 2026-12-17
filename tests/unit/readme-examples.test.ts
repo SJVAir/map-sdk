@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SvelteSet } from "svelte/reactivity";
 import type { ComponentProps } from "svelte";
 import {
+	carryClustered,
 	circle,
 	collocationSitesPlugin,
 	CROSSHAIR_ICON_SIZE,
@@ -668,6 +669,35 @@ describe("README examples", () => {
 		}
 		onchange({ ...values, basemap: "streets-v4-dark" }, ["basemap"]);
 		expect(map.basemap.current).toBe("streets-v4-dark");
+		map.destroy();
+	});
+
+	it("options toolbar: Marker Clusters per layer, with values saved before it", () => {
+		const map = createMap({ config: { maptilerKey: "your-maptiler-key" } });
+		const store = createMonitorsStore();
+		const source = store.dataSource;
+		const saved: OptionValues = { clustered: false };
+		const settings = settingsGroup(map, {
+			clusters: {
+				types: [{ id: "monitors" }, { id: "sprayNotices" }, { id: "ev", label: "EV Chargers" }]
+			}
+		});
+		// `saved` held `clustered: false`: now every type's key is false.
+		const values = { ...settings.defaults, ...carryClustered(saved, settings) };
+		map.addPlugin(
+			monitorsPlugin({
+				source,
+				layerLabel: "Monitors",
+				clustered: values["clustered:monitors"] !== false
+			})
+		);
+		expect(values).toMatchObject({
+			"clustered:monitors": false,
+			"clustered:sprayNotices": false,
+			"clustered:ev": false
+		});
+		expect("clustered" in values).toBe(false);
+		store.dispose();
 		map.destroy();
 	});
 });

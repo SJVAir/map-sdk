@@ -1,4 +1,4 @@
-import { SvelteSet } from "svelte/reactivity";
+import { SvelteMap, SvelteSet } from "svelte/reactivity";
 
 /**
  * One toolbar's open menus: those opened by a click (at most one on the wide toolbar, any number
@@ -57,5 +57,30 @@ export class OptionsMenus {
 	closeAll(): void {
 		this.#clicked.clear();
 		this.#hovered = null;
+	}
+
+	/**
+	 * Group rows' dropdowns, by `${menuId}:${rowId}`: open or closed as first shown, then as the
+	 * person left them. Kept while the page is open (across closing a menu, and a group leaving and
+	 * coming back), shared by the wide dropdown and the narrow panel, never in the values.
+	 */
+	#groups = new SvelteMap<string, boolean>();
+
+	/** Whether a group's list is open; `starting` until it has been shown. */
+	groupOpen(id: string, starting: boolean): boolean {
+		return this.#groups.get(id) ?? starting;
+	}
+
+	/** A group is on screen: the first time, its starting state is kept. */
+	showGroup(id: string, starting: boolean): void {
+		if (!this.#groups.has(id)) this.#groups.set(id, starting);
+	}
+
+	toggleGroup(id: string, starting: boolean): void {
+		this.#groups.set(id, !this.groupOpen(id, starting));
+	}
+
+	openGroup(id: string): void {
+		this.#groups.set(id, true);
 	}
 }

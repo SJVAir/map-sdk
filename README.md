@@ -770,15 +770,30 @@ and the dropdowns opening, but changes nothing. To hide the toolbar, don't rende
 `iconOnly` (the wide toolbar shows the icon alone, when there is one), `align: "end"`, `disabled`,
 a `cluster` key (groups with the same one join into one button row), and `rows`. Row kinds
 (`OptionRow`): `checkbox` (with `children` shown while it's on), `group` (a select-all over its
-checkbox `children`: checked, unchecked, or partly checked; hidden with none), `radio` (one key;
+checkbox `children`: checked, unchecked, or partly checked; hidden with none; a dropdown, see
+below), `radio` (one key;
 `choices` with `label`, `unit`, `help`, `icon`; `closesMenu`), `select` (a choice's `matches`
 also show it as chosen; a choice's `group`, already-translated, sets the `<optgroup>` heading it
 sits under: consecutive choices with the same `group` share one, a choice without one sits outside
 any, and radio rows ignore it), `action` (your button), `reset`, and `separator`. Group and row ids
-are single tokens (no spaces), and a key appears in one row per toolbar (the Basemap select and
+are single tokens (no spaces), and a key appears in one row per toolbar (the Map Style select and
 the Theme radios share theirs by design). Pass a new array to change them; whatever is open stays
 open. Rows that show only in some states, or a trigger that
 follows a value, are you recomputing `groups`.
+
+**A `group` row is a dropdown.** Its chevron is its own button (`aria-expanded`, named
+"{label} choices" by `mapsdk_options_group_toggle`) that opens and closes the list. The list
+starts open if one of its children is on when its menu first opens, and then stays as the person
+leaves it: the toolbar keeps that per menu and group id while the page is open (across closing the menu,
+in the wide dropdown and the narrow panel alike), never in `values`, and Reset doesn't change it.
+The checkbox, and a click on the row's words, turns every child on (from unchecked or partly
+checked), which also opens the list, or off (from checked), which leaves the list open. A
+`checkbox` row's `children` still show only while it is on.
+
+**Layout.** In every row the control comes first, then the icon, then the text. A `select`'s or
+labelled `radio`'s heading has no control: its icon sits in the rows' icon column (its text there
+when it has none), and its choices start where its text starts. Nested rows start where their
+parent's text starts, whatever their kind, with a guide line under the parent's checkbox.
 
 A select with grouped choices:
 
@@ -813,8 +828,21 @@ hasInside?, collocation?, none?, icons?, keys?, cluster? })`: monitor-map's Poll
   first call. Default keys: `pollutant`, `` `type:${type}` ``, `inactive`, `inside`,
   `collocationSites`.
 - `settingsGroup(map, { icon?, cluster?, clusters?, basemap?, reset? })`: monitor-map's Settings
-  (Marker Clusters `clustered`, Basemap and Theme, Reset Map Options), icon-only and end-aligned.
-- `basemapOptions(map, { key?, icons? })`: the Basemap select (one choice per basemap, landing on
+  (Marker Clusters, Map Style and Theme, Reset Map Options), icon-only and end-aligned. Marker
+  Clusters is one checkbox on `clusters.key` (default `clustered`), on, unless `clusters.types`
+  lists the layers that cluster: then it's a `group` (id `clusters.key`) with a checkbox per type
+  on `` `${key}:${id}` ``, each on. map-sdk names its own types, `{ id: "monitors" }` (Monitors)
+  and `{ id: "sprayNotices" }` (Pesticide Sprays); your own layer gives `{ id, label }` with an
+  already-translated label (`ClusterType`; declare a list kept in a variable as `ClusterType[]`,
+  or TypeScript widens `id` and asks for a label). Each takes an optional `icon`; a type listed
+  twice throws. You pass each key to
+  its layer: `monitorsPlugin`'s `clustered`, `sprayNoticesPlugin`'s `cluster`, your own.
+- `carryClustered(values, settings, key?)`: values saved before you passed `types` hold one
+  boolean at the clusters key (read from `settings`, so a custom `clusters.key` needs no `key`);
+  this sets every type's key in `settings.defaults` to it (keeping a type's own saved value) and
+  drops the old key. Call it on saved values before checking them
+  against the defaults; values without the old key come back unchanged.
+- `basemapOptions(map, { key?, icons? })`: the Map Style select (one choice per basemap, landing on
   its default variant) and the Theme radios (the current basemap's variants), on one key holding
   the variant id. Pass the key as `basemapKey`: those rows then show what the map draws
   (`map.basemap.current`). A basemap that fails to load, or a saved id that isn't listed, never
@@ -848,6 +876,25 @@ hasInside?, collocation?, none?, icons?, keys?, cluster? })`: monitor-map's Poll
 		<OptionsToolbar {groups} {values} {onchange} {defaults} basemapKey="basemap" />
 	{/snippet}
 </MapView>
+```
+
+Marker Clusters per layer, with values saved before it:
+
+```ts
+const settings = settingsGroup(map, {
+	clusters: {
+		types: [{ id: "monitors" }, { id: "sprayNotices" }, { id: "ev", label: "EV Chargers" }]
+	}
+});
+// `saved` held `clustered: false`: now every type's key is false.
+const values = { ...settings.defaults, ...carryClustered(saved, settings) };
+map.addPlugin(
+	monitorsPlugin({
+		source,
+		layerLabel: "Monitors",
+		clustered: values["clustered:monitors"] !== false
+	})
+);
 ```
 
 **`layoutRoot`** (a `MapView` prop) takes an element whose width decides wide or narrow instead
@@ -1288,6 +1335,32 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.5.0
+
+- **The options menus are restyled, in every toolbar.** Headings (the Map Style select's, a
+  labelled radio group's) are no longer bold; a heading's icon sits in the same column as the
+  checkbox rows' icons, or its text does when it has none; the choices under a heading, and every
+  nested row, start where the parent's text starts. Colors are unchanged. No host CSS needed.
+- **"Basemap" now reads "Map Style".** Only the text of `mapsdk_options_basemap` changed; the key
+  and `basemapOptions`, `basemapKey` and `map.basemap` are as they were. A host that supplies its
+  own copy of the text changes it there to match.
+- **A `group` row is a dropdown** (the Monitors menu's Reference-grade and Low-cost groups, and
+  per-type Marker Clusters). A chevron button opens and closes its list; it starts open if a child
+  is on when its menu first opens, then stays as the person leaves it while the page is open.
+  Ticking it opens the list; unticking, or turning the last child off, leaves the list open (it
+  used to fold away). The checkbox and a click on the words still select or clear every child.
+  `checkbox` rows with `children` are unchanged.
+- **Marker Clusters per layer:** `settingsGroup`'s `clusters.types` (`ClusterType`, from the root
+  entry) makes Marker Clusters a group with a checkbox per layer, on `` `${key}:${id}` ``
+  (`clustered:monitors`, `clustered:sprayNotices`, your own), each on. Without `types`, it is the
+  one `clustered` checkbox, as before. **`carryClustered(values, settings, key?)`** carries a saved
+  `clustered` over to the per-type keys.
+- **New message keys:** `mapsdk_options_group_toggle` ("{label} choices", the chevron button's
+  name), `mapsdk_options_clusters_monitors` ("Monitors") and
+  `mapsdk_options_clusters_spray_notices` ("Pesticide Sprays"). A host that supplies a full
+  message table must add them.
+- Nothing removed. Still needs `@sjvair/sdk` `^5.1.0`.
 
 ### 1.4.0
 

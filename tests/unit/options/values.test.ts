@@ -4,6 +4,7 @@ import {
 	applyGroup,
 	applyReset,
 	applyValue,
+	carryClustered,
 	choiceFor,
 	choiceRuns,
 	groupStatus
@@ -150,5 +151,65 @@ describe("choiceRuns", () => {
 	it("gives nothing for no choices, and one run for no groups", () => {
 		expect(choiceRuns([])).toEqual([]);
 		expect(choiceRuns([a, f])).toEqual([{ group: null, choices: [a, f] }]);
+	});
+});
+
+describe("carryClustered", () => {
+	const settings = {
+		groups: [],
+		defaults: { "clustered:monitors": true, "clustered:ev": true, basemap: "streets-v4" }
+	};
+
+	it("carries a saved single switch to every type, and drops it", () => {
+		expect(carryClustered({ clustered: false, basemap: "outdoor-v4" }, settings)).toEqual({
+			"clustered:monitors": false,
+			"clustered:ev": false,
+			basemap: "outdoor-v4"
+		});
+	});
+
+	it("keeps a type's own saved value", () => {
+		expect(carryClustered({ clustered: false, "clustered:ev": true }, settings)).toEqual({
+			"clustered:monitors": false,
+			"clustered:ev": true
+		});
+	});
+
+	it("leaves values alone without a saved switch, or without per-type keys", () => {
+		const values = { "clustered:monitors": false };
+		expect(carryClustered(values, settings)).toBe(values);
+		const single = { clustered: false };
+		expect(carryClustered(single, { groups: [], defaults: { clustered: true } })).toBe(single);
+	});
+
+	it("finds a custom clusters key in the preset", () => {
+		const custom = {
+			groups: [
+				{
+					id: "settings",
+					label: "Settings",
+					rows: [
+						{
+							kind: "group" as const,
+							id: "mc",
+							label: "Marker Clusters",
+							children: [{ kind: "checkbox" as const, id: "mc:monitors", label: "Monitors" }]
+						}
+					]
+				}
+			],
+			defaults: { "mc:monitors": true }
+		};
+		expect(carryClustered({ mc: false }, custom)).toEqual({ "mc:monitors": false });
+	});
+
+	it("reads another clusters key", () => {
+		expect(
+			carryClustered(
+				{ clusters: true },
+				{ groups: [], defaults: { "clusters:monitors": true } },
+				"clusters"
+			)
+		).toEqual({ "clusters:monitors": true });
 	});
 });
