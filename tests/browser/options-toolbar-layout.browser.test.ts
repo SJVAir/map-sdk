@@ -765,7 +765,9 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 	const input = (label: string) => rowOf(label).querySelector("input")!;
 	const icon = (label: string) => rowOf(label).querySelector(".mapsdk-option-icon")!;
 	const text = (label: string) => rowOf(label).querySelector(".mapsdk-option-label")!;
-	const childrenOf = (label: string) => rowOf(label).nextElementSibling!;
+	// A group row's label sits in a wrapper with its chevron button; its list follows the wrapper.
+	const childrenOf = (label: string) =>
+		(rowOf(label).closest(".mapsdk-option-group") ?? rowOf(label)).nextElementSibling!;
 
 	for (const layout of ["wide", "narrow"] as const) {
 		it(`${layout}: a child's checkbox is centred under the parent's icon`, async () => {

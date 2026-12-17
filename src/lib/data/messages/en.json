@@ -100,6 +100,7 @@
 	"mapsdk_options_schools": "Schools & Child Care",
 	"mapsdk_spray_notices_row": "Pesticide Sprays",
 	"mapsdk_options_marker_clusters": "Marker Clusters",
+	"mapsdk_options_group_toggle": "{label} choices",
 	"mapsdk_options_basemap": "Basemap",
 	"mapsdk_options_theme": "Theme",
 	"mapsdk_options_reset": "Reset Map Options",

@@ -74,35 +74,47 @@
 	{:else if row.kind === "group"}
 		{@const status = groupStatus(row, ctx.values)}
 		{#if status !== "empty"}
-			{@const open = status !== "unchecked"}
-			<label class="mapsdk-option-row text-sm">
-				<input
-					type="checkbox"
-					class="mapsdk-focus"
-					checked={status === "checked"}
-					aria-disabled={ro}
-					data-option-group={row.id}
-					{@attach partly(status === "indeterminate")}
-					onclick={guard}
-					onchange={(e) => {
-						ctx.emit(applyGroup(row, ctx.values, status !== "checked"));
-						// The host's values decide what shows; until they arrive, show what they were.
-						e.currentTarget.checked = status === "checked";
-						e.currentTarget.indeterminate = status === "indeterminate";
-					}}
-				/>
-				{#if row.icon}<OptionIcon icon={row.icon} />{/if}
-				<span class="mapsdk-option-label">{row.label}</span>
-				<span class="mapsdk-option-chevron" class:mapsdk-option-chevron-closed={!open}>
-					<Glyph name="chevronDown" />
-				</span>
-			</label>
-			{#if open}
-				<div
-					class="mapsdk-option-children"
-					data-option-children={row.id}
-					data-under-icon={row.icon ? "" : undefined}
+			<!-- Open if a child is on the first time it's shown; then as the person leaves it. -->
+			{@const starting = status !== "unchecked"}
+			{@const open = ctx.menus.groupOpen(row.id, starting)}
+			{@const listId = `${name(row.id)}-list`}
+			<div class="mapsdk-option-group" {@attach () => ctx.menus.showGroup(row.id, starting)}>
+				<label class="mapsdk-option-row text-sm">
+					<input
+						type="checkbox"
+						class="mapsdk-focus"
+						checked={status === "checked"}
+						aria-disabled={ro}
+						{@attach partly(status === "indeterminate")}
+						onclick={guard}
+						onchange={(e) => {
+							const on = status !== "checked";
+							ctx.emit(applyGroup(row, ctx.values, on));
+							// Turning them on shows them; turning them off leaves the list as it is.
+							if (on && !ctx.readonly) ctx.menus.openGroup(row.id);
+							// The host's values decide what shows; until they arrive, show what they were.
+							e.currentTarget.checked = status === "checked";
+							e.currentTarget.indeterminate = status === "indeterminate";
+						}}
+					/>
+					{#if row.icon}<OptionIcon icon={row.icon} />{/if}
+					<span class="mapsdk-option-label">{row.label}</span>
+				</label>
+				<button
+					type="button"
+					class="mapsdk-option-group-toggle mapsdk-focus"
+					aria-expanded={open}
+					aria-controls={listId}
+					aria-label={ctx.map.messages("mapsdk_options_group_toggle", { label: row.label })}
+					onclick={() => ctx.menus.toggleGroup(row.id, starting)}
 				>
+					<span class="mapsdk-option-chevron" class:mapsdk-option-chevron-closed={!open}>
+						<Glyph name="chevronDown" />
+					</span>
+				</button>
+			</div>
+			{#if open}
+				<div id={listId} class="mapsdk-option-children" data-under-icon={row.icon ? "" : undefined}>
 					<Self rows={row.children} {menuId} {groupLabel} />
 				</div>
 			{/if}
@@ -262,6 +274,35 @@
 		display: inline-flex;
 		margin-left: 0.75rem;
 		color: var(--muted-foreground);
+	}
+
+	/* A group row: its checkbox row, and the chevron button that opens its list, share one hover. */
+	.mapsdk-option-group {
+		display: flex;
+		align-items: stretch;
+	}
+
+	.mapsdk-option-group:hover {
+		background: var(--accent, var(--muted));
+	}
+
+	.mapsdk-option-group > .mapsdk-option-row {
+		flex: 1;
+		padding-right: 0;
+	}
+
+	.mapsdk-option-group-toggle {
+		display: inline-flex;
+		align-items: center;
+		padding: 0 0.75rem;
+		border: 0;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	.mapsdk-option-group-toggle .mapsdk-option-chevron {
+		margin-left: 0;
 	}
 
 	.mapsdk-option-chevron-closed {

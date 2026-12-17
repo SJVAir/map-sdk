@@ -107,6 +107,9 @@ const expanded = (name: string) => trigger(name).element().getAttribute("aria-ex
 const panelOf = (name: string) =>
 	document.getElementById(trigger(name).element().getAttribute("aria-controls")!)!;
 const visible = (el: Element) => (el as HTMLElement).offsetParent !== null;
+/** A group row's chevron button. */
+const chevron = (label: string) =>
+	page.getByRole("button", { name: `${label} choices`, exact: true }).element() as HTMLElement;
 
 afterEach(async () => {
 	document.body.replaceChildren();
@@ -202,6 +205,85 @@ describe("OptionsToolbar, wide", () => {
 		expect(state.calls[0].changed).toEqual(["type:airgradient"]);
 		expect(all.checked).toBe(true);
 		expect(all.indeterminate).toBe(false);
+	});
+
+	describe("group dropdowns", () => {
+		const offValues = () => ({ ...values(), "type:purpleair": false, "type:airgradient": false });
+
+		it("the chevron is its own button, named for the group, controlling its list", async () => {
+			await setup();
+			await trigger("Monitors").click();
+			const button = chevron("Low-cost sensors");
+			expect(button.tagName).toBe("BUTTON");
+			expect(button.getAttribute("aria-expanded")).toBe("true");
+			const list = document.getElementById(button.getAttribute("aria-controls")!)!;
+			expect(list.textContent).toContain("PurpleAir");
+		});
+
+		it("starts closed when none of its children is on", async () => {
+			await setup({ values: offValues() });
+			await trigger("Monitors").click();
+			expect(chevron("Low-cost sensors").getAttribute("aria-expanded")).toBe("false");
+			expect(document.body.textContent).not.toContain("PurpleAir");
+		});
+
+		it("the chevron opens and closes the list without changing a value", async () => {
+			const { state } = await setup({ values: offValues() });
+			await trigger("Monitors").click();
+			await page.getByRole("button", { name: "Low-cost sensors choices" }).click();
+			await expect.element(page.getByRole("checkbox", { name: "PurpleAir" })).toBeInTheDocument();
+			expect(chevron("Low-cost sensors").getAttribute("aria-expanded")).toBe("true");
+			await page.getByRole("button", { name: "Low-cost sensors choices" }).click();
+			await expect
+				.element(page.getByRole("checkbox", { name: "PurpleAir" }))
+				.not.toBeInTheDocument();
+			expect(state.calls).toEqual([]);
+		});
+
+		it("ticking a closed group turns every child on and opens its list", async () => {
+			const { state } = await setup({ values: offValues() });
+			await trigger("Monitors").click();
+			await page.getByRole("checkbox", { name: "Low-cost sensors" }).click();
+			expect(state.calls[0].changed).toEqual(["type:purpleair", "type:airgradient"]);
+			await expect.element(page.getByRole("checkbox", { name: "PurpleAir" })).toBeInTheDocument();
+		});
+
+		it("unticking a checked group turns every child off and leaves its list open", async () => {
+			const { state } = await setup({
+				values: { ...values(), "type:purpleair": true, "type:airgradient": true }
+			});
+			await trigger("Monitors").click();
+			await page.getByRole("checkbox", { name: "Low-cost sensors" }).click();
+			expect(state.calls[0].changed).toEqual(["type:purpleair", "type:airgradient"]);
+			await expect.element(page.getByRole("checkbox", { name: "PurpleAir" })).toBeInTheDocument();
+			expect(chevron("Low-cost sensors").getAttribute("aria-expanded")).toBe("true");
+		});
+
+		it("a click on the group's words flips its checkbox, not its list", async () => {
+			const { state } = await setup({ values: offValues() });
+			await trigger("Monitors").click();
+			await page.getByText("Low-cost sensors", { exact: true }).click();
+			expect(state.calls[0].changed).toEqual(["type:purpleair", "type:airgradient"]);
+		});
+
+		it("stays as the person left it after the menu closes and opens again", async () => {
+			await setup();
+			await trigger("Monitors").click();
+			await page.getByRole("button", { name: "Low-cost sensors choices" }).click();
+			await trigger("Monitors").click();
+			expect(expanded("Monitors")).toBe("false");
+			await trigger("Monitors").click();
+			expect(chevron("Low-cost sensors").getAttribute("aria-expanded")).toBe("false");
+			expect(document.body.textContent).not.toContain("PurpleAir");
+		});
+
+		it("Enter on the chevron opens the list", async () => {
+			await setup({ values: offValues() });
+			await trigger("Monitors").click();
+			chevron("Low-cost sensors").focus();
+			await userEvent.keyboard("{Enter}");
+			await expect.element(page.getByRole("checkbox", { name: "PurpleAir" })).toBeInTheDocument();
+		});
 	});
 
 	it("shows a checkbox's children only while it is on", async () => {
@@ -677,7 +759,7 @@ describe("OptionsToolbar, icon-only groups", () => {
 });
 
 describe("OptionsToolbar, final review fixes", () => {
-	it("unchecking a select-all's last child hands focus to the group's own checkbox", async () => {
+	it("unchecking a group's last child leaves its list open, focus on that child", async () => {
 		const { state } = await setup({
 			values: { ...values(), "type:purpleair": true, "type:airgradient": false }
 		});
@@ -689,8 +771,9 @@ describe("OptionsToolbar, final review fixes", () => {
 		expect(state.calls.at(-1)?.changed).toEqual(["type:purpleair"]);
 		expect(expanded("Monitors")).toBe("true");
 		expect(document.activeElement).toBe(
-			page.getByRole("checkbox", { name: "Low-cost sensors" }).element()
+			page.getByRole("checkbox", { name: "PurpleAir" }).element()
 		);
+		expect(chevron("Low-cost sensors").getAttribute("aria-expanded")).toBe("true");
 	});
 
 	it("Esc closes a dropdown a mouse opened, with focus outside the toolbar", async () => {
