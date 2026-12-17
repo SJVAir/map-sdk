@@ -844,6 +844,17 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 			sameLeft(radio("Temperature"), text("Weather"));
 		});
 
+		it(`${layout}: a group's chevron draws its focus ring inside, as the dropdown clips its edges`, async () => {
+			await open(layout);
+			const toggle = page
+				.getByRole("button", { name: "Reference-grade choices", exact: true })
+				.element() as HTMLElement;
+			toggle.focus();
+			await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
+			expect(document.activeElement).toBe(toggle);
+			expect(getComputedStyle(toggle).outlineOffset).toBe("-3px");
+		});
+
 		it(`${layout}: headings are not bold`, async () => {
 			await open(layout);
 			for (const label of ["Map Style", "Theme", "Plain"]) {

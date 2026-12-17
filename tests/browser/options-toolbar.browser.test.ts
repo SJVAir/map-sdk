@@ -285,6 +285,19 @@ describe("OptionsToolbar, wide", () => {
 			expect(chevron("Low-cost sensors").getAttribute("aria-expanded")).toBe("true");
 		});
 
+		it("a click on the chevron that moves no focus (Safari) still leaves focus on it", async () => {
+			await setup();
+			await trigger("Monitors").click();
+			const purple = page.getByRole("checkbox", { name: "PurpleAir" }).element() as HTMLElement;
+			purple.focus();
+			// element.click() runs the handler without moving focus, as Safari's mouse clicks do.
+			chevron("Low-cost sensors").click();
+			await expect
+				.element(page.getByRole("checkbox", { name: "PurpleAir" }))
+				.not.toBeInTheDocument();
+			expect(document.activeElement).toBe(chevron("Low-cost sensors"));
+		});
+
 		it("Enter on the chevron opens the list", async () => {
 			await setup({ values: offValues() });
 			await trigger("Monitors").click();

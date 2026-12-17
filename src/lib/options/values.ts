@@ -72,15 +72,16 @@ export function choiceRuns(
 }
 
 /**
- * Saved values from before per-type Marker Clusters: a boolean at `key` (default `"clustered"`)
- * becomes each of the settings preset's `${key}:<type>` keys (a type's own saved value is kept),
- * and `key` is dropped. Values without one, or a preset without per-type keys, come back as they
- * were. Call it on saved values before checking them against the defaults.
+ * Saved values from before per-type Marker Clusters: a boolean at the clusters key becomes each
+ * of the settings preset's `${key}:<type>` keys (a type's own saved value is kept), and the key is
+ * dropped. The key is the preset's Marker Clusters group id (`clusters.key`, default
+ * `"clustered"`); pass `key` to override it. Values without one, or a preset without per-type
+ * keys, come back as they were. Call it on saved values before checking them against the defaults.
  */
 export function carryClustered(
 	values: OptionValues,
 	settings: OptionsPreset,
-	key = "clustered"
+	key = clustersKeyOf(settings) ?? "clustered"
 ): OptionValues {
 	const saved = values[key];
 	const types = Object.keys(settings.defaults).filter((k) => k.startsWith(`${key}:`));
@@ -89,4 +90,20 @@ export function carryClustered(
 	delete next[key];
 	for (const type of types) if (!(type in values)) next[type] = saved;
 	return next;
+}
+
+/** The id of a group row whose children are all on `${id}:…` keys: settingsGroup's clusters. */
+function clustersKeyOf(settings: OptionsPreset): string | undefined {
+	for (const group of settings.groups) {
+		for (const row of group.rows) {
+			if (
+				row.kind === "group" &&
+				row.children.length > 0 &&
+				row.children.every((child) => child.id.startsWith(`${row.id}:`))
+			) {
+				return row.id;
+			}
+		}
+	}
+	return undefined;
 }

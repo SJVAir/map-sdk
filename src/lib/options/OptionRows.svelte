@@ -108,11 +108,16 @@
 				</label>
 				<button
 					type="button"
-					class="mapsdk-option-group-toggle mapsdk-focus"
+					class="mapsdk-option-group-toggle mapsdk-focus-inset"
 					aria-expanded={open}
 					aria-controls={listId}
 					aria-label={ctx.map.messages("mapsdk_options_group_toggle", { label: row.label })}
-					onclick={() => ctx.menus.toggleGroup(row.id, starting)}
+					onclick={(e) => {
+						// Safari doesn't focus a clicked button; focus in the list it closes would fall
+						// to the page.
+						e.currentTarget.focus();
+						ctx.menus.toggleGroup(row.id, starting);
+					}}
 				>
 					<span class="mapsdk-option-chevron" class:mapsdk-option-chevron-closed={!open}>
 						<Glyph name="chevronDown" />

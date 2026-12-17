@@ -182,6 +182,27 @@ describe("carryClustered", () => {
 		expect(carryClustered(single, { groups: [], defaults: { clustered: true } })).toBe(single);
 	});
 
+	it("finds a custom clusters key in the preset", () => {
+		const custom = {
+			groups: [
+				{
+					id: "settings",
+					label: "Settings",
+					rows: [
+						{
+							kind: "group" as const,
+							id: "mc",
+							label: "Marker Clusters",
+							children: [{ kind: "checkbox" as const, id: "mc:monitors", label: "Monitors" }]
+						}
+					]
+				}
+			],
+			defaults: { "mc:monitors": true }
+		};
+		expect(carryClustered({ mc: false }, custom)).toEqual({ "mc:monitors": false });
+	});
+
 	it("reads another clusters key", () => {
 		expect(
 			carryClustered(

@@ -836,8 +836,9 @@ hasInside?, collocation?, none?, icons?, keys?, cluster? })`: monitor-map's Poll
   already-translated label (`ClusterType`). Each takes an optional `icon`. You pass each key to
   its layer: `monitorsPlugin`'s `clustered`, `sprayNoticesPlugin`'s `cluster`, your own.
 - `carryClustered(values, settings, key?)`: values saved before you passed `types` hold one
-  boolean at `clustered`; this sets every type's key in `settings.defaults` to it (keeping a
-  type's own saved value) and drops `clustered`. Call it on saved values before checking them
+  boolean at the clusters key (read from `settings`, so a custom `clusters.key` needs no `key`);
+  this sets every type's key in `settings.defaults` to it (keeping a type's own saved value) and
+  drops the old key. Call it on saved values before checking them
   against the defaults; values without the old key come back unchanged.
 - `basemapOptions(map, { key?, icons? })`: the Map Style select (one choice per basemap, landing on
   its default variant) and the Theme radios (the current basemap's variants), on one key holding
