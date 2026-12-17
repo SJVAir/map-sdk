@@ -277,6 +277,14 @@ describe("OptionsToolbar, wide", () => {
 			expect(document.body.textContent).not.toContain("PurpleAir");
 		});
 
+		it("takes its starting state when its menu first opens, not from values before then", async () => {
+			const { state } = await setup({ values: offValues() });
+			// The host's values arrive after the toolbar is drawn, before anyone opens the menu.
+			state.values = { ...values(), "type:purpleair": true, "type:airgradient": true };
+			await trigger("Monitors").click();
+			expect(chevron("Low-cost sensors").getAttribute("aria-expanded")).toBe("true");
+		});
+
 		it("Enter on the chevron opens the list", async () => {
 			await setup({ values: offValues() });
 			await trigger("Monitors").click();

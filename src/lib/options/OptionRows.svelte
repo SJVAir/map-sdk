@@ -74,11 +74,17 @@
 	{:else if row.kind === "group"}
 		{@const status = groupStatus(row, ctx.values)}
 		{#if status !== "empty"}
-			<!-- Open if a child is on the first time it's shown; then as the person leaves it. -->
+			<!-- Open if a child is on the first time its menu opens (rows are drawn while the menu is
+			     hidden, maybe before the host's values arrive); then as the person leaves it. -->
 			{@const starting = status !== "unchecked"}
 			{@const open = ctx.menus.groupOpen(row.id, starting)}
 			{@const listId = `${name(row.id)}-list`}
-			<div class="mapsdk-option-group" {@attach () => ctx.menus.showGroup(row.id, starting)}>
+			<div
+				class="mapsdk-option-group"
+				{@attach () => {
+					if (ctx.menus.isOpen(menuId)) ctx.menus.showGroup(row.id, starting);
+				}}
+			>
 				<label class="mapsdk-option-row text-sm">
 					<input
 						type="checkbox"
