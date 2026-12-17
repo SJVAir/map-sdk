@@ -1055,8 +1055,8 @@ test("Pesticide Sprays: the row shows the badges and the card; off removes them"
 	await expect(tooltip).toContainText("Spray notice");
 	await expect(tooltip).toContainText("Upcoming");
 	await expect(tooltip).toContainText("Section MDM-T16S-R22E-03");
-	// The foot shows the explainer's first sentence.
-	await expect(tooltip).toContainText("A notice of intent is a grower telling the county");
+	// The foot shows the whole explainer, its "plan, not proof" caveat included.
+	await expect(tooltip).toContainText("It is a plan, not proof that spraying happened");
 	await page.mouse.move(x + 200, y + 200);
 	// Opening the list closed the Layers menu.
 	if (!(await row.isVisible())) await optionsTrigger(page, "Layers").click();

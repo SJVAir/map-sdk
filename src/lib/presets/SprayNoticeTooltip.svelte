@@ -14,7 +14,9 @@
 	// can't scroll or take focus). A header chip (the level's swatch and label, or the count), the
 	// county, and the section, said to be the square mile and not the field. One notice: its tag
 	// and a label/value list. Several: a compact row each (products left out), at most five, then
-	// one summary line for the rest. The foot: the explainer's first sentence and the source.
+	// one summary line for the rest. The foot: the server's whole explainer (its "a plan, not
+	// proof" caveat is not in the first sentence) and the source. Kept short: the frame clips
+	// anything taller than the map.
 
 	interface Props {
 		group: SprayNoticeGroupProperties;
@@ -58,12 +60,8 @@
 	const separator = $derived(messages("mapsdk_spray_list_separator"));
 	const ofConcern = $derived(messages("mapsdk_spray_of_concern"));
 
-	/** The explainer's first sentence ("…a plan, not proof…"). */
-	const explainer = $derived.by(() => {
-		const text = meta?.explainer?.summary.trim();
-		if (!text) return null;
-		return text.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? text;
-	});
+	/** The server's explainer, whole. */
+	const explainer = $derived(meta?.explainer?.summary.trim() || null);
 	const source = $derived(
 		scale?.source?.name ? messages("mapsdk_spray_source", { source: scale.source.name }) : null
 	);
@@ -71,9 +69,9 @@
 	const tag = (notice: SprayNotice) =>
 		messages(notice.state === "open" ? "mapsdk_spray_open" : "mapsdk_spray_upcoming");
 
-	/** A full date and time, with "PT" off a Pacific device. */
+	/** A short date and time ("Wed Dec 16, 7:00 am"), with "PT" off a Pacific device. */
 	function when(value: string): string {
-		const formatted = format.dateTime(value);
+		const formatted = shortDateTimeOf(format, value);
 		const zone = format.zoneLabel();
 		return zone ? messages("mapsdk_time_with_zone", { time: formatted, zone }) : formatted;
 	}
@@ -90,6 +88,15 @@
 		const method = methodLabel(notice, methods);
 		const treated = amount(notice);
 		return treated ? messages("mapsdk_spray_row_detail", { method, amount: treated }) : method;
+	}
+
+	/** A row's second line, split where the translated template places the chemicals. */
+	function rowParts(notice: SprayNotice): string[] {
+		const detail = rowDetail(notice);
+		if (notice.chemicals.length === 0) return [detail];
+		return messages("mapsdk_spray_row_chemicals", { detail, chemicals: CHEMICALS }).split(
+			CHEMICALS
+		);
 	}
 
 	const chemicalsOf = (notice: SprayNotice): Chemical[] =>
@@ -138,15 +145,18 @@
 				aria-hidden="true"
 			></span>
 			{chip}
+			{#if single}
+				<!-- One notice's tag shares the header row, to keep the card short. -->
+				<span class="mapsdk-spray-tag text-xs" class:open={single.state === "open"}
+					>{tag(single)}</span
+				>
+			{/if}
 		</span>
 		<span class="mapsdk-spray-title text-lg">{title}</span>
 		<span class="mapsdk-spray-where text-xs">{where}</span>
 
 		{#if single}
-			<span class="mapsdk-spray-tag text-xs" class:open={single.state === "open"}
-				>{tag(single)}</span
-			>
-			<dl class="mapsdk-spray-facts text-sm">
+			<dl class="mapsdk-spray-facts text-xs">
 				<dt>{messages("mapsdk_spray_scheduled")}</dt>
 				<dd>{when(single.scheduled_application)}</dd>
 				<dt>{messages("mapsdk_spray_through")}</dt>
@@ -180,15 +190,17 @@
 								>{tag(notice)}</span
 							>
 						</span>
-						<span>{rowDetail(notice)}</span>
-						{#if notice.chemicals.length}
-							<span>{@render chemicalList(chemicalsOf(notice), false)}</span>
-						{/if}
+						<span class="text-xs">
+							{#each rowParts(notice) as part, i (i)}{#if i > 0}{@render chemicalList(
+										chemicalsOf(notice),
+										false
+									)}{/if}{part}{/each}
+						</span>
 					</li>
 				{/each}
 			</ul>
 			{#if restLine}
-				<p class="mapsdk-spray-rest text-sm">
+				<p class="mapsdk-spray-rest text-xs">
 					{#each restLine.parts as part, i (i)}{#if i > 0}{@render chemicalList(
 								restLine.chemicals,
 								false
@@ -211,7 +223,7 @@
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 0.25rem;
+		gap: 0.125rem;
 		/* Phone-sized: the card never scrolls. */
 		max-width: 20rem;
 	}
@@ -237,6 +249,7 @@
 
 	.mapsdk-spray-title {
 		font-weight: 700;
+		line-height: 1.25;
 	}
 
 	.mapsdk-spray-where,
@@ -263,8 +276,8 @@
 	.mapsdk-spray-facts {
 		display: grid;
 		grid-template-columns: auto 1fr;
-		gap: 0.125rem 0.5rem;
-		margin: 0.25rem 0 0;
+		gap: 0 0.5rem;
+		margin: 0.125rem 0 0;
 	}
 
 	.mapsdk-spray-facts dt {
@@ -273,13 +286,14 @@
 
 	.mapsdk-spray-facts dd {
 		margin: 0;
+		font-weight: 500;
 	}
 
 	.mapsdk-spray-rows {
 		display: flex;
 		flex-direction: column;
-		gap: 0.375rem;
-		margin: 0.25rem 0 0;
+		gap: 0.125rem;
+		margin: 0.125rem 0 0;
 		padding: 0;
 		list-style: none;
 	}
@@ -307,7 +321,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.125rem;
-		margin-top: 0.25rem;
+		margin-top: 0.125rem;
 	}
 
 	.mapsdk-spray-foot p {

@@ -136,6 +136,7 @@
 	"mapsdk_spray_of_concern": "of concern",
 	"mapsdk_spray_none_listed": "None listed",
 	"mapsdk_spray_row_detail": "{method} · {amount}",
+	"mapsdk_spray_row_chemicals": "{detail} · {chemicals}",
 	"mapsdk_spray_summary": "+ {count} more, {dates}: {methods} · {chemicals}",
 	"mapsdk_spray_summary_no_chemicals": "+ {count} more, {dates}: {methods}",
 	"mapsdk_spray_summary_method": "{count} {method}",

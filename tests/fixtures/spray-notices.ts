@@ -17,7 +17,7 @@ export const SPRAY_META: SprayNoticesMeta = {
 	explainer: {
 		title: "What a notice of intent means",
 		summary:
-			"A notice of intent is a plan, not proof that spraying happened. Growers file one before applying a restricted pesticide.",
+			"A notice of intent is a grower telling the county they plan to apply a restricted pesticide. It is a plan, not proof that spraying happened, and the grower may begin any time up to four days after the scheduled date.",
 		sourceUrl: "https://example.org/noi"
 	}
 };

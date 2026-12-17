@@ -10,9 +10,21 @@ import SprayNoticeTooltip from "../../src/lib/presets/SprayNoticeTooltip.svelte"
 import { sprayNoticeScale } from "../fixtures/scales.js";
 import { SPRAY_META, sprayGroup, sprayNotice } from "../fixtures/spray-notices.js";
 
+// The host's Tailwind utilities the card uses (Tailwind 4's defaults), so heights read as in a host.
+const HOST_CSS = `
+	.text-xs { font-size: 0.75rem; line-height: 1rem; }
+	.text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+	.text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+	.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+		overflow: hidden; clip-path: inset(50%); white-space: nowrap; border-width: 0; }
+	body { font-family: ui-sans-serif, system-ui, sans-serif; line-height: 1.5; }
+	p { margin: 0; }
+`;
+document.head.append(Object.assign(document.createElement("style"), { textContent: HOST_CSS }));
+
 const format = createDefaultFormat("America/Los_Angeles");
 const SOURCE = "Source: California Department of Pesticide Regulation, SprayDays";
-const PLAN = "A notice of intent is a plan, not proof that spraying happened.";
+const EXPLAINER = SPRAY_META.explainer!.summary;
 
 const text = (root: Element) => root.textContent!.replace(/\s+/g, " ").trim();
 
@@ -35,14 +47,15 @@ describe("SprayNoticeTooltip", () => {
 		expect(root.querySelector(".mapsdk-spray-title")!.textContent).toBe("Kern County");
 		expect(all).toContain("Section MDM-T29S-R25E-08 (the square mile, not the field)");
 		expect(all).toContain("Window open");
-		expect(all).toContain("Scheduled 7:30 am Monday Dec 14, 2026");
-		expect(all).toContain("May begin through 7:30 am Friday Dec 18, 2026");
+		expect(all).toContain("Scheduled Mon Dec 14, 7:30 am");
+		expect(all).toContain("May begin through Fri Dec 18, 7:30 am");
 		expect(all).toContain("Method Field fumigation");
 		expect(all).toContain("Treated 23.48 Acres");
 		expect(all).toContain("Product K-PAM HL");
 		expect(all).toContain("Chemical Metam-potassium ⚠ of concern");
-		expect(all).toContain(PLAN);
-		expect(all).not.toContain("Growers file one");
+		// The whole explainer, caveat included: "a plan, not proof" is its second sentence.
+		expect(all).toContain(EXPLAINER);
+		expect(all).toContain("plan, not proof");
 		expect(all).toContain(SOURCE);
 	});
 
@@ -80,13 +93,15 @@ describe("SprayNoticeTooltip", () => {
 		const all = text(root);
 		expect(all).toContain("3 spray notices");
 		expect(rows(root)).toHaveLength(3);
-		expect(text(rows(root)[0])).toBe(
-			"Mon Dec 14, 7:30 am Window open Field fumigation · 23.48 Acres Metam-potassium ⚠ of concern"
-		);
+		expect([...rows(root)[0].children].map(text)).toEqual([
+			"Mon Dec 14, 7:30 am Window open",
+			"Field fumigation · 23.48 Acres · Metam-potassium ⚠ of concern"
+		]);
 		expect(text(rows(root)[1])).toContain("Upcoming Ground · 23.48 Acres");
 		expect(all).not.toContain("K-PAM HL");
 		expect(all).not.toContain("+");
 		expect(all).toContain(SOURCE);
+		expect(all).toContain("plan, not proof");
 	});
 
 	it("a row's of concern is for screen readers only, beside the glyph", async () => {
@@ -101,7 +116,7 @@ describe("SprayNoticeTooltip", () => {
 		const shown = show(sprayGroup([sprayNotice("n1", { chemicals: two }), sprayNotice("n2")]));
 		const line = rows(shown)[0].lastElementChild!.cloneNode(true) as Element;
 		for (const words of line.querySelectorAll(".sr-only")) words.remove();
-		expect(line.textContent).toBe("Alpha ⚠, Beta");
+		expect(line.textContent).toBe("Field fumigation · 23.48 Acres · Alpha ⚠, Beta");
 	});
 
 	it("13 notices: five rows and a summary of the other eight", async () => {
@@ -167,6 +182,15 @@ describe("SprayNoticeTooltip", () => {
 		expect(text(root)).toContain("1 spray notice");
 		expect(text(root)).not.toContain("Source:");
 		expect(root.querySelector(".mapsdk-spray-swatch")).toHaveClass("neutral");
+	});
+
+	it("stays short: one notice at most 300px, thirteen at most 405px (20rem wide)", async () => {
+		const one = show(sprayGroup([sprayNotice("n1")]));
+		expect(one.getBoundingClientRect().height).toBeLessThanOrEqual(300);
+		const crowded = show(sprayGroup(many(13)));
+		// 360px needs a 24rem card (measured 355px); at the phone-sized 20rem, five two-line rows,
+		// the summary and the whole explainer measure 403px.
+		expect(crowded.getBoundingClientRect().height).toBeLessThanOrEqual(405);
 	});
 
 	it("has no axe violations", async () => {
