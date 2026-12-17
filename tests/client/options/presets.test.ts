@@ -122,6 +122,71 @@ describe("settingsGroup", () => {
 		expect(defaults).toEqual({ clustered: true, basemap: "streets-v4" });
 	});
 
+	describe("Marker Clusters per type", () => {
+		const ev = { svg: "<svg></svg>" };
+		const pin = { svg: "<svg><circle/></svg>" };
+
+		it("is a group over one checkbox per type, in list order, each on", () => {
+			const { groups, defaults } = settingsGroup(mapWith(), {
+				clusters: {
+					icon: pin,
+					types: [
+						{ id: "monitors" },
+						{ id: "sprayNotices" },
+						{ id: "ev", label: "EV Chargers", icon: ev }
+					]
+				}
+			});
+			const row = groups[0].rows[0];
+			expect(row).toMatchObject({
+				kind: "group",
+				id: "clustered",
+				label: "Marker Clusters",
+				icon: pin
+			});
+			if (row.kind !== "group") throw new Error("not a group");
+			expect(row.children.map((c) => [c.kind, c.id, c.label])).toEqual([
+				["checkbox", "clustered:monitors", "Monitors"],
+				["checkbox", "clustered:sprayNotices", "Pesticide Sprays"],
+				["checkbox", "clustered:ev", "EV Chargers"]
+			]);
+			expect(row.children[2].icon).toBe(ev);
+			expect(defaults).toEqual({
+				"clustered:monitors": true,
+				"clustered:sprayNotices": true,
+				"clustered:ev": true,
+				basemap: "streets-v4"
+			});
+		});
+
+		it("builds the type keys on the clusters key", () => {
+			const { groups, defaults } = settingsGroup(mapWith(), {
+				clusters: { key: "clusters", types: [{ id: "monitors" }] },
+				basemap: false,
+				reset: false
+			});
+			expect(groups[0].rows[0]).toMatchObject({ kind: "group", id: "clusters" });
+			expect(defaults).toEqual({ "clusters:monitors": true });
+		});
+
+		it("an empty list keeps the single checkbox", () => {
+			const { groups, defaults } = settingsGroup(mapWith(), {
+				clusters: { types: [] },
+				basemap: false,
+				reset: false
+			});
+			expect(groups[0].rows[0]).toMatchObject({ kind: "checkbox", id: "clustered" });
+			expect(defaults).toEqual({ clustered: true });
+		});
+
+		it("a host's own type needs a label", () => {
+			settingsGroup(mapWith(), {
+				// @ts-expect-error -- only map-sdk's own types are labelled by map-sdk
+				clusters: { types: [{ id: "ev" }] }
+			});
+		});
+	});
+
 	it("leaves out what's turned off, and never two separators in a row", () => {
 		const { groups, defaults } = settingsGroup(mapWith(), { clusters: false, reset: false });
 		expect(groups[0].rows.map((r) => r.kind)).toEqual(["select", "radio"]);
