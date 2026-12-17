@@ -123,6 +123,9 @@ person too.
 ## Svelte, layout and focus
 
 - **Key `{#each}` by id or position, never by label:** equal labels throw `each_key_duplicate`.
+- **An options menu's rows are drawn while its dropdown is hidden,** before a host's values may
+  have arrived. Anything decided "when the person first sees it" (a `group` row's starting open
+  state) waits for `menus.isOpen(menuId)`, not the first render.
 - **Props are live.** Don't read one in an effect's cleanup; capture it in the effect.
 - **An effect that calls a setter must not track what the setter writes.** Wrap the call in
   `untrack`. One such bug showed only with a GL map attached.
@@ -160,6 +163,8 @@ person too.
 - **Legend sections are shared between equal `ScaleRef`s.** A shared section takes the first
   member's values, so a test has to put the member that sets the value second.
 - **Text on a level color uses `readableTextExpression`,** never a theme token.
+- **`pointsPlugin` has no `legendThresholds`.** Only `shapesPlugin` (and the presets on it) can
+  hide a blocks legend's threshold text.
 
 ## SDK
 
@@ -198,5 +203,8 @@ Every push, merge, tag and release needs the user's own yes (`CLAUDE.md`).
   If the publish job was skipped, nothing was published.
 - **To re-create a release that never published:** confirm the version isn't on npm, delete the
   release with `--cleanup-tag`, check the tag is gone from `origin`, then create it again.
-- **npm's dist-tags can lag a few minutes** after a publish. Use
-  `npm view @sjvair/map-sdk dist-tags --prefer-online`.
+- **`gh release edit` on a published release doesn't publish again.**
+- **A release takes about 13 minutes to reach npm:** the workflow reruns `ci.yml` first. A host's
+  pin waits for it. The publish log shows `+ @sjvair/map-sdk@x` minutes before npm lists it.
+- **npm can serve cached dist-tags,** even with `npm view … --prefer-online`. Check
+  `https://registry.npmjs.org/-/package/@sjvair/map-sdk/dist-tags` instead.
