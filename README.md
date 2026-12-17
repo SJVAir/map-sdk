@@ -784,7 +784,7 @@ follows a value, are you recomputing `groups`.
 **A `group` row is a dropdown.** Its chevron is its own button (`aria-expanded`, named
 "{label} choices" by `mapsdk_options_group_toggle`) that opens and closes the list. The list
 starts open if one of its children is on when its menu first opens, and then stays as the person
-leaves it: the toolbar keeps that per group id while the page is open (across closing the menu,
+leaves it: the toolbar keeps that per menu and group id while the page is open (across closing the menu,
 in the wide dropdown and the narrow panel alike), never in `values`, and Reset doesn't change it.
 The checkbox, and a click on the row's words, turns every child on (from unchecked or partly
 checked), which also opens the list, or off (from checked), which leaves the list open. A
@@ -793,7 +793,7 @@ checked), which also opens the list, or off (from checked), which leaves the lis
 **Layout.** In every row the control comes first, then the icon, then the text. A `select`'s or
 labelled `radio`'s heading has no control: its icon sits in the rows' icon column (its text there
 when it has none), and its choices start where its text starts. Nested rows start where their
-parent's text starts, with a guide line under the parent's checkbox.
+parent's text starts, whatever their kind, with a guide line under the parent's checkbox.
 
 A select with grouped choices:
 
@@ -833,7 +833,9 @@ hasInside?, collocation?, none?, icons?, keys?, cluster? })`: monitor-map's Poll
   lists the layers that cluster: then it's a `group` (id `clusters.key`) with a checkbox per type
   on `` `${key}:${id}` ``, each on. map-sdk names its own types, `{ id: "monitors" }` (Monitors)
   and `{ id: "sprayNotices" }` (Pesticide Sprays); your own layer gives `{ id, label }` with an
-  already-translated label (`ClusterType`). Each takes an optional `icon`. You pass each key to
+  already-translated label (`ClusterType`; declare a list kept in a variable as `ClusterType[]`,
+  or TypeScript widens `id` and asks for a label). Each takes an optional `icon`; a type listed
+  twice throws. You pass each key to
   its layer: `monitorsPlugin`'s `clustered`, `sprayNoticesPlugin`'s `cluster`, your own.
 - `carryClustered(values, settings, key?)`: values saved before you passed `types` hold one
   boolean at the clusters key (read from `settings`, so a custom `clusters.key` needs no `key`);

@@ -77,12 +77,14 @@
 			<!-- Open if a child is on the first time its menu opens (rows are drawn while the menu is
 			     hidden, maybe before the host's values arrive); then as the person leaves it. -->
 			{@const starting = status !== "unchecked"}
-			{@const open = ctx.menus.groupOpen(row.id, starting)}
-			{@const listId = `${name(row.id)}-list`}
+			<!-- Per menu: one group id may sit in two menus of a toolbar. -->
+			{@const groupKey = `${menuId}:${row.id}`}
+			{@const open = ctx.menus.groupOpen(groupKey, starting)}
+			{@const listId = `${ctx.uid}-menu-${menuId}-row-${row.id}-list`}
 			<div
 				class="mapsdk-option-group"
 				{@attach () => {
-					if (ctx.menus.isOpen(menuId)) ctx.menus.showGroup(row.id, starting);
+					if (ctx.menus.isOpen(menuId)) ctx.menus.showGroup(groupKey, starting);
 				}}
 			>
 				<label class="mapsdk-option-row text-sm">
@@ -97,7 +99,7 @@
 							const on = status !== "checked";
 							ctx.emit(applyGroup(row, ctx.values, on));
 							// Turning them on shows them; turning them off leaves the list as it is.
-							if (on && !ctx.readonly) ctx.menus.openGroup(row.id);
+							if (on && !ctx.readonly) ctx.menus.openGroup(groupKey);
 							// The host's values decide what shows; until they arrive, show what they were.
 							e.currentTarget.checked = status === "checked";
 							e.currentTarget.indeterminate = status === "indeterminate";
@@ -110,13 +112,13 @@
 					type="button"
 					class="mapsdk-option-group-toggle mapsdk-focus-inset"
 					aria-expanded={open}
-					aria-controls={listId}
+					aria-controls={open ? listId : undefined}
 					aria-label={ctx.map.messages("mapsdk_options_group_toggle", { label: row.label })}
 					onclick={(e) => {
 						// Safari doesn't focus a clicked button; focus in the list it closes would fall
 						// to the page.
 						e.currentTarget.focus();
-						ctx.menus.toggleGroup(row.id, starting);
+						ctx.menus.toggleGroup(groupKey, starting);
 					}}
 				>
 					<span class="mapsdk-option-chevron" class:mapsdk-option-chevron-closed={!open}>
@@ -237,7 +239,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.375rem 0.75rem;
+		padding: 0.375rem 0.75rem 0.375rem var(--mapsdk-option-inset, 0.75rem);
 		cursor: pointer;
 		white-space: nowrap;
 		user-select: none;
@@ -325,8 +327,9 @@
 		transform: rotate(-90deg);
 	}
 
-	/* Columns: a row's checkbox starts at 0.75rem, its icon at 2.25rem, its text at 4rem (a 1rem
-	   control and a 1.25rem icon, 0.5rem gaps); with no icon, its text at 2.25rem. A heading has no
+	/* Columns, from --mapsdk-option-inset (0.75rem at the top, where a nested block's rows start
+	   otherwise): a row's control at the inset, its icon 1.5rem in, its text 3.25rem in (a 1rem
+	   control and a 1.25rem icon, 0.5rem gaps), or 1.5rem in with no icon. A heading has no
 	   control: its icon, or its text when it has none, takes the icon column, and its choices start
 	   where its text does. */
 	.mapsdk-option-heading {
@@ -334,48 +337,33 @@
 		align-items: center;
 		gap: 0.5rem;
 		margin: 0;
-		padding: 0.375rem 0.75rem 0 2.25rem;
+		padding: 0.375rem 0.75rem 0 calc(var(--mapsdk-option-inset, 0.75rem) + 1.5rem);
 	}
 
 	.mapsdk-option-radios[data-headed="text"] > .mapsdk-option-row {
-		padding-left: 2.25rem;
+		padding-left: calc(var(--mapsdk-option-inset, 0.75rem) + 1.5rem);
 	}
 
 	.mapsdk-option-radios[data-headed="icon"] > .mapsdk-option-row {
-		padding-left: 4rem;
+		padding-left: calc(var(--mapsdk-option-inset, 0.75rem) + 3.25rem);
 	}
 
-	/* The guide line sits under the parent's checkbox centre (0.75rem + half of 1rem, less its
-	   1px), and a child starts where the parent's text starts. The line is a border outside the
-	   rows (a hovered row's background never covers it) that always takes its 1px, transparent
-	   without a --border, so the alignment holds either way. */
+	/* A nested block's rows start where the parent's text starts: its inset is that, less where
+	   the block begins. The block itself still reads the parent's inset: its guide line sits under
+	   the parent's checkbox centre (the inset plus half of 1rem, less its 1px). The line is a
+	   border outside the rows (a hovered row's background never covers it) that always takes its
+	   1px, transparent without a --border, so the alignment holds either way. */
 	.mapsdk-option-children {
-		margin-left: calc(1.25rem - 1px);
+		margin-left: calc(var(--mapsdk-option-inset, 0.75rem) + 0.5rem - 1px);
 		border-left: 1px solid var(--border, transparent);
 	}
 
-	.mapsdk-option-children > :global(.mapsdk-option-row),
-	.mapsdk-option-children
-		> :global(.mapsdk-option-radios:not([data-headed]))
-		> :global(.mapsdk-option-row) {
-		padding-left: 1rem;
+	.mapsdk-option-children > :global(*) {
+		--mapsdk-option-inset: 1rem;
 	}
 
-	.mapsdk-option-children[data-under-icon] > :global(.mapsdk-option-row),
-	.mapsdk-option-children[data-under-icon]
-		> :global(.mapsdk-option-radios:not([data-headed]))
-		> :global(.mapsdk-option-row) {
-		padding-left: 2.75rem;
-	}
-
-	/* A nested block sits under its parent row's checkbox centre: that row's padding plus half a
-	   checkbox. */
-	.mapsdk-option-children > :global(.mapsdk-option-children) {
-		margin-left: calc(1.5rem - 1px);
-	}
-
-	.mapsdk-option-children[data-under-icon] > :global(.mapsdk-option-children) {
-		margin-left: calc(3.25rem - 1px);
+	.mapsdk-option-children[data-under-icon] > :global(*) {
+		--mapsdk-option-inset: 2.75rem;
 	}
 
 	.mapsdk-option-select {
@@ -384,8 +372,8 @@
 
 	.mapsdk-option-select select {
 		display: block;
-		width: calc(100% - 3rem);
-		margin: 0.25rem 0.75rem 0 2.25rem;
+		width: calc(100% - var(--mapsdk-option-inset, 0.75rem) - 2.25rem);
+		margin: 0.25rem 0.75rem 0 calc(var(--mapsdk-option-inset, 0.75rem) + 1.5rem);
 		padding: 0.375rem;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-control, var(--radius));
@@ -394,8 +382,8 @@
 	}
 
 	.mapsdk-option-select[data-headed="icon"] select {
-		width: calc(100% - 4.75rem);
-		margin-left: 4rem;
+		width: calc(100% - var(--mapsdk-option-inset, 0.75rem) - 4rem);
+		margin-left: calc(var(--mapsdk-option-inset, 0.75rem) + 3.25rem);
 	}
 
 	.mapsdk-option-action {

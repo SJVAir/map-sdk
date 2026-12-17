@@ -60,9 +60,9 @@ export class OptionsMenus {
 	}
 
 	/**
-	 * Group rows' dropdowns, by row id: open or closed as first shown, then as the person left
-	 * them. Kept while the page is open (across closing a menu, and a group leaving and coming
-	 * back), shared by the wide dropdown and the narrow panel, never in the values.
+	 * Group rows' dropdowns, by `${menuId}:${rowId}`: open or closed as first shown, then as the
+	 * person left them. Kept while the page is open (across closing a menu, and a group leaving and
+	 * coming back), shared by the wide dropdown and the narrow panel, never in the values.
 	 */
 	#groups = new SvelteMap<string, boolean>();
 

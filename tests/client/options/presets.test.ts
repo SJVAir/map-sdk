@@ -179,6 +179,12 @@ describe("settingsGroup", () => {
 			expect(defaults).toEqual({ clustered: true });
 		});
 
+		it("refuses a type listed twice, naming it", () => {
+			expect(() =>
+				settingsGroup(mapWith(), { clusters: { types: [{ id: "monitors" }, { id: "monitors" }] } })
+			).toThrow(/"monitors"/);
+		});
+
 		it("a host's own type needs a label", () => {
 			settingsGroup(mapWith(), {
 				// @ts-expect-error -- only map-sdk's own types are labelled by map-sdk

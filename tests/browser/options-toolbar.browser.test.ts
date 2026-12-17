@@ -298,6 +298,35 @@ describe("OptionsToolbar, wide", () => {
 			expect(document.activeElement).toBe(chevron("Low-cost sensors"));
 		});
 
+		it("names no list in aria-controls while the list is closed", async () => {
+			await setup({ values: offValues() });
+			await trigger("Monitors").click();
+			expect(chevron("Low-cost sensors").hasAttribute("aria-controls")).toBe(false);
+		});
+
+		it("the same group id in two menus keeps two lists, each opened alone", async () => {
+			const sub = (id: string, label: string): OptionGroup => ({
+				id,
+				label,
+				cluster: "main",
+				rows: [
+					{
+						kind: "group",
+						id: "shared",
+						label: `${label} group`,
+						children: [{ kind: "checkbox", id: `${id}:a`, label: `${label} A` }]
+					}
+				]
+			});
+			await setup({ groups: [sub("one", "One"), sub("two", "Two")], values: {} });
+			await trigger("One").click();
+			await page.getByRole("button", { name: "One group choices" }).click();
+			const lists = [...document.querySelectorAll(".mapsdk-option-children")].map((l) => l.id);
+			expect(new Set(lists).size).toBe(lists.length);
+			await trigger("Two").click();
+			expect(chevron("Two group").getAttribute("aria-expanded")).toBe("false");
+		});
+
 		it("Enter on the chevron opens the list", async () => {
 			await setup({ values: offValues() });
 			await trigger("Monitors").click();

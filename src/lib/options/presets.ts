@@ -118,6 +118,13 @@ export function settingsGroup(map: MapContext, options: SettingsGroupOptions = {
 		const icon = options.clusters?.icon;
 		const types = options.clusters?.types ?? [];
 		if (types.length) {
+			const seen = new Set<string>();
+			for (const type of types) {
+				if (seen.has(type.id)) {
+					throw new Error(`map-sdk: settingsGroup clusters.types lists "${type.id}" twice`);
+				}
+				seen.add(type.id);
+			}
 			const children = types.map((type): OptionCheckbox => {
 				const child: OptionCheckbox = {
 					kind: "checkbox",

@@ -771,6 +771,39 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 				},
 				{
 					kind: "checkbox",
+					id: "host",
+					label: "Host",
+					icon: dot,
+					children: [
+						{
+							kind: "group",
+							id: "nested",
+							label: "Nested",
+							children: [{ kind: "checkbox", id: "leaf", label: "Leaf" }]
+						},
+						{
+							kind: "radio",
+							id: "sub",
+							label: "Sub",
+							choices: [
+								{ value: "x", label: "Ex" },
+								{ value: "y", label: "Why" }
+							]
+						},
+						{
+							kind: "select",
+							id: "pick",
+							label: "Pick",
+							icon: dot,
+							choices: [
+								{ value: "p", label: "P" },
+								{ value: "q", label: "Q" }
+							]
+						}
+					]
+				},
+				{
+					kind: "checkbox",
 					id: "weather",
 					label: "Weather",
 					icon: dot,
@@ -803,7 +836,11 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 				theme: "light",
 				plain: "one",
 				weather: true,
-				reading: "temp"
+				reading: "temp",
+				host: true,
+				leaf: true,
+				sub: "x",
+				pick: "p"
 			}
 		});
 		const props = layout === "narrow" ? { class: "narrow-map" } : {};
@@ -853,6 +890,18 @@ describe("OptionsToolbar child rows line up with their parent", () => {
 			await userEvent.keyboard("{Shift>}{Tab}{/Shift}{Tab}");
 			expect(document.activeElement).toBe(toggle);
 			expect(getComputedStyle(toggle).outlineOffset).toBe("-3px");
+		});
+
+		it(`${layout}: any row nested under a checkbox starts at the parent's text`, async () => {
+			await open(layout);
+			// A group: its checkbox at the parent's text, its own child at its text.
+			sameLeft(input("Nested"), text("Host"));
+			sameLeft(input("Leaf"), text("Nested"));
+			// Headings take the nested rows' icon column; their choices start at their text.
+			expect(box(headingText("Sub")).left - box(input("Nested")).left).toBeCloseTo(24, 0);
+			sameLeft(radio("Ex"), headingText("Sub"));
+			sameLeft(headingIcon("Pick"), headingText("Sub"));
+			sameLeft(page.getByRole("combobox", { name: "Pick" }).element(), headingText("Pick"));
 		});
 
 		it(`${layout}: headings are not bold`, async () => {
