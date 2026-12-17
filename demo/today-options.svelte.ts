@@ -10,6 +10,7 @@ import {
 	settingsGroup,
 	sprayNoticesOptions,
 	sprayNoticesPlugin,
+	type ClusterType,
 	type MapContext,
 	type OptionGroup,
 	type OptionValues,
@@ -25,6 +26,12 @@ import type {
 } from "../src/lib/stores/index.js";
 import { DemoSprayNotices } from "./spray-sample.svelte.js";
 import { ICONS } from "./toolbar-icons.js";
+
+/** The demo's layers that cluster, each with its own Marker Clusters switch. */
+const CLUSTER_TYPES: ClusterType[] = [
+	{ id: "monitors", icon: ICONS.monitors },
+	{ id: "sprayNotices", icon: ICONS.spray }
+];
 
 type MonitorsStore = ReturnType<typeof createMonitorsStore>;
 
@@ -134,7 +141,7 @@ export class TodayOptions {
 		};
 		const settings = settingsGroup(this.#map, {
 			icon: ICONS.settings,
-			clusters: { icon: ICONS.clusters },
+			clusters: { icon: ICONS.clusters, types: CLUSTER_TYPES },
 			basemap: { icons: { basemap: ICONS.basemap, theme: ICONS.theme } },
 			reset: { icon: ICONS.reset }
 		});
@@ -154,7 +161,7 @@ export class TodayOptions {
 			...hmsOptions(this.#map).defaults,
 			...sprayNoticesOptions(this.#map).defaults,
 			...weatherStationsOptions(this.#map).defaults,
-			...settingsGroup(this.#map).defaults
+			...settingsGroup(this.#map, { clusters: { types: CLUSTER_TYPES } }).defaults
 		};
 		this.defaults = defaults;
 		this.apply(defaults, Object.keys(defaults));
@@ -193,7 +200,7 @@ export class TodayOptions {
 			map.removePlugin("weather-stations");
 		}
 		if (
-			changed.includes("clustered") ||
+			changed.includes("clustered:monitors") ||
 			(weatherChanged && weatherOn) ||
 			!map.plugins.some((p) => p.id === "monitors")
 		) {
@@ -205,7 +212,7 @@ export class TodayOptions {
 					id: "monitors",
 					selectable: true,
 					selectedStyle: "enlarge",
-					clustered: values.clustered !== false
+					clustered: values["clustered:monitors"] !== false
 				}),
 				{
 					selectionMode: "single",
@@ -216,9 +223,13 @@ export class TodayOptions {
 				}
 			);
 		}
-		// Spray notices: below the monitors, clustered with them; loaded on the first turn-on.
+		// Spray notices: below the monitors, with their own Marker Clusters switch; loaded on the
+		// first turn-on.
 		const sprayOn = values.sprayNotices === true;
-		if (changed.includes("sprayNotices") || (sprayOn && changed.includes("clustered"))) {
+		if (
+			changed.includes("sprayNotices") ||
+			(sprayOn && changed.includes("clustered:sprayNotices"))
+		) {
 			const shown = map.plugins.some((p) => p.id === "spray-notices");
 			if (shown) map.removePlugin("spray-notices");
 			if (sprayOn) {
@@ -229,7 +240,7 @@ export class TodayOptions {
 						source: this.#spraySource,
 						meta: this.#spraySource.meta,
 						layerLabel: map.messages("mapsdk_spray_notices_row"),
-						cluster: values.clustered !== false
+						cluster: values["clustered:sprayNotices"] !== false
 					}),
 					{ before: "monitors" }
 				);

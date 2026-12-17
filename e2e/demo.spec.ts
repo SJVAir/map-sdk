@@ -754,6 +754,31 @@ test("toolbar: Monitors' rows filter the map's monitors", async ({ page }) => {
 	await expect(list.getByRole("option", { name: /Fixture Alpha/ })).toHaveCount(0);
 });
 
+test("toolbar: Marker Clusters has a switch per layer, and Monitors' turns its clusters off", async ({
+	page
+}) => {
+	const map = todayMap(page);
+	const monitorClusterLayers = () =>
+		page.evaluate(() => {
+			const today = (window as unknown as { __mapsdkDemo: { today: { gl: unknown } } }).__mapsdkDemo
+				.today;
+			const gl = today.gl as { getStyle(): { layers: Array<{ id: string }> } } | null;
+			return (gl?.getStyle().layers ?? []).filter((l) => /:monitors:cluster-/.test(l.id)).length;
+		});
+	await expect.poll(monitorClusterLayers).toBeGreaterThan(0);
+	await optionsTrigger(page, "Settings").click();
+	const toggle = map.getByRole("button", { name: "Marker Clusters choices" });
+	await expect(toggle).toHaveAttribute("aria-expanded", "true");
+	await expect(map.getByRole("checkbox", { name: "Pesticide Sprays" }).last()).toBeChecked();
+	await map.getByRole("checkbox", { name: "Monitors", exact: true }).uncheck();
+	await expect.poll(monitorClusterLayers).toBe(0);
+	await expect(map.getByRole("checkbox", { name: "Marker Clusters" })).toBeChecked({
+		indeterminate: true
+	});
+	await toggle.click();
+	await expect(map.getByRole("checkbox", { name: "Monitors", exact: true })).toHaveCount(0);
+});
+
 test("modifier: Shift-click marks without opening the card", async ({ page }) => {
 	await zoomTo(page, "right", ALPHA_LNGLAT);
 	const { x, y } = await monitorPoint(page, "right", ALPHA_LNGLAT);
