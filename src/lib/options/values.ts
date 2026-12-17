@@ -1,4 +1,4 @@
-import type { OptionChoice, OptionRow, OptionValues } from "./types.js";
+import type { OptionChoice, OptionRow, OptionsPreset, OptionValues } from "./types.js";
 
 type GroupRow = Extract<OptionRow, { kind: "group" }>;
 
@@ -69,4 +69,24 @@ export function choiceRuns(
 		else runs.push({ group, choices: [choice] });
 	}
 	return runs;
+}
+
+/**
+ * Saved values from before per-type Marker Clusters: a boolean at `key` (default `"clustered"`)
+ * becomes each of the settings preset's `${key}:<type>` keys (a type's own saved value is kept),
+ * and `key` is dropped. Values without one, or a preset without per-type keys, come back as they
+ * were. Call it on saved values before checking them against the defaults.
+ */
+export function carryClustered(
+	values: OptionValues,
+	settings: OptionsPreset,
+	key = "clustered"
+): OptionValues {
+	const saved = values[key];
+	const types = Object.keys(settings.defaults).filter((k) => k.startsWith(`${key}:`));
+	if (typeof saved !== "boolean" || types.length === 0) return values;
+	const next: OptionValues = { ...values };
+	delete next[key];
+	for (const type of types) if (!(type in values)) next[type] = saved;
+	return next;
 }
