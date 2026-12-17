@@ -121,11 +121,16 @@
 		{/if}
 	{:else if row.kind === "radio"}
 		{@const current = ctx.valueOf(row.id)}
-		<div role="radiogroup" aria-label={row.label ?? groupLabel} class="mapsdk-option-radios">
+		<div
+			role="radiogroup"
+			aria-label={row.label ?? groupLabel}
+			class="mapsdk-option-radios"
+			data-headed={row.label ? (row.icon ? "icon" : "text") : undefined}
+		>
 			{#if row.label}
 				<p class="mapsdk-option-heading text-sm" aria-hidden="true">
 					{#if row.icon}<OptionIcon icon={row.icon} />{/if}
-					{row.label}
+					<span class="mapsdk-option-heading-text">{row.label}</span>
 				</p>
 			{/if}
 			{#each row.choices as choice (choice.value)}
@@ -163,10 +168,10 @@
 		</div>
 	{:else if row.kind === "select"}
 		{@const chosen = choiceFor(row, ctx.valueOf(row.id))?.value ?? ""}
-		<div class="mapsdk-option-select">
+		<div class="mapsdk-option-select" data-headed={row.icon ? "icon" : "text"}>
 			<label for={name(row.id)} class="mapsdk-option-heading text-sm">
 				{#if row.icon}<OptionIcon icon={row.icon} />{/if}
-				{row.label}
+				<span class="mapsdk-option-heading-text">{row.label}</span>
 			</label>
 			<select
 				id={name(row.id)}
@@ -309,8 +314,28 @@
 		transform: rotate(-90deg);
 	}
 
-	/* The guide line sits under the parent's checkbox centre. A child's checkbox is centred under
-	   the parent's icon, or starts at its label when it has none. The line is a border outside the
+	/* Columns: a row's checkbox starts at 0.75rem, its icon at 2.25rem, its text at 4rem (a 1rem
+	   control and a 1.25rem icon, 0.5rem gaps); with no icon, its text at 2.25rem. A heading has no
+	   control: its icon, or its text when it has none, takes the icon column, and its choices start
+	   where its text does. */
+	.mapsdk-option-heading {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0;
+		padding: 0.375rem 0.75rem 0 2.25rem;
+	}
+
+	.mapsdk-option-radios[data-headed="text"] > .mapsdk-option-row {
+		padding-left: 2.25rem;
+	}
+
+	.mapsdk-option-radios[data-headed="icon"] > .mapsdk-option-row {
+		padding-left: 4rem;
+	}
+
+	/* The guide line sits under the parent's checkbox centre (0.75rem + half of 1rem, less its
+	   1px), and a child starts where the parent's text starts. The line is a border outside the
 	   rows (a hovered row's background never covers it) that always takes its 1px, transparent
 	   without a --border, so the alignment holds either way. */
 	.mapsdk-option-children {
@@ -318,30 +343,28 @@
 		border-left: 1px solid var(--border, transparent);
 	}
 
-	.mapsdk-option-children > :global(.mapsdk-option-row) {
+	.mapsdk-option-children > :global(.mapsdk-option-row),
+	.mapsdk-option-children
+		> :global(.mapsdk-option-radios:not([data-headed]))
+		> :global(.mapsdk-option-row) {
 		padding-left: 1rem;
 	}
 
-	.mapsdk-option-children[data-under-icon] > :global(.mapsdk-option-row) {
-		padding-left: 1.125rem;
+	.mapsdk-option-children[data-under-icon] > :global(.mapsdk-option-row),
+	.mapsdk-option-children[data-under-icon]
+		> :global(.mapsdk-option-radios:not([data-headed]))
+		> :global(.mapsdk-option-row) {
+		padding-left: 2.75rem;
 	}
 
-	/* A nested block: its parent row's padding plus half a checkbox. */
+	/* A nested block sits under its parent row's checkbox centre: that row's padding plus half a
+	   checkbox. */
 	.mapsdk-option-children > :global(.mapsdk-option-children) {
 		margin-left: calc(1.5rem - 1px);
 	}
 
 	.mapsdk-option-children[data-under-icon] > :global(.mapsdk-option-children) {
-		margin-left: calc(1.625rem - 1px);
-	}
-
-	.mapsdk-option-heading {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		margin: 0;
-		padding: 0.375rem 0.75rem 0;
-		font-weight: 600;
+		margin-left: calc(3.25rem - 1px);
 	}
 
 	.mapsdk-option-select {
@@ -350,13 +373,18 @@
 
 	.mapsdk-option-select select {
 		display: block;
-		width: calc(100% - 1.5rem);
-		margin: 0.25rem 0.75rem 0;
+		width: calc(100% - 3rem);
+		margin: 0.25rem 0.75rem 0 2.25rem;
 		padding: 0.375rem;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-control, var(--radius));
 		background: var(--background);
 		color: var(--foreground);
+	}
+
+	.mapsdk-option-select[data-headed="icon"] select {
+		width: calc(100% - 4.75rem);
+		margin-left: 4rem;
 	}
 
 	.mapsdk-option-action {
