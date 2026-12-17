@@ -189,7 +189,7 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   declarations (`types.ts`: `OptionGroup`, `OptionRow`, `OptionValues`), pure value logic
   (`values.ts`: select-all, reset, one change per action, `carryClustered` for a saved single
   `clustered`), `menus.svelte.ts` (per-toolbar open state: menus, and each `group` row's dropdown,
-  by row id, starting open if a child is on when its menu first opens, kept while the page is
+  by menu and row id, starting open if a child is on when its menu first opens, kept while the page is
   open, never in the values), `OptionsMenu` (a trigger and its dropdown, or a narrow-panel section; a press that
   starts inside it never closes it on focusout, so a host's focusable ancestor taking focus from a
   label press doesn't), the recursive `OptionRows` (a group row's chevron is its own button,
