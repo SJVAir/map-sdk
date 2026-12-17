@@ -676,8 +676,8 @@ at the monitors' radius and zoom that sum their notices ("12 spray notices in 5 
 The hover (and tap) card names the county and section and lists the notices, each tagged "Window
 open" or "Upcoming": one notice in full (scheduled time, how long it may begin, method, amount,
 products, chemicals with those of concern marked), or up to five compact rows and a summary line
-for the rest. Its foot has the explainer's first sentence and the source. Sections are listed one
-row each, the count in the name ("2 spray notices, MDM-T20S-R18E-14, Fresno County"); they are
+for the rest. Its foot has the server's whole explainer summary and the source. Sections are listed
+one row each, the count in the name ("2 spray notices, MDM-T20S-R18E-14, Fresno County"); they are
 never selectable and mark no places. The legend shows the badge with the level's label, "Numbered:
 how many notices", the explainer's summary, "No spray notices right now" when there are none, and
 "Spray notices couldn't be loaded." when the store can't get them. The colour, labels, method
@@ -690,11 +690,13 @@ provider. The plugin id is `spray-notices` by default.
   imports once a day), and on a return to the tab once the interval has passed. It has the weather
   stations store's `init({ signal? })`, `pauseAutoUpdate()`, `resumeAutoUpdate()`, `status`,
   `initialized`, `dataSource` and `dispose()`, plus `meta` (method labels by code and the explainer,
-  `SprayNoticesMeta`, or null). Each notice's state follows the clock with no request: "upcoming"
-  before its scheduled time, "open" until its window ends, then it drops off; one timer waits for
-  the next change. A failed load (including the server's 2,000-notice cap) is
-  `{ state: "unavailable", reason: "spray-notices" }` and the next refresh tries again; a failed
-  refresh keeps the notices it had. No notices is `ready` with an empty collection.
+  `SprayNoticesMeta`, or null; the notices never wait for it, and a failed meta is asked for again
+  a minute later, on the next refresh and on a return to the tab). Each notice's state follows the
+  clock with no request: "upcoming" before its scheduled time, "open" until its window ends, then
+  it drops off; one timer waits for the next change. A failed load (including the server's
+  2,000-notice cap) is `{ state: "unavailable", reason: "spray-notices" }` and the next refresh
+  tries again; a failed refresh keeps the notices it had. No notices is `ready` with an empty
+  collection.
 - **`sprayNoticesOptions(map, { key?, icons? })`** gives the toolbar row, a "Pesticide Sprays"
   checkbox (`sprayNotices`, off by default), and its `defaults`. The host brings the icon.
 - **`SPRAY_NOTICES_SCALE`** (`{ dataset: "pesticide-notices", entryType: "spray-notice" }`),
@@ -1241,7 +1243,8 @@ from:
 - `format`: numbers, date-times in America/Los_Angeles, a "PT" zone label when the device is
   elsewhere, and `relativeTime(date, now?)` ("5 minutes ago"). The optional `shortDateTime`
   ("Mon Dec 14, 7:30 am") and `shortDate` ("Dec 13") are the spray card's compact forms; without
-  them it uses `dateTime`.
+  them it uses `dateTime`. `shortDateTimeOf(format, value)` and `shortDateOf(format, value)` (from
+  `@sjvair/map-sdk/data`) call them with that fallback.
 
 Every UI string is a `mapsdk_*` key. To translate them in a Paraglide project, add
 `node_modules/@sjvair/map-sdk/dist/data/messages/en.json` (exported as
@@ -1300,7 +1303,8 @@ local sjvair.com stack at `http://localhost:8000`.
   Without it the plugin adds exactly the layers it did.
 - **`FormatProvider.shortDateTime(value)`** ("Mon Dec 14, 7:30 am") and **`shortDate(value)`**
   ("Dec 13") are new optional methods; the default provider has both, and the spray card falls
-  back to `dateTime` when a host's provider lacks them.
+  back to `dateTime` when a host's provider lacks them. `shortDateTimeOf(format, value)` and
+  `shortDateOf(format, value)` from `@sjvair/map-sdk/data` apply that fallback.
 - **`symbols` legends** (`LegendData`) take an optional `unitsLine` and `note`, as the other
   legend forms do.
 - **New message keys:** `mapsdk_spray_notices_row`, `mapsdk_spray_notice_count_one`, `_other`,
@@ -1311,10 +1315,10 @@ local sjvair.com stack at `http://localhost:8000`.
   `mapsdk_spray_method`, `mapsdk_spray_treated`, `mapsdk_spray_amount`, `mapsdk_spray_not_given`,
   `mapsdk_spray_products_one`, `_other`, `mapsdk_spray_chemicals_one`, `_other`,
   `mapsdk_spray_of_concern`, `mapsdk_spray_none_listed`, `mapsdk_spray_row_detail`,
-  `mapsdk_spray_summary`, `mapsdk_spray_summary_no_chemicals`, `mapsdk_spray_summary_method`,
-  `mapsdk_spray_date_range`, `mapsdk_spray_list_separator`, `mapsdk_spray_source`,
-  `mapsdk_spray_unavailable`, `mapsdk_spray_none_now` and `mapsdk_spray_legend_units`. A host
-  that supplies a full message table must add these keys.
+  `mapsdk_spray_row_chemicals`, `mapsdk_spray_summary`, `mapsdk_spray_summary_no_chemicals`,
+  `mapsdk_spray_summary_method`, `mapsdk_spray_date_range`, `mapsdk_spray_list_separator`,
+  `mapsdk_spray_source`, `mapsdk_spray_unavailable`, `mapsdk_spray_none_now` and
+  `mapsdk_spray_legend_units`. A host that supplies a full message table must add these keys.
 - The data-dashboard's own spray notice layer could use `sprayNoticesPlugin` and
   `createSprayNoticesStore`; nothing in this release depends on it.
 - Nothing removed. Still needs `@sjvair/sdk` `^5.1.0`.

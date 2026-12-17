@@ -217,4 +217,4 @@ Card (spec, "The card"): single form and several form per the mockup; method lab
 - [ ] **Step 2: Run** `npx playwright test --project chromium e2e/demo.spec.ts`. Expected: the new case fails.
 - [ ] **Step 3: Add the demo layer and the docs; bump to 1.4.0.**
 - [ ] **Step 4: Run everything:** `npm run check && npm run lint && npm test && npm run test:bundle && npm run test:licenses && npx playwright test --project chromium --project firefox`. Expected: all pass. Report the exact output.
-- [ ] **Step 5: Commit** `chore: 1.4.0` (docs in the same commit or the one before). Then stop: monitor-map tries it through `map-sdk:pack` before anything is pushed. Pushing, the PR, the merge and the release each need the user's yes.
+- [ ] **Step 5: Commit** `chore: 1.4.0` (docs in the same commit or the one before). Then stop. Pushing, the PR, the merge and the release each need the user's yes.

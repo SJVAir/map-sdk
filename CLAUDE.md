@@ -234,7 +234,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
 
 - Components use only theme tokens (shadcn names plus family tokens with fallbacks, listed in
   README.md). `--highlight` is never for text. Never assume a `.dark` class. Type sizes are
-  Tailwind `text-*` classes, so hosts add the `@source` line. The user's fixed-color exceptions
+  Tailwind `text-*` classes, so hosts add the `@source` line. The spray card also uses Tailwind's
+  `sr-only` (a row's " of concern"): a host whose Tailwind doesn't scan map-sdk's dist shows it
+  visibly. The user's fixed-color exceptions
   (decided 2026-11-04, never "fix" them back to tokens): inactive monitors `#969696`, the
   inside-monitor outline `#000000`, and the collocation crosshair `#4A5FC6`. And (2026-11-11) the
   focus area's defaults: line, ring and label `#1f2d3d`, casing, halo and wash `#ffffff`, which the

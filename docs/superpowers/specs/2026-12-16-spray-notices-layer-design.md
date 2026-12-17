@@ -50,8 +50,8 @@ conversation with the user.
 ## Approaches considered
 
 1. **A map-sdk preset with its own store (chosen).** `createSprayNoticesStore` in `./stores`,
-   `sprayNoticesPlugin`, `SprayNoticeTooltip`, `sprayNoticesOptions`. monitor-map adds the row
-   and the plugin. Two releases (map-sdk minor, then monitor-map). General and reusable.
+   `sprayNoticesPlugin`, `SprayNoticeTooltip`, `sprayNoticesOptions`. Hosts add the row and
+   the plugin. map-sdk ships it in a minor release. General and reusable.
 2. **The preset without a store,** the host fetching and passing a `DataSource` (as schools do).
    Less map-sdk code, but every host would write its own fetch, refresh and error handling; only
    the dashboard already has one.
@@ -195,8 +195,8 @@ from the server or the `format` provider, every string a `mapsdk_*` key.
   {method} …" (method counts largest first, labels from the meta) "· {chemicals}" (every
   distinct chemical among them, concern marked). The card stays phone-sized; nothing is
   scrollable.
-- **Foot:** the explainer's first sentence ("…a plan, not proof…") and "Source: {scale.source
-  name}".
+- **Foot:** the server's whole explainer summary ("…a plan, not proof…"; decided while
+  building, 2026-12-16) and "Source: {scale.source name}".
 - Dates and times in Pacific through `format`. The compact rows and the summary use a shorter
   form ("Mon Dec 14, 7:30 am", "Dec 13"): a new **optional** `FormatProvider` method with a
   default, so a host's own provider still type-checks (builder check). Tags are words; the warning glyph has the words
@@ -247,7 +247,7 @@ and the card (decided while building, 2026-12-16). The host supplies the icon (m
 ## Release
 
 map-sdk **1.4.0** in the branch that carries the work, README "Changes" listing the new keys and
-exports. Then monitor-map 5.3.0 pins it. Each release needs the user's yes.
+exports; hosts pin it to use the preset. The release needs the user's yes.
 
 ## Deferred (recorded in `DEFERRED.md` in the change)
 
