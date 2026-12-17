@@ -8,7 +8,7 @@
 
 **Tech Stack:** Svelte 5 runes, TypeScript, MapLibre via `@maptiler/sdk` ~4.2.0, `@sjvair/sdk` 5.1.0, Vitest (unit / client / browser), Playwright e2e.
 
-**Spec:** `docs/superpowers/specs/2026-12-16-spray-notices-layer-design.md`. monitor-map's plan (`../monitor-map/.worktrees/pesticide-sprays/docs/superpowers/plans/2026-12-16-pesticide-sprays-row.md`) follows this one.
+**Spec:** `docs/superpowers/specs/2026-12-16-spray-notices-layer-design.md`.
 
 ## Global Constraints
 

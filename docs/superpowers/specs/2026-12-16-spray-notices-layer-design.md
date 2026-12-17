@@ -89,8 +89,8 @@ hardcoding 14:00 UTC in the client was ruled out (breaks silently if the schedul
 
 **Production checked 2026-12-16** (read-only GETs): `notices/active/` answers (257 notices in
 135 sections, the busiest 13), `pesticides/meta/` has the `spray-notice` scale, `methods` and
-`noi_meaning`, and the catalog has `pesticide-notices`. So monitor-map's release waits on no
-server deploy. Note `pesticides/meta/` wraps its body in `data` (the SDK unwraps it).
+`noi_meaning`, and the catalog has `pesticide-notices`. So hosts' releases wait on no server
+deploy. Note `pesticides/meta/` wraps its body in `data` (the SDK unwraps it).
 
 **Method labels:** the SDK documents `methods` as the use records' methods, but the server maps
 each notice's SprayDays wording onto the same codes on purpose (`notice_method_code`,

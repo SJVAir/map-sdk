@@ -370,9 +370,9 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 
 	/**
 	 * Fetches the meta when it isn't loaded and no request is in flight. A failure (or a meta that
-	 * can't be read) is logged and asked for once more a minute later (`retry` false for that
-	 * one); after that the next load, or the page becoming visible, asks again. Fetched without a
-	 * load's signal, since loads share it.
+	 * can't be read) is logged and, unless paused, asked for once more a minute later (`retry`
+	 * false for that one); after that the next load, or the page becoming visible, asks again.
+	 * Fetched without a load's signal, since loads share it.
 	 */
 	#loadMeta(retry = true): void {
 		if (this.#meta || this.#metaRequest || this.#disposed) return;
@@ -390,7 +390,7 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 					this.#metaRequest = null;
 					if (this.#disposed) return;
 					console.error(error);
-					if (retry) this.#scheduleMetaRetry();
+					if (retry && !this.#paused) this.#scheduleMetaRetry();
 				}
 			);
 	}

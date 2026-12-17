@@ -579,6 +579,7 @@ describe("meta", () => {
 			.mockRejectedValueOnce(new Error("down"))
 			.mockRejectedValueOnce(new Error("still down"));
 		await store.init();
+		await flush();
 		await vi.advanceTimersByTimeAsync(60_000);
 		await flush();
 		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
@@ -615,6 +616,21 @@ describe("meta", () => {
 		page.show();
 		await flush();
 		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
+	});
+
+	it("a meta failing while paused schedules no retry", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const meta = deferred<unknown>();
+		sdk.getPesticidesMeta.mockReturnValueOnce(meta.promise);
+		await store.init();
+		store.pauseAutoUpdate();
+
+		meta.reject(new Error("down"));
+		await flush();
+		expect(vi.getTimerCount()).toBe(0);
+		await vi.advanceTimersByTimeAsync(60_000);
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(1);
 	});
 
 	it("retries nothing after dispose", async () => {
