@@ -1055,6 +1055,8 @@ test("Pesticide Sprays: the row shows the badges and the card; off removes them"
 	await expect(tooltip).toContainText("Spray notice");
 	await expect(tooltip).toContainText("Upcoming");
 	await expect(tooltip).toContainText("Section MDM-T16S-R22E-03");
+	// Only the fixture has this product (the demo's samples differ): the store's notices are shown.
+	await expect(tooltip).toContainText("Product AGRI-MEK SC");
 	// The foot shows the whole explainer, its "plan, not proof" caveat included.
 	await expect(tooltip).toContainText("It is a plan, not proof that spraying happened");
 	await page.mouse.move(x + 200, y + 200);

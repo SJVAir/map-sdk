@@ -39,9 +39,9 @@ function notice(
 		aerial_ground: "F",
 		treated_amount: 23.48,
 		treated_units: "Acres",
-		section: "MDM-T20S-R18E-14",
-		section_id: "epevx",
-		products: [{ id: "g43su", name: "K-PAM HL" }],
+		section: "MDM-T21S-R19E-05",
+		section_id: "smp01",
+		products: [{ id: "smpp1", name: "VAPAM HL" }],
 		chemicals: [
 			{
 				id: "tv8e6",
@@ -81,30 +81,36 @@ function sampleNotices(now: number): FeatureCollection<Geometry, SprayNoticeGrou
 		application_method: "Ground",
 		aerial_ground: "G",
 		treated_amount: 12.5,
-		products: [{ id: "ag7mk", name: "AGRI-MEK SC" }],
+		products: [{ id: "smpp2", name: "MOVENTO" }],
 		chemicals: [{ id: "ab9mx", name: "ABAMECTIN", display_name: "Abamectin", is_of_concern: false }]
 	};
 	return {
 		type: "FeatureCollection",
 		features: [
 			group(
-				[-119.986016, 36.1888215],
-				[notice("s1", now, -2), notice("s2", now, 3, { treated_amount: 40 })]
+				[-120.08, 36.12],
+				[notice("sample-1", now, -2), notice("sample-2", now, 3, { treated_amount: 40 })]
 			),
 			group(
-				[-119.62, 36.55],
-				[notice("s3", now, 20, { ...ground, section: "MDM-T16S-R22E-03", section_id: "qk3va" })]
-			),
-			group(
-				[-119.29, 36.33],
+				[-119.71, 36.62],
 				[
-					notice("s4", now, 26, {
+					notice("sample-3", now, 20, {
+						...ground,
+						section: "MDM-T15S-R21E-17",
+						section_id: "smp02"
+					})
+				]
+			),
+			group(
+				[-119.35, 36.27],
+				[
+					notice("sample-4", now, 26, {
 						...ground,
 						county: "Tulare County",
 						application_method: "Aerial",
 						aerial_ground: "A",
-						section: "MDM-T18S-R25E-22",
-						section_id: "wm8pt"
+						section: "MDM-T19S-R24E-30",
+						section_id: "smp03"
 					})
 				]
 			)
@@ -115,7 +121,9 @@ function sampleNotices(now: number): FeatureCollection<Geometry, SprayNoticeGrou
 /**
  * The demo's spray notices: the store's, or a few samples (times from page load) when the local
  * stack has none or can't give them, so the layer always has something to show. Demo only: a host
- * passes the store's `dataSource` and `meta` straight to `sprayNoticesPlugin`.
+ * passes the store's `dataSource` and `meta` straight to `sprayNoticesPlugin`. The samples'
+ * states are fixed at page load (demo only); their sections and products differ from the e2e
+ * fixture's, so the e2e can tell the store's notices from them.
  */
 export class DemoSprayNotices implements DataSource<SprayNoticeGroupProperties> {
 	#store: SprayStore;
