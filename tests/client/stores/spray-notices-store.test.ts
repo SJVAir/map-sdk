@@ -556,6 +556,80 @@ describe("meta", () => {
 		expect(store.meta?.methods.G).toBe("Ground");
 	});
 
+	it("retries a failed meta once, a minute later", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getPesticidesMeta.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		await flush();
+		expect(store.meta).toBeNull();
+
+		await vi.advanceTimersByTimeAsync(59_000);
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(1);
+		await vi.advanceTimersByTimeAsync(1_000);
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
+		expect(store.meta?.methods.G).toBe("Ground");
+		// The notices weren't fetched again for it.
+		expect(fetches()).toBe(1);
+	});
+
+	it("a failed retry waits for the next refresh", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getPesticidesMeta
+			.mockRejectedValueOnce(new Error("down"))
+			.mockRejectedValueOnce(new Error("still down"));
+		await store.init();
+		await vi.advanceTimersByTimeAsync(60_000);
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
+
+		await vi.advanceTimersByTimeAsync(SIX_HOURS - 120_000);
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
+		expect(store.meta).toBeNull();
+
+		await vi.advanceTimersByTimeAsync(60_000);
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(3);
+		expect(store.meta?.methods.G).toBe("Ground");
+	});
+
+	it("a failed meta is fetched again when the page becomes visible", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const page = stubDocument();
+		sdk.getPesticidesMeta.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		await flush();
+
+		page.hide();
+		page.show();
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
+		expect(store.meta?.methods.G).toBe("Ground");
+		// Within the interval: the notices weren't fetched again.
+		expect(fetches()).toBe(1);
+
+		// Loaded: neither the minute's retry nor another return fetches it.
+		await vi.advanceTimersByTimeAsync(60_000);
+		page.hide();
+		page.show();
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
+	});
+
+	it("retries nothing after dispose", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getPesticidesMeta.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		await flush();
+		store.dispose();
+
+		await vi.advanceTimersByTimeAsync(60_000);
+		await flush();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(1);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
 	it("failed notices are unavailable even when the meta loads", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		sdk.getActivePesticideNotices.mockRejectedValueOnce(new Error("down"));

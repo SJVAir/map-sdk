@@ -41,8 +41,9 @@ export interface SprayNoticesStore {
 	 */
 	init(options?: SignalOptions): Promise<void>;
 	/**
-	 * Stops refreshing and the timer that moves the notices' states on (for example when the last
-	 * map showing them goes away). During the first load it keeps that load from scheduling either.
+	 * Stops refreshing, the timer that moves the notices' states on and a pending meta retry (for
+	 * example when the last map showing them goes away). During the first load it keeps that load
+	 * from scheduling either.
 	 */
 	pauseAutoUpdate(): void;
 	/**
@@ -54,7 +55,10 @@ export interface SprayNoticesStore {
 	/** True once the first load finished. */
 	readonly initialized: boolean;
 	readonly status: DataStatus;
-	/** The method labels and the explainer, or null until (or unless) the meta loads. */
+	/**
+	 * The method labels and the explainer, or null until (or unless) the meta loads. A failed meta
+	 * is asked for again a minute later, on the next refresh and when the page becomes visible.
+	 */
 	readonly meta: SprayNoticesMeta | null;
 	/** One feature per section with its notices, for `sprayNoticesPlugin`, with its scale. */
 	readonly dataSource: DataSource<SprayNoticeGroupProperties>;
@@ -69,6 +73,8 @@ export interface SprayNoticesStore {
 const DEFAULT_REFRESH_INTERVAL_MS = 21_600_000;
 /** The longest delay `setTimeout` takes; a longer one fires at once. */
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
+/** How long after a failed meta request it is asked for once more. */
+const META_RETRY_MS = 60_000;
 /** The status while the server can't give the notices (no `message`: the preset adds it). */
 const UNAVAILABLE: DataStatus = { state: "unavailable", reason: "spray-notices" };
 /** The scale level every group takes. */
@@ -199,6 +205,7 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 	#initRun: InitRun | null = null;
 	#updateController: AbortController | null = null;
 	#metaRequest: Promise<void> | null = null;
+	#metaRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	#listening = false;
 	#disposed = false;
 	/** Set by `pauseAutoUpdate()`, even during the first load, so init schedules nothing. */
@@ -363,23 +370,43 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 
 	/**
 	 * Fetches the meta when it isn't loaded and no request is in flight. A failure (or a meta that
-	 * can't be read) is logged and forgotten, so the next load asks again. Fetched without a load's signal, since loads share it.
+	 * can't be read) is logged and asked for once more a minute later (`retry` false for that
+	 * one); after that the next load, or the page becoming visible, asks again. Fetched without a
+	 * load's signal, since loads share it.
 	 */
-	#loadMeta(): void {
-		if (this.#meta || this.#metaRequest) return;
+	#loadMeta(retry = true): void {
+		if (this.#meta || this.#metaRequest || this.#disposed) return;
 		// toMeta runs inside the chain, so a malformed meta is caught like a failed request.
 		this.#metaRequest = getPesticidesMeta()
 			.then(toMeta)
 			.then(
 				(meta) => {
 					this.#metaRequest = null;
-					if (!this.#disposed) this.#meta = meta;
+					if (this.#disposed) return;
+					this.#meta = meta;
+					this.#clearMetaRetry();
 				},
 				(error: unknown) => {
 					this.#metaRequest = null;
-					if (!this.#disposed) console.error(error);
+					if (this.#disposed) return;
+					console.error(error);
+					if (retry) this.#scheduleMetaRetry();
 				}
 			);
+	}
+
+	#scheduleMetaRetry(): void {
+		if (this.#metaRetryTimer !== null) return;
+		this.#metaRetryTimer = setTimeout(() => {
+			this.#metaRetryTimer = null;
+			this.#loadMeta(false);
+		}, META_RETRY_MS);
+	}
+
+	#clearMetaRetry(): void {
+		if (this.#metaRetryTimer === null) return;
+		clearTimeout(this.#metaRetryTimer);
+		this.#metaRetryTimer = null;
 	}
 
 	#startRefreshing(): void {
@@ -394,8 +421,8 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 	}
 
 	/**
-	 * Background tabs throttle timers: on becoming visible the states catch up with the clock, and
-	 * the notices are fetched again when the interval has passed.
+	 * Background tabs throttle timers: on becoming visible the states catch up with the clock, a
+	 * missing meta is asked for, and the notices are fetched again when the interval has passed.
 	 */
 	#listen(): void {
 		if (this.#listening || typeof document === "undefined") return;
@@ -407,6 +434,7 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 		if (document.visibilityState !== "visible") return;
 		if (!this.initialized || this.#paused || this.#disposed) return;
 		this.#recompute();
+		this.#loadMeta();
 		if (this.#now() - this.#lastFetch < this.#refreshIntervalMs) return;
 		this.#refresh();
 		// The refresh just ran: the interval starts over from it.
@@ -418,6 +446,7 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 		this.#paused = true;
 		this.#stopRefreshing();
 		this.#clearTransitionTimer();
+		this.#clearMetaRetry();
 	}
 
 	resumeAutoUpdate(): void {
