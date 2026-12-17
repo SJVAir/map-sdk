@@ -664,6 +664,85 @@ const { row, defaults } = weatherStationsOptions(map);
 // and, when the row is turned off, weather.pauseAutoUpdate(); back on, weather.resumeAutoUpdate().
 ```
 
+### Spray notices
+
+`sprayNoticesPlugin({ id?, source, meta, layerLabel, cluster? })` draws the SprayDays notices of
+intent that are open or coming up: a grower's notice that they plan to apply a California-restricted
+pesticide in a square-mile section. Each section with notices gets one badge (a rounded square in
+the scale's colour with Lucide's paint gun glyph) at the section's centre, which is not the field,
+and a count chip when it holds more than one notice. With `cluster`, sections gather into bubbles
+at the monitors' radius and zoom that sum their notices ("12 spray notices in 5 sections").
+
+The hover (and tap) card names the county and section and lists the notices, each tagged "Window
+open" or "Upcoming": one notice in full (scheduled time, how long it may begin, method, amount,
+products, chemicals with those of concern marked), or up to five compact rows and a summary line
+for the rest. Its foot has the source (the explainer is in the legend). Sections are listed
+one row each, the count in the name ("2 spray notices, MDM-T20S-R18E-14, Fresno County"); they are
+never selectable and mark no places. The legend shows the layer's title and one badge row reading
+"Numbered: how many notices", then the explainer's summary, "No spray notices right now" when there are none, and
+"Spray notices couldn't be loaded." when the store can't get them. The colour, labels, method
+names, source and explainer all come from the server; times are Pacific through the `format`
+provider. The plugin id is `spray-notices` by default.
+
+- **`createSprayNoticesStore({ refreshIntervalMs?, now? })`** (from `@sjvair/map-sdk/stores`) loads
+  every notice scheduled from four days ago on (`@sjvair/sdk`'s `getActivePesticideNotices()`) and
+  the pesticides meta (`getPesticidesMeta()`), then refetches every 6 hours by default (the server
+  imports once a day), and on a return to the tab once the interval has passed. It has the weather
+  stations store's `init({ signal? })`, `pauseAutoUpdate()`, `resumeAutoUpdate()`, `status`,
+  `initialized`, `dataSource` and `dispose()`, plus `meta` (method labels by code and the explainer,
+  `SprayNoticesMeta`, or null; the notices never wait for it, and a failed meta is asked for again
+  a minute later, on the next refresh and on a return to the tab). Each notice's state follows the
+  clock with no request: "upcoming" before its scheduled time, "open" until its window ends, then
+  it drops off; one timer waits for the next change. A failed load (including the server's
+  2,000-notice cap) is `{ state: "unavailable", reason: "spray-notices" }` and the next refresh
+  tries again; a failed refresh keeps the notices it had. No notices is `ready` with an empty
+  collection.
+- **`sprayNoticesOptions(map, { key?, icons? })`** gives the toolbar row, a "Pesticide Sprays"
+  checkbox (`sprayNotices`, off by default), and its `defaults`. The host brings the icon.
+- **`SPRAY_NOTICES_SCALE`** (`{ dataset: "pesticide-notices", entryType: "spray-notice" }`),
+  **`SPRAY_NOTICES_DATASET`** and **`SPRAY_NOTICE_ENTRY_TYPE`** come from `@sjvair/map-sdk/data`;
+  the default metadata provider resolves that ref to the server's `spray-notice` scale.
+
+Each feature of the store's `dataSource` is a section (`SprayNoticeGroupProperties`):
+
+| Property            | Holds                                                                     |
+| ------------------- | ------------------------------------------------------------------------- |
+| `refKey`            | `{ kind: "feature", id }`: the section's id, or `notice:<id>` without one |
+| `name`              | Empty in the store; the plugin names it through the map's messages        |
+| `value`             | `"notice"`, the scale's one level                                         |
+| `section`, `county` | The MTRS section and the county name, or null                             |
+| `sectionId`         | The section's id, or null                                                 |
+| `count`             | How many notices                                                          |
+| `notices`           | The server's notice properties, soonest first, each with its `state`      |
+
+`featureclick` carries these properties. A notice with no point is left out.
+
+```ts
+import { createMap, sprayNoticesOptions, sprayNoticesPlugin } from "@sjvair/map-sdk";
+import { createSprayNoticesStore } from "@sjvair/map-sdk/stores";
+
+const map = createMap({ config: { maptilerKey: "…" } });
+const notices = createSprayNoticesStore();
+// On the row's first turn-on:
+await notices.init();
+map.addPlugin(
+	sprayNoticesPlugin({
+		source: notices.dataSource,
+		meta: () => notices.meta,
+		layerLabel: map.messages("mapsdk_spray_notices_row"),
+		cluster: true
+	}),
+	{ before: "monitors" }
+);
+
+// Layers group: values["sprayNotices"] shows it.
+const { row, defaults } = sprayNoticesOptions(map);
+// Off: notices.pauseAutoUpdate() and remove the plugin; back on: notices.resumeAutoUpdate().
+```
+
+The badge's glyph is Lucide's `paint-gun` icon (lucide.dev, ISC license). The data-dashboard's
+Map widget draws the same notices with its own code; this preset can draw them there too.
+
 ### The options toolbar
 
 `OptionsToolbar` is monitor-map 5.0's toolbar, shared: the same groups (Pollutant, Monitors,
@@ -978,7 +1057,8 @@ A plugin's optional `drawnAt(lngLat)` says whether one of its markers is drawn e
 its zoom range and not in a cluster); `pointsPlugin({ marksPlaces: true })` provides it, and
 `ctx.coveredAt(lngLat)` asks every other plugin on the map. The focus area uses it to leave out
 its row under a school. `legend()` may also return `{ pluginId, title, symbols }`, a row per
-symbol: `markup` (map-sdk's own inline SVG) beside its `label`.
+symbol: `markup` (map-sdk's own inline SVG) beside its `label`, with an optional `unitsLine`
+under the title and a `note` snippet at the foot.
 
 ```ts
 import type { CustomLayerInterface, MapPlugin, PluginContext } from "@sjvair/map-sdk";
@@ -1011,6 +1091,11 @@ const windPlugin: MapPlugin = {
   it resolves or when unavailable). Not with `count`.
 - `rotate: { property, offset? }` turns each icon by a numeric property plus `offset` degrees,
   aligned to the map. Icon markers only.
+- `countChip: { property }` puts an integer count in a small white pill (black text and edge) at
+  each icon's top-right where it is 2 or more, none for a muted feature; clustered, only on
+  unclustered points. The default "ring" selection's check mark sits at the same corner, so use
+  it with `selectedStyle: "enlarge"` or `selectable: false`. Icon markers only; not with `count`
+  or `label`.
 - `icon.category(props, scale)` now receives the resolved scale (`null` while it resolves or when
   unavailable), so a marker can depend on its level.
 
@@ -1156,7 +1241,10 @@ from:
   `@sjvair/map-sdk/messages/en.json`, with `{name}`-style parameters and `_one`/`_other` plurals
   selected by `count`.
 - `format`: numbers, date-times in America/Los_Angeles, a "PT" zone label when the device is
-  elsewhere, and `relativeTime(date, now?)` ("5 minutes ago").
+  elsewhere, and `relativeTime(date, now?)` ("5 minutes ago"). The optional `shortDateTime`
+  ("Mon Dec 14, 7:30 am") and `shortDate` ("Dec 13") are the spray card's compact forms; without
+  them it uses `dateTime`. `shortDateTimeOf(format, value)` and `shortDateOf(format, value)` (from
+  `@sjvair/map-sdk/data`) call them with that fallback.
 
 Every UI string is a `mapsdk_*` key. To translate them in a Paraglide project, add
 `node_modules/@sjvair/map-sdk/dist/data/messages/en.json` (exported as
@@ -1180,8 +1268,8 @@ maps it to its own plural form. Layer names (`layerLabel`) are passed already tr
 ## Examples are checked
 
 `tests/unit/readme-examples.test.ts` repeats the TypeScript examples above (the map setup, plain
-GeoJSON, writing a plugin, selection, weather stations, the options toolbar's presets, and a
-message provider) against the real exports: `npm run check` type-checks them and `npm test` runs
+GeoJSON, writing a plugin, selection, weather stations, spray notices, the options toolbar's
+presets, and a message provider) against the real exports: `npm run check` type-checks them and `npm test` runs
 them. The Svelte markup isn't mounted there. Update it with the README.
 
 ## Demo and the local stack
@@ -1200,6 +1288,40 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.4.0
+
+- **Spray notices.** `createSprayNoticesStore` (`@sjvair/map-sdk/stores`, with the types
+  `SprayNoticesStore`, `SprayNoticesStoreOptions`, `SprayNotice`, `SprayNoticeGroupProperties`,
+  `SprayNoticeState` and `SprayNoticesMeta`), `sprayNoticesPlugin` (`SprayNoticesPluginOptions`)
+  and `sprayNoticesOptions` (`SprayNoticesOptionsOptions`) from the root entry, and
+  `SPRAY_NOTICES_SCALE`, `SPRAY_NOTICES_DATASET` and `SPRAY_NOTICE_ENTRY_TYPE` from
+  `@sjvair/map-sdk/data` (see "Spray notices"). The default metadata provider knows the
+  `pesticide-notices` dataset's scale, from `getPesticidesMeta`.
+- **`pointsPlugin` `countChip: { property }`:** an opt-in count in a small white pill at each
+  icon's top-right where the count is 2 or more. Icon markers only; not with `count` or `label`.
+  Without it the plugin adds exactly the layers it did.
+- **`FormatProvider.shortDateTime(value)`** ("Mon Dec 14, 7:30 am") and **`shortDate(value)`**
+  ("Dec 13") are new optional methods; the default provider has both, and the spray card falls
+  back to `dateTime` when a host's provider lacks them. `shortDateTimeOf(format, value)` and
+  `shortDateOf(format, value)` from `@sjvair/map-sdk/data` apply that fallback.
+- **`symbols` legends** (`LegendData`) take an optional `unitsLine` and `note`, as the other
+  legend forms do.
+- **New message keys:** `mapsdk_spray_notices_row`, `mapsdk_spray_notice_count_one`, `_other`,
+  `mapsdk_spray_section_count_one`, `_other`, `mapsdk_spray_cluster`, `mapsdk_spray_name`,
+  `mapsdk_spray_name_section`, `mapsdk_spray_name_county`, `mapsdk_spray_section`,
+  `mapsdk_spray_no_section`, `mapsdk_spray_no_county`, `mapsdk_spray_open`,
+  `mapsdk_spray_upcoming`, `mapsdk_spray_scheduled`, `mapsdk_spray_through`,
+  `mapsdk_spray_method`, `mapsdk_spray_treated`, `mapsdk_spray_amount`, `mapsdk_spray_not_given`,
+  `mapsdk_spray_products_one`, `_other`, `mapsdk_spray_chemicals_one`, `_other`,
+  `mapsdk_spray_of_concern`, `mapsdk_spray_none_listed`, `mapsdk_spray_row_detail`,
+  `mapsdk_spray_row_chemicals`, `mapsdk_spray_summary`, `mapsdk_spray_summary_no_chemicals`,
+  `mapsdk_spray_summary_method`, `mapsdk_spray_date_range`, `mapsdk_spray_list_separator`,
+  `mapsdk_spray_source`, `mapsdk_spray_unavailable`, `mapsdk_spray_none_now` and
+  `mapsdk_spray_legend_units`. A host that supplies a full message table must add these keys.
+- The data-dashboard's own spray notice layer could use `sprayNoticesPlugin` and
+  `createSprayNoticesStore`; nothing in this release depends on it.
+- Nothing removed. Still needs `@sjvair/sdk` `^5.1.0`.
 
 ### 1.3.0
 

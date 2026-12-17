@@ -35,6 +35,7 @@
 		createHmsFireStore,
 		createHmsSmokeStore,
 		createMonitorsStore,
+		createSprayNoticesStore,
 		createWeatherStationsStore
 	} from "../src/lib/stores/index.js";
 	import {
@@ -89,13 +90,15 @@
 	const todaySmoke = createHmsSmokeStore();
 	const todayFire = createHmsFireStore();
 	const todayWeather = createWeatherStationsStore();
+	const todaySpray = createSprayNoticesStore();
 	const todaySites = createCollocationSitesStore({ monitors: todayMonitors });
 	// The shared options toolbar drives the setup map's monitors, smoke and fire, and basemap.
 	const todayOptions = new TodayOptions(today, {
 		monitors: todayMonitors,
 		smoke: todaySmoke,
 		fire: todayFire,
-		weather: todayWeather
+		weather: todayWeather,
+		spray: todaySpray
 	});
 
 	interface Preset {
@@ -452,6 +455,7 @@
 		todaySmoke.dispose();
 		todayFire.dispose();
 		todayWeather.dispose();
+		todaySpray.dispose();
 		todaySites.dispose();
 		today.destroy();
 		live.dispose();

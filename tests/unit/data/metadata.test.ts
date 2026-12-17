@@ -19,6 +19,7 @@ const getCalHeatScoreMeta = vi.fn();
 const getForecastsMeta = vi.fn();
 const getRegionsMeta = vi.fn();
 const getWeatherMeta = vi.fn();
+const getPesticidesMeta = vi.fn();
 vi.mock("@sjvair/sdk", () => ({
 	getHMSMeta: (...args: unknown[]) => getHMSMeta(...args),
 	getCalHeatScoreMeta: (...args: unknown[]) => getCalHeatScoreMeta(...args),
@@ -26,10 +27,13 @@ vi.mock("@sjvair/sdk", () => ({
 	getMonitorsMeta: (...args: unknown[]) => getMonitorsMeta(...args),
 	getDatasetCatalog: (...args: unknown[]) => getDatasetCatalog(...args),
 	getRegionsMeta: (...args: unknown[]) => getRegionsMeta(...args),
-	getWeatherMeta: (...args: unknown[]) => getWeatherMeta(...args)
+	getWeatherMeta: (...args: unknown[]) => getWeatherMeta(...args),
+	getPesticidesMeta: (...args: unknown[]) => getPesticidesMeta(...args)
 }));
 
 const { createDefaultMetadata } = await import("../../../src/lib/data/metadata.js");
+const { SPRAY_NOTICES_SCALE } = await import("../../../src/lib/data/spray-notices.js");
+const { levelFor } = await import("../../../src/lib/data/scale.js");
 
 const pm25 = { dataset: "air-quality", entryType: "pm25" };
 
@@ -51,6 +55,7 @@ beforeEach(() => {
 	getForecastsMeta.mockReset();
 	getRegionsMeta.mockReset();
 	getWeatherMeta.mockReset();
+	getPesticidesMeta.mockReset();
 });
 
 describe("default metadata", () => {
@@ -470,5 +475,82 @@ describe("default metadata: the weather dataset", () => {
 		await meta.scale({ dataset: "weather", entryType: "humidity" });
 		await meta.datasetNote?.({ dataset: "weather", entryType: "humidity" });
 		expect(getWeatherMeta).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("default metadata: the pesticide-notices dataset", () => {
+	const sprayScale = {
+		id: "spray-notice",
+		label: "Spray Notices",
+		units: "",
+		kind: "category",
+		source: {
+			name: "California Department of Pesticide Regulation, SprayDays",
+			url: "https://spraydays.cdpr.ca.gov"
+		},
+		averaging_hours: null,
+		daily_statistic: null,
+		daily_statistic_label: null,
+		period_statistic: null,
+		period_statistic_label: null,
+		levels: [
+			{
+				key: "notice",
+				label: "Spray notice",
+				color: "#e64980",
+				opacity: null,
+				tier: null,
+				description: "",
+				guidance: "",
+				min: null,
+				max: null,
+				value: "notice"
+			}
+		]
+	};
+
+	it("reads the spray-notice scale from the pesticides meta", async () => {
+		getPesticidesMeta.mockResolvedValue({ scales: { "spray-notice": sprayScale } });
+		const scale = await createDefaultMetadata().scale(SPRAY_NOTICES_SCALE);
+		expect(scale).toBe(sprayScale);
+		if (scale === "unavailable") throw new Error("unavailable");
+		expect(scale.levels[0]).toMatchObject({
+			key: "notice",
+			label: "Spray notice",
+			color: "#e64980"
+		});
+	});
+
+	it("gives the entry type label from the scale, precision from the catalog", async () => {
+		getPesticidesMeta.mockResolvedValue({ scales: { "spray-notice": sprayScale } });
+		getDatasetCatalog.mockResolvedValue({ datasets: [] });
+		expect(await createDefaultMetadata().entryType(SPRAY_NOTICES_SCALE)).toEqual({
+			label: "Spray Notices",
+			units: "",
+			precision: null
+		});
+	});
+
+	it('levelFor maps the category value "notice" to the scale\'s level', async () => {
+		getPesticidesMeta.mockResolvedValue({ scales: { "spray-notice": sprayScale } });
+		const scale = await createDefaultMetadata().scale(SPRAY_NOTICES_SCALE);
+		if (scale === "unavailable") throw new Error("unavailable");
+		expect(levelFor("notice", scale)).toBe(scale.levels[0]);
+	});
+
+	it("a meta that fails is unavailable and refetched", async () => {
+		getPesticidesMeta
+			.mockRejectedValueOnce(new Error("500"))
+			.mockResolvedValueOnce({ scales: { "spray-notice": sprayScale } });
+		const meta = createDefaultMetadata();
+		expect(await meta.scale(SPRAY_NOTICES_SCALE)).toBe("unavailable");
+		expect(await meta.scale(SPRAY_NOTICES_SCALE)).toBe(sprayScale);
+	});
+
+	it("a meta without the scale is unavailable", async () => {
+		getPesticidesMeta.mockResolvedValue({ scales: {} });
+		const meta = createDefaultMetadata();
+		expect(await meta.scale(SPRAY_NOTICES_SCALE)).toBe("unavailable");
+		expect(await meta.entryType(SPRAY_NOTICES_SCALE)).toBe("unavailable");
 	});
 });

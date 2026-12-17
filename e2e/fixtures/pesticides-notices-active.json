@@ -1,0 +1,154 @@
+{
+	"type": "FeatureCollection",
+	"as_of": "2026-12-16T15:00:00+00:00",
+	"features": [
+		{
+			"type": "Feature",
+			"id": "fxn01",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-119.986016,
+					36.1888215
+				]
+			},
+			"properties": {
+				"id": "fxn01",
+				"scheduled_application": "2026-12-16T15:00:00+00:00",
+				"scheduled_end": "2026-12-20T15:00:00+00:00",
+				"county": "Fresno County",
+				"application_method": "Fumigation",
+				"aerial_ground": "F",
+				"treated_amount": 23.48,
+				"treated_units": "Acres",
+				"section": "MDM-T20S-R18E-14",
+				"section_id": "epevx",
+				"products": [
+					{
+						"id": "g43su",
+						"name": "K-PAM HL"
+					}
+				],
+				"chemicals": [
+					{
+						"id": "tv8e6",
+						"name": "POTASSIUM N-METHYLDITHIOCARBAMATE",
+						"display_name": "Potassium N-methyldithiocarbamate",
+						"is_of_concern": true
+					}
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"id": "fxn02",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-119.986016,
+					36.1888215
+				]
+			},
+			"properties": {
+				"id": "fxn02",
+				"scheduled_application": "2026-12-16T18:30:00+00:00",
+				"scheduled_end": "2026-12-20T18:30:00+00:00",
+				"county": "Fresno County",
+				"application_method": "Fumigation",
+				"aerial_ground": "F",
+				"treated_amount": 40,
+				"treated_units": "Acres",
+				"section": "MDM-T20S-R18E-14",
+				"section_id": "epevx",
+				"products": [
+					{
+						"id": "t2ec1",
+						"name": "TELONE II"
+					}
+				],
+				"chemicals": [
+					{
+						"id": "d13cp",
+						"name": "1,3-DICHLOROPROPENE",
+						"display_name": "1,3-Dichloropropene",
+						"is_of_concern": true
+					}
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"id": "fxn03",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-119.62,
+					36.55
+				]
+			},
+			"properties": {
+				"id": "fxn03",
+				"scheduled_application": "2026-12-17T16:00:00+00:00",
+				"scheduled_end": "2026-12-21T16:00:00+00:00",
+				"county": "Fresno County",
+				"application_method": "Ground",
+				"aerial_ground": "G",
+				"treated_amount": 12.5,
+				"treated_units": "Acres",
+				"section": "MDM-T16S-R22E-03",
+				"section_id": "qk3va",
+				"products": [
+					{
+						"id": "ag7mk",
+						"name": "AGRI-MEK SC"
+					}
+				],
+				"chemicals": [
+					{
+						"id": "ab9mx",
+						"name": "ABAMECTIN",
+						"display_name": "Abamectin",
+						"is_of_concern": false
+					}
+				]
+			}
+		},
+		{
+			"type": "Feature",
+			"id": "fxn04",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-119.29,
+					36.33
+				]
+			},
+			"properties": {
+				"id": "fxn04",
+				"scheduled_application": "2026-12-17T20:00:00+00:00",
+				"scheduled_end": "2026-12-21T20:00:00+00:00",
+				"county": "Tulare County",
+				"application_method": "Aerial",
+				"aerial_ground": "A",
+				"treated_amount": 80,
+				"treated_units": "Acres",
+				"section": "MDM-T18S-R25E-22",
+				"section_id": "wm8pt",
+				"products": [
+					{
+						"id": "ag7mk",
+						"name": "AGRI-MEK SC"
+					}
+				],
+				"chemicals": [
+					{
+						"id": "ab9mx",
+						"name": "ABAMECTIN",
+						"display_name": "Abamectin",
+						"is_of_concern": false
+					}
+				]
+			}
+		}
+	]
+}

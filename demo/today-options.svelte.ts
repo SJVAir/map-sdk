@@ -8,6 +8,8 @@ import {
 	weatherStationsOptions,
 	weatherStationsPlugin,
 	settingsGroup,
+	sprayNoticesOptions,
+	sprayNoticesPlugin,
 	type MapContext,
 	type OptionGroup,
 	type OptionValues,
@@ -18,8 +20,10 @@ import type {
 	createHmsFireStore,
 	createHmsSmokeStore,
 	createMonitorsStore,
+	createSprayNoticesStore,
 	createWeatherStationsStore
 } from "../src/lib/stores/index.js";
+import { DemoSprayNotices } from "./spray-sample.svelte.js";
 import { ICONS } from "./toolbar-icons.js";
 
 type MonitorsStore = ReturnType<typeof createMonitorsStore>;
@@ -75,6 +79,8 @@ export class TodayOptions {
 	#smoke: ReturnType<typeof createHmsSmokeStore>;
 	#fire: ReturnType<typeof createHmsFireStore>;
 	#weather: ReturnType<typeof createWeatherStationsStore>;
+	#spray: ReturnType<typeof createSprayNoticesStore>;
+	#spraySource: DemoSprayNotices;
 	#presets: ReturnType<typeof monitorsOptions>;
 	#filtered: FilteredMonitors;
 	#types = $derived.by(() => {
@@ -92,6 +98,7 @@ export class TodayOptions {
 			smoke: ReturnType<typeof createHmsSmokeStore>;
 			fire: ReturnType<typeof createHmsFireStore>;
 			weather: ReturnType<typeof createWeatherStationsStore>;
+			spray: ReturnType<typeof createSprayNoticesStore>;
 		}
 	) {
 		this.#map = map;
@@ -99,6 +106,8 @@ export class TodayOptions {
 		this.#smoke = stores.smoke;
 		this.#fire = stores.fire;
 		this.#weather = stores.weather;
+		this.#spray = stores.spray;
+		this.#spraySource = new DemoSprayNotices(stores.spray);
 		this.#presets = monitorsOptions(map);
 		this.#filtered = new FilteredMonitors(stores.monitors, () => this.values);
 	}
@@ -114,13 +123,14 @@ export class TodayOptions {
 			icons: { monitors: ICONS.monitors }
 		});
 		const fire = hmsOptions(this.#map, { icon: ICONS.fire });
+		const spray = sprayNoticesOptions(this.#map, { icons: { row: ICONS.spray } });
 		const weather = weatherStationsOptions(this.#map, { icons: { row: ICONS.weather } });
 		const layers: OptionGroup = {
 			id: "layers",
 			label: this.#map.messages("mapsdk_options_layers"),
 			icon: ICONS.layers,
 			cluster: "options",
-			rows: [fire.row, weather.row]
+			rows: [fire.row, spray.row, weather.row]
 		};
 		const settings = settingsGroup(this.#map, {
 			icon: ICONS.settings,
@@ -142,6 +152,7 @@ export class TodayOptions {
 			...monitors.defaults,
 			pollutant: this.#monitors.entryType ?? "pm25",
 			...hmsOptions(this.#map).defaults,
+			...sprayNoticesOptions(this.#map).defaults,
 			...weatherStationsOptions(this.#map).defaults,
 			...settingsGroup(this.#map).defaults
 		};
@@ -204,6 +215,27 @@ export class TodayOptions {
 						: {})
 				}
 			);
+		}
+		// Spray notices: below the monitors, clustered with them; loaded on the first turn-on.
+		const sprayOn = values.sprayNotices === true;
+		if (changed.includes("sprayNotices") || (sprayOn && changed.includes("clustered"))) {
+			const shown = map.plugins.some((p) => p.id === "spray-notices");
+			if (shown) map.removePlugin("spray-notices");
+			if (sprayOn) {
+				this.#spray.init().catch(() => {});
+				this.#spray.resumeAutoUpdate();
+				map.addPlugin(
+					sprayNoticesPlugin({
+						source: this.#spraySource,
+						meta: this.#spraySource.meta,
+						layerLabel: map.messages("mapsdk_spray_notices_row"),
+						cluster: values.clustered !== false
+					}),
+					{ before: "monitors" }
+				);
+			} else if (shown) {
+				this.#spray.pauseAutoUpdate();
+			}
 		}
 		if (changed.includes("fireAndSmoke")) {
 			if (values.fireAndSmoke) {

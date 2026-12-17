@@ -1,0 +1,398 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`pointsPlugin countChip > changes nothing when absent: layers and source data as before 1`] = `
+[
+  {
+    "filter": [
+      "has",
+      "point_count",
+    ],
+    "id": "m1:pts:clusters",
+    "layout": {
+      "visibility": "visible",
+    },
+    "paint": {
+      "circle-color": "#9ca3af",
+      "circle-radius": [
+        "step",
+        [
+          "get",
+          "point_count",
+        ],
+        12,
+        10,
+        16,
+        25,
+        20,
+      ],
+      "circle-stroke-color": "#111827",
+      "circle-stroke-width": 1,
+    },
+    "source": "m1:pts:points",
+    "type": "circle",
+  },
+  {
+    "filter": [
+      "has",
+      "point_count",
+    ],
+    "id": "m1:pts:cluster-count",
+    "layout": {
+      "text-allow-overlap": true,
+      "text-field": [
+        "get",
+        "point_count_abbreviated",
+      ],
+      "text-size": 12,
+      "visibility": "visible",
+    },
+    "paint": {
+      "text-color": "#111827",
+    },
+    "source": "m1:pts:points",
+    "type": "symbol",
+  },
+  {
+    "filter": [
+      "!",
+      [
+        "has",
+        "point_count",
+      ],
+    ],
+    "id": "m1:pts:points",
+    "layout": {
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-image": [
+        "concat",
+        "m1:pts:icon:0:",
+        [
+          "get",
+          "mapsdk:category",
+        ],
+        ":",
+        [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "mapsdk:muted",
+            ],
+            true,
+          ],
+          "mapsdk:muted",
+          [
+            "step",
+            [
+              "let",
+              "v",
+              [
+                "get",
+                "value",
+              ],
+              [
+                "case",
+                [
+                  "==",
+                  [
+                    "typeof",
+                    [
+                      "var",
+                      "v",
+                    ],
+                  ],
+                  "number",
+                ],
+                [
+                  "to-number",
+                  [
+                    "var",
+                    "v",
+                  ],
+                ],
+                [
+                  "==",
+                  [
+                    "typeof",
+                    [
+                      "var",
+                      "v",
+                    ],
+                  ],
+                  "string",
+                ],
+                [
+                  "let",
+                  "n",
+                  [
+                    "to-number",
+                    [
+                      "var",
+                      "v",
+                    ],
+                    -1,
+                  ],
+                  [
+                    "case",
+                    [
+                      "all",
+                      [
+                        "==",
+                        [
+                          "var",
+                          "n",
+                        ],
+                        0,
+                      ],
+                      [
+                        "!",
+                        [
+                          "in",
+                          "0",
+                          [
+                            "to-string",
+                            [
+                              "var",
+                              "v",
+                            ],
+                          ],
+                        ],
+                      ],
+                    ],
+                    -1,
+                    [
+                      "var",
+                      "n",
+                    ],
+                  ],
+                ],
+                -1,
+              ],
+            ],
+            "",
+            0,
+            "good",
+            9.1,
+            "moderate",
+            35.5,
+            "unhealthy_sensitive",
+            55.5,
+            "unhealthy",
+            125.5,
+            "very_unhealthy",
+            225.5,
+            "hazardous",
+          ],
+        ],
+      ],
+      "icon-size": 0.5,
+      "symbol-sort-key": [
+        "get",
+        "mapsdk:sortKey",
+      ],
+      "visibility": "visible",
+    },
+    "source": "m1:pts:points",
+    "type": "symbol",
+  },
+  {
+    "filter": [
+      "!",
+      [
+        "has",
+        "point_count",
+      ],
+    ],
+    "id": "m1:pts:selected",
+    "layout": {
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-image": "m1:pts:selected",
+      "icon-size": 0.5,
+      "symbol-sort-key": [
+        "get",
+        "mapsdk:sortKey",
+      ],
+      "visibility": "visible",
+    },
+    "paint": {
+      "icon-opacity": [
+        "case",
+        [
+          "boolean",
+          [
+            "feature-state",
+            "selected",
+          ],
+          false,
+        ],
+        1,
+        0,
+      ],
+    },
+    "source": "m1:pts:points",
+    "type": "symbol",
+  },
+]
+`;
+
+exports[`pointsPlugin countChip > changes nothing when absent: layers and source data as before 2`] = `
+[
+  {
+    "count": 1,
+    "mapsdk:category": "badge",
+    "mapsdk:muted": false,
+    "mapsdk:sortKey": 4,
+    "name": "A",
+    "refKey": "monitor:a",
+    "value": 4,
+  },
+  {
+    "count": 3,
+    "mapsdk:category": "badge",
+    "mapsdk:muted": false,
+    "mapsdk:sortKey": 40,
+    "name": "B",
+    "refKey": "monitor:b",
+    "value": 40,
+  },
+  {
+    "count": 12,
+    "mapsdk:category": "badge",
+    "mapsdk:muted": true,
+    "mapsdk:sortKey": 40,
+    "name": "C",
+    "off": true,
+    "refKey": "monitor:c",
+    "value": 40,
+  },
+]
+`;
+
+exports[`pointsPlugin countChip > changes nothing when absent: layers and source data as before 3`] = `
+[
+  {
+    "id": "m1:pts:points",
+    "layout": {
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-image": [
+        "concat",
+        "m1:pts:icon:0:",
+        [
+          "get",
+          "mapsdk:category",
+        ],
+        ":",
+        [
+          "step",
+          [
+            "let",
+            "v",
+            [
+              "get",
+              "value",
+            ],
+            [
+              "case",
+              [
+                "==",
+                [
+                  "typeof",
+                  [
+                    "var",
+                    "v",
+                  ],
+                ],
+                "number",
+              ],
+              [
+                "to-number",
+                [
+                  "var",
+                  "v",
+                ],
+              ],
+              [
+                "==",
+                [
+                  "typeof",
+                  [
+                    "var",
+                    "v",
+                  ],
+                ],
+                "string",
+              ],
+              [
+                "let",
+                "n",
+                [
+                  "to-number",
+                  [
+                    "var",
+                    "v",
+                  ],
+                  -1,
+                ],
+                [
+                  "case",
+                  [
+                    "all",
+                    [
+                      "==",
+                      [
+                        "var",
+                        "n",
+                      ],
+                      0,
+                    ],
+                    [
+                      "!",
+                      [
+                        "in",
+                        "0",
+                        [
+                          "to-string",
+                          [
+                            "var",
+                            "v",
+                          ],
+                        ],
+                      ],
+                    ],
+                  ],
+                  -1,
+                  [
+                    "var",
+                    "n",
+                  ],
+                ],
+              ],
+              -1,
+            ],
+          ],
+          "",
+          0,
+          "good",
+          9.1,
+          "moderate",
+          35.5,
+          "unhealthy_sensitive",
+          55.5,
+          "unhealthy",
+          125.5,
+          "very_unhealthy",
+          225.5,
+          "hazardous",
+        ],
+      ],
+      "icon-size": 0.5,
+    },
+    "source": "m1:pts:points",
+    "type": "symbol",
+  },
+]
+`;

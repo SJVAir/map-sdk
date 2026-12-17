@@ -50,6 +50,11 @@ person too.
   `queueMicrotask`; `await Promise.resolve()` flushes that.
 - **Test paint expressions without a GL map** with `createExpression` from
   `@maplibre/maplibre-gl-style-spec` (see `tests/unit/plugins/style.test.ts`).
+- **"No change" for an opt-in option is a file snapshot recorded before the change.**
+  `tests/client/plugins/__snapshots__/points-count-chip.test.ts.snap` (the specs' first file
+  snapshot; inline it would be ~400 lines) holds `pointsPlugin`'s layers and source properties
+  without `countChip`, written by the first, failing run against the unchanged code. Record such a
+  snapshot before touching the plugin, or it proves nothing.
 - **To test that a flag clears, keep the feature's `refKey` and change its value.** Reloading
   without the feature proves nothing.
 - **Test scales as pending and `"unavailable"` too,** not only loaded.
@@ -65,6 +70,13 @@ person too.
   style has no glyphs.
 - **Playwright won't click `aria-disabled` controls.** Read-only toolbar tests click the element
   directly.
+- **Time-bound fixtures go stale.** The spray store drops a notice once its window ends, so the
+  stub moves `pesticides-notices-active.json`'s times to start an hour before now
+  (`shiftNotices`). Do the same for any fixture the code filters by the clock.
+- **Opening the List closes an open toolbar menu** (focus leaves it). Reopen the menu before using
+  its rows again.
+- **`npx playwright test --project chromium e2e/x.spec.ts` reads the file as a project name.**
+  Write `--project=chromium`.
 
 ## Touch and iOS
 
@@ -104,6 +116,9 @@ person too.
   the global `config.apiKey` is empty, whatever the map's own key or `transformRequest`. Only the
   global key silences it, and that key is page-wide (telemetry, helpers), so it's left alone.
 - **MapTiler basemap fonts** are `["Roboto Bold", "Noto Sans Bold"]`, `Roboto Regular` and so on.
+- **`readableTextExpression` reads a feature's `value`,** which cluster features don't have (it
+  gives the neutral's ink there). A cluster bubble's text picks its ink in JS from the level's
+  colour (`levelChip(color).text`, the same `readableColor` rule), as the spray bubbles do.
 
 ## Svelte, layout and focus
 
@@ -148,6 +163,10 @@ person too.
 
 ## SDK
 
+- **Some endpoints wrap their body in `data`, some don't.** `getPesticidesMeta` (like the other
+  meta calls) unwraps `{ data }`, so its e2e fixture has the wrapper; `getActivePesticideNotices`
+  returns the bare `FeatureCollection`. Check the SDK's `jsonCall` vs `apiCall` before writing a
+  fixture.
 - **Testing against an unreleased `@sjvair/sdk`.** The SDK's JSR package isn't on npm, so build an
   npm tarball from the sdk-js worktree with dnt (`@deno/dnt`): name `@jsr/sjvair__sdk`, the
   version being tested, entry points from every `deno.json` export, `shims: {}`, no tests, no type

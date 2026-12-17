@@ -1,0 +1,51 @@
+{
+	"data": {
+		"methods": [
+			{ "key": "G", "label": "Ground" },
+			{ "key": "A", "label": "Air" },
+			{ "key": "F", "label": "Field fumigation" },
+			{ "key": "O", "label": "Other" },
+			{ "key": "none", "label": "Not reported" }
+		],
+		"notes": {
+			"noi_meaning": {
+				"key": "noi_meaning",
+				"title": "Notice of intent",
+				"summary": "A notice of intent is a grower telling the county they plan to apply a restricted pesticide. It is a plan, not proof that spraying happened, and the grower may begin any time up to four days after the scheduled date.",
+				"detail": "SprayDays publishes notices 48 hours ahead for fumigants and 24 hours ahead for other restricted materials. Notices list the product and chemical but not the crop. To be told about notices near an address, sign up with SprayDays.",
+				"source_url": "https://spraydays.cdpr.ca.gov/Home/About"
+			}
+		},
+		"scales": {
+			"spray-notice": {
+				"id": "spray-notice",
+				"label": "Spray Notices",
+				"units": "",
+				"kind": "category",
+				"source": {
+					"name": "California Department of Pesticide Regulation, SprayDays",
+					"url": "https://spraydays.cdpr.ca.gov/"
+				},
+				"averaging_hours": null,
+				"daily_statistic": null,
+				"daily_statistic_label": null,
+				"period_statistic": null,
+				"period_statistic_label": null,
+				"levels": [
+					{
+						"key": "notice",
+						"label": "Spray notice",
+						"color": "#e64980",
+						"tier": null,
+						"description": "",
+						"guidance": "",
+						"min": null,
+						"max": null,
+						"value": "notice",
+						"opacity": null
+					}
+				]
+			}
+		}
+	}
+}

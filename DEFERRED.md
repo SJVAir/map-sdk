@@ -97,6 +97,41 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   `shapesPlugin` directly for a non-pollutant layer. **Revisit when** a host draws pollutant
   regions and wants one of them.
 
+- **Spray notices without a point are dropped silently.** _Deferred 2026-12-16 (spray notices
+  layer)._ The store leaves out a notice whose feature has no geometry, with no note in the legend
+  or the list. Why: the server places every notice at its section's centre; none came without one
+  locally or in production. **Revisit if** the server starts sending notices without a point.
+
+- **Past 2,000 notices the spray layer is unavailable.** _Deferred 2026-12-16 (spray notices
+  layer)._ `notices/active/` answers a 400 ("bbox too large") over 2,000 matches, and the store
+  asks valley-wide, so the layer reads "Spray notices couldn't be loaded." Why: production's
+  busiest five days so far held 224. **Revisit on** a 400 from that endpoint in production, or
+  after the first spring season.
+
+- **The pesticides meta is fetched twice.** _Deferred 2026-12-16 (spray notices layer)._ The spray
+  notices store fetches `pesticides/meta/` for the method labels and the explainer, and the
+  default metadata provider fetches it again for the `spray-notice` scale, as the weather
+  metadata above. Why: the response is cached a day (`max-age=86400`) and both requests go out
+  together. **Revisit when** a shared metadata cache lands.
+
+- **Spray notices refresh every 6 hours, not after the server's import.** _Deferred 2026-12-16
+  (spray notices layer; the user chose the fixed interval)._ The server imports SprayDays once a
+  day (14:00 UTC), so a notice can reach the map up to 6 hours after it exists. Following the
+  import would need the server to say when it last imported; hardcoding 14:00 UTC was ruled out.
+  **Revisit if** users want new notices the same morning.
+
+- **The count chip sits under the "ring" selection's check badge.** _Deferred 2026-12-16 (spray
+  notices layer, Task 4 review)._ `pointsPlugin`'s `countChip` and the default selection check
+  badge both go at the icon's top-right, and the check draws over the chip. The option's doc says
+  to use `selectedStyle: "enlarge"` or `selectable: false` with it. Why: spray notices, its only
+  user, aren't selectable. **Revisit when** a selectable plugin wants `countChip`.
+
+- **A count chip can draw over a neighbouring badge.** _Deferred 2026-12-16 (spray notices layer,
+  Task 4 review)._ Chips are their own layer above all the icons, so where badges overlap (adjacent
+  sections around zoom 10), one badge's chip covers the corner of the next. Why: the number stays
+  readable and the overlap is small; drawing each chip with its own icon needs one symbol layer
+  for both. **Revisit if** users find crowded areas hard to read.
+
 ## Selection, cards and touch
 
 - **iOS Safari: tap detection is unchecked on a real iPhone.** _Found 2026-11-25 (#41,

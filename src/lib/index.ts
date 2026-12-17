@@ -49,6 +49,10 @@ export {
 	weatherStationsPlugin,
 	type WeatherStationsPluginOptions
 } from "./presets/weather-stations.svelte.js";
+export {
+	sprayNoticesPlugin,
+	type SprayNoticesPluginOptions
+} from "./presets/spray-notices.svelte.js";
 export { WEATHER_READINGS, type WeatherReading } from "./data/weather.js";
 export type { WeatherStationProperties } from "./data/types.js";
 export type {
@@ -133,3 +137,5 @@ export { monitorsOptions } from "./options/monitors-options.svelte.js";
 export type { MonitorsOptions, MonitorsOptionsInput } from "./options/monitors-options.svelte.js";
 export { weatherStationsOptions } from "./options/weather-stations-options.svelte.js";
 export type { WeatherStationsOptionsOptions } from "./options/weather-stations-options.svelte.js";
+export { sprayNoticesOptions } from "./options/spray-notices-options.js";
+export type { SprayNoticesOptionsOptions } from "./options/spray-notices-options.js";

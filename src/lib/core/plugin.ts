@@ -153,6 +153,10 @@ export type LegendData =
 			 * markup, never host text) beside its label.
 			 */
 			symbols: Array<{ label: string; markup: string }>;
+			/** Already-translated unit line under the section's title. */
+			unitsLine?: string;
+			/** Host content at the foot of the section, below the symbols. */
+			note?: Snippet;
 	  }
 	| {
 			pluginId: string;

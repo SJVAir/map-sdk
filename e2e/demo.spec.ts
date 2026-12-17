@@ -20,6 +20,26 @@ function fixtureName(url: URL): string {
 	return dataset ? `${path}-${dataset}` : path;
 }
 
+/**
+ * The notices fixture with its times moved so its first notice was scheduled an hour ago: the
+ * store drops a notice once its window ends, so fixed dates would go stale.
+ */
+function shiftNotices(body: Buffer): Buffer {
+	const collection = JSON.parse(body.toString()) as {
+		features: Array<{ properties: { scheduled_application: string; scheduled_end: string } }>;
+	};
+	const first = Math.min(
+		...collection.features.map((f) => Date.parse(f.properties.scheduled_application))
+	);
+	const shift = Date.now() - 3_600_000 - first;
+	const moved = (at: string) => new Date(Date.parse(at) + shift).toISOString();
+	for (const { properties: p } of collection.features) {
+		p.scheduled_application = moved(p.scheduled_application);
+		p.scheduled_end = moved(p.scheduled_end);
+	}
+	return Buffer.from(JSON.stringify(collection));
+}
+
 /** API paths without a fixture and uncaught page errors; both must stay empty. */
 let missing: string[] = [];
 let pageErrors: Error[] = [];
@@ -37,6 +57,7 @@ async function stubNetwork(page: Page) {
 			await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
 			return;
 		}
+		if (name === "pesticides-notices-active") body = shiftNotices(body);
 		await route.fulfill({ contentType: "application/json", body });
 	});
 	await page.route(/^https:\/\/api\.maptiler\.com\//, async (route) => {
@@ -1005,4 +1026,46 @@ test.describe("Weather Stations on a phone", () => {
 		const fits = await section.evaluate((el) => el.scrollWidth <= el.clientWidth);
 		expect(fits).toBe(true);
 	});
+});
+
+/** The fixture's sections (`e2e/fixtures/pesticides-notices-active.json`): two notices, then one. */
+const SPRAY_PAIR: [number, number] = [-119.986016, 36.1888215];
+const SPRAY_SINGLE: [number, number] = [-119.62, 36.55];
+
+test("Pesticide Sprays: the row shows the badges and the card; off removes them", async ({
+	page
+}) => {
+	const map = todayMap(page);
+	await optionsTrigger(page, "Layers").click();
+	const row = map.getByRole("checkbox", { name: "Pesticide Sprays" });
+	await row.check();
+	const legend = todayPanel(page);
+	await expect(legend.getByRole("heading", { level: 3, name: /^Pesticide Sprays/ })).toBeVisible();
+	await expect(legend.getByText("Numbered: how many notices")).toBeVisible();
+	await zoomTo(page, "today", SPRAY_PAIR);
+	const list = await openList(map);
+	const pair = list.getByRole("option", {
+		name: /^2 spray notices, MDM-T20S-R18E-14, Fresno County/
+	});
+	await expect(pair).toBeVisible();
+	await zoomTo(page, "today", SPRAY_SINGLE);
+	const { x, y } = await monitorPoint(page, "today", SPRAY_SINGLE);
+	await page.mouse.move(x, y);
+	const tooltip = map.getByRole("tooltip");
+	await expect(tooltip).toContainText("Spray notice");
+	await expect(tooltip).toContainText("Upcoming");
+	await expect(tooltip).toContainText("Section MDM-T16S-R22E-03");
+	// Only the fixture has this product (the demo's samples differ): the store's notices are shown.
+	await expect(tooltip).toContainText("Product AGRI-MEK SC");
+	// The card's foot is the source only; the explainer is in the legend.
+	await expect(tooltip).toContainText("Source:");
+	await expect(tooltip).not.toContainText("plan, not proof");
+	await expect(legend).toContainText("It is a plan, not proof that spraying happened");
+	await page.mouse.move(x + 200, y + 200);
+	// Opening the list closed the Layers menu.
+	if (!(await row.isVisible())) await optionsTrigger(page, "Layers").click();
+	await row.uncheck();
+	await expect(legend.getByRole("heading", { level: 3, name: /^Pesticide Sprays/ })).toHaveCount(0);
+	await expect(list.getByRole("option", { name: /spray notice/ })).toHaveCount(0);
+	expect(expressionWarnings).toEqual([]);
 });
