@@ -169,8 +169,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   (`spray-notices.svelte.ts`: the store's source wrapped to name each section through the map's
   messages, `spray-icons.ts`'s pink badges with Lucide's `paint-gun` path (ISC) and bubbles that
   sum `notices`, `countChip` on `count`, `SprayNoticeTooltip` (up to 5 rows, then
-  `spray-summary.ts`'s line) and `SprayNoticeClusterTooltip`, a `symbols` legend with `unitsLine`
-  and the explainer as `note`, never selectable, `tooltipOnTouch`), and `groupFires`,
+  `spray-summary.ts`'s line) and `SprayNoticeClusterTooltip`, a `symbols` legend (one badge row
+  reading the units text, no `unitsLine`) with the explainer as `note`, never selectable, `tooltipOnTouch`), and `groupFires`,
   with the monitor, cluster (its "within a X mi² area" line from `cluster-area.ts`'s
   convex hull), collocation (`CollocationTooltip`), and fire (`FireTooltip`, the reading box)
   tooltips. Smoke takes no hover. Presets never fetch.

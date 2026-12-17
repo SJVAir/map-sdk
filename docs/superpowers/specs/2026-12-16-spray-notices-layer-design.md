@@ -33,6 +33,11 @@ conversation with the user.
   one summary line for the rest ("+ 8 more, Dec 13–17: 6 field fumigation, 2 ground ·
   1,3-Dichloropropene ⚠, Chloropicrin ⚠"). The busiest section held 13 notices on 2026-12-16,
   locally and in production.
+- **Card foot** (after seeing it live, 2026-12-16): the card no longer shows the explainer; its
+  foot is only "Source: {scale.source name}". The explainer stays in the legend.
+- **Legend** (after seeing it live, 2026-12-16): option (b): the section keeps its title (the
+  layer label) and its one symbol row is the badge with "Numbered: how many notices" in place of
+  the level's label; no separate units line. The explainer note stays at the section's foot.
 
 ## Goals, non-goals, anti-goals
 
@@ -195,8 +200,8 @@ from the server or the `format` provider, every string a `mapsdk_*` key.
   {method} …" (method counts largest first, labels from the meta) "· {chemicals}" (every
   distinct chemical among them, concern marked). The card stays phone-sized; nothing is
   scrollable.
-- **Foot:** the server's whole explainer summary ("…a plan, not proof…"; decided while
-  building, 2026-12-16) and "Source: {scale.source name}".
+- **Foot:** "Source: {scale.source name}" only; the explainer is in the legend (decided
+  2026-12-16, after seeing it live; an earlier build showed the whole explainer here).
 - Dates and times in Pacific through `format`. The compact rows and the summary use a shorter
   form ("Mon Dec 14, 7:30 am", "Dec 13"): a new **optional** `FormatProvider` method with a
   default, so a host's own provider still type-checks (builder check). Tags are words; the warning glyph has the words
@@ -205,7 +210,7 @@ from the server or the `format` provider, every string a `mapsdk_*` key.
 ## Legend
 
 One section titled by the layer label ("Pesticide Sprays"), a `symbols` row with the badge and
-the level label "Spray notice", the units line "Numbered: how many notices". Note slot: the
+the text "Numbered: how many notices" (not the level label; no units line). Note slot: the
 explainer's `summary`; (the `symbols` legend has no units line or note today: an additive change
 to its legend data, found in the builder check;) "No spray notices right now" when ready and empty; "Spray notices
 couldn't be loaded." when unavailable (kept on an unavailable status, as `hostLegend` does).

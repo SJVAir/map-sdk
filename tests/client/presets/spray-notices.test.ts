@@ -178,15 +178,15 @@ describe("sprayNoticesPlugin", () => {
 		expect(plugin.hoverTooltip).toBeTypeOf("function");
 	});
 
-	it("legend: one badge row titled by the layer, the units line and the explainer", async () => {
+	it("legend: one badge row titled by the layer, the units text as its symbol, and the explainer", async () => {
 		const { plugin } = await setup();
 		const data = plugin.legend!() as Symbols;
 		expect(data.title).toBe("Pesticide Sprays");
 		expect(data.symbols).toHaveLength(1);
-		expect(data.symbols[0].label).toBe("Spray notice");
+		expect(data.symbols[0].label).toBe("Numbered: how many notices");
 		expect(data.symbols[0].markup).toContain("#e64980");
 		expect(data.symbols[0].markup).toContain('aria-hidden="true"');
-		expect(data.unitsLine).toBe("Numbered: how many notices");
+		expect(data.unitsLine).toBeUndefined();
 		expect(data.note).toBeTypeOf("function");
 	});
 

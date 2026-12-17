@@ -63,9 +63,9 @@ describe("SprayNoticeTooltip", () => {
 		expect(all).toContain("Treated 23.48 Acres");
 		expect(all).toContain("Product K-PAM HL");
 		expect(all).toContain("Chemical Metam-potassium ⚠ of concern");
-		// The whole explainer, caveat included: "a plan, not proof" is its second sentence.
-		expect(all).toContain(EXPLAINER);
-		expect(all).toContain("plan, not proof");
+		// The explainer is in the legend, not the card.
+		expect(all).not.toContain(EXPLAINER);
+		expect(all).not.toContain("plan, not proof");
 		expect(all).toContain(SOURCE);
 	});
 
@@ -111,7 +111,7 @@ describe("SprayNoticeTooltip", () => {
 		expect(all).not.toContain("K-PAM HL");
 		expect(all).not.toContain("+");
 		expect(all).toContain(SOURCE);
-		expect(all).toContain("plan, not proof");
+		expect(all).not.toContain("plan, not proof");
 	});
 
 	it("off a Pacific device, times say PT in both forms", async () => {
@@ -206,11 +206,11 @@ describe("SprayNoticeTooltip", () => {
 
 	it("stays short: five rows at most, one summary line, nothing scrolls", async () => {
 		// The structure keeps the card short; the heights are ceilings with room for a line or two
-		// of wrap, since they depend on the machine's system-ui font (measured 277px and 403px in
+		// of wrap, since they depend on the machine's system-ui font (measured 211px and 337px in
 		// Chromium on Linux at the phone-sized 20rem). A tight bound would fail on another font.
 		const one = show(sprayGroup([sprayNotice("n1")]));
 		expect(one.scrollHeight).toBeLessThanOrEqual(one.clientHeight);
-		expect(one.getBoundingClientRect().height).toBeLessThanOrEqual(340);
+		expect(one.getBoundingClientRect().height).toBeLessThanOrEqual(270);
 		const crowded = show(sprayGroup(many(13)));
 		expect(rows(crowded)).toHaveLength(5);
 		expect(crowded.querySelectorAll(".mapsdk-spray-rest")).toHaveLength(1);
@@ -218,7 +218,7 @@ describe("SprayNoticeTooltip", () => {
 			expect(getComputedStyle(box).overflowY).not.toMatch(/auto|scroll/);
 		}
 		expect(crowded.scrollHeight).toBeLessThanOrEqual(crowded.clientHeight);
-		expect(crowded.getBoundingClientRect().height).toBeLessThanOrEqual(460);
+		expect(crowded.getBoundingClientRect().height).toBeLessThanOrEqual(395);
 	});
 
 	it("has no axe violations", async () => {

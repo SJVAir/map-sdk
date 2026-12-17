@@ -676,10 +676,10 @@ at the monitors' radius and zoom that sum their notices ("12 spray notices in 5 
 The hover (and tap) card names the county and section and lists the notices, each tagged "Window
 open" or "Upcoming": one notice in full (scheduled time, how long it may begin, method, amount,
 products, chemicals with those of concern marked), or up to five compact rows and a summary line
-for the rest. Its foot has the server's whole explainer summary and the source. Sections are listed
+for the rest. Its foot has the source (the explainer is in the legend). Sections are listed
 one row each, the count in the name ("2 spray notices, MDM-T20S-R18E-14, Fresno County"); they are
-never selectable and mark no places. The legend shows the badge with the level's label, "Numbered:
-how many notices", the explainer's summary, "No spray notices right now" when there are none, and
+never selectable and mark no places. The legend shows the layer's title and one badge row reading
+"Numbered: how many notices", then the explainer's summary, "No spray notices right now" when there are none, and
 "Spray notices couldn't be loaded." when the store can't get them. The colour, labels, method
 names, source and explainer all come from the server; times are Pacific through the `format`
 provider. The plugin id is `spray-notices` by default.

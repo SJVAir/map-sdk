@@ -238,11 +238,10 @@ export function sprayNoticesPlugin(options: SprayNoticesPluginOptions): MapPlugi
 			title: layerLabel,
 			symbols: [
 				{
-					label: level?.label || layerLabel,
+					label: messages("mapsdk_spray_legend_units"),
 					markup: sprayBadgeMarkup(level?.color, LEGEND_BADGE_SIZE)
 				}
 			],
-			unitsLine: messages("mapsdk_spray_legend_units"),
 			...(note && { note })
 		};
 	};

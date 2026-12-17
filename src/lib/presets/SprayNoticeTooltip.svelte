@@ -14,9 +14,8 @@
 	// can't scroll or take focus). A header chip (the level's swatch and label, or the count), the
 	// county, and the section, said to be the square mile and not the field. One notice: its tag
 	// and a label/value list. Several: a compact row each (products left out), at most five, then
-	// one summary line for the rest. The foot: the server's whole explainer (its "a plan, not
-	// proof" caveat is not in the first sentence) and the source. Kept short: the frame clips
-	// anything taller than the map.
+	// one summary line for the rest. The foot: the source only (the explainer is in the legend).
+	// Kept short: the frame clips anything taller than the map.
 
 	interface Props {
 		group: SprayNoticeGroupProperties;
@@ -60,8 +59,6 @@
 	const separator = $derived(messages("mapsdk_spray_list_separator"));
 	const ofConcern = $derived(messages("mapsdk_spray_of_concern"));
 
-	/** The server's explainer, whole. */
-	const explainer = $derived(meta?.explainer?.summary.trim() || null);
 	const source = $derived(
 		scale?.source?.name ? messages("mapsdk_spray_source", { source: scale.source.name }) : null
 	);
@@ -209,10 +206,9 @@
 			{/if}
 		{/if}
 
-		{#if explainer || source}
+		{#if source}
 			<div class="mapsdk-spray-foot text-xs">
-				{#if explainer}<p>{explainer}</p>{/if}
-				{#if source}<p>{source}</p>{/if}
+				<p>{source}</p>
 			</div>
 		{/if}
 	</div>
