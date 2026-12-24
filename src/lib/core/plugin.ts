@@ -252,6 +252,14 @@ export interface PluginContext {
 	effect(fn: () => void | (() => void)): void;
 }
 
+/** A credit line for a plugin's data (`MapPlugin.credit`). */
+export interface PluginCredit {
+	/** Plain text. */
+	text: string;
+	/** Where the credit links to; anything but an http(s) address is left out. */
+	url?: string;
+}
+
 /**
  * A layer of data on a map. A plugin object keeps per-map state, so it belongs to one map: create
  * one plugin per map (adding an object that is set up on another map throws).
@@ -262,6 +270,11 @@ export interface MapPlugin {
 	label?: string;
 	/** The metadata dataset the plugin's data comes from (for attribution); may change with its source. */
 	readonly dataset?: string;
+	/**
+	 * A credit the plugin's data must carry, for data with no metadata dataset. Shown in the map's
+	 * credits beside the datasets', once per text; null or unset for none. Reactive.
+	 */
+	readonly credit?: PluginCredit | null;
 	/** Adds sources, layers, and icons; returns its teardown. Runs only once a style is loaded. */
 	setup(ctx: PluginContext): () => void;
 	legend?(): LegendData | null;
@@ -312,6 +325,12 @@ export interface MapPlugin {
 	 * overlap, the plugin whose hit wins the hover decides. Default true.
 	 */
 	tooltipOnTouch?: boolean;
+	/**
+	 * Reactive. False while the feature's hover tooltip should stay away, such as while the host's
+	 * own popup shows that feature. Like `tooltipOnTouch`, it leaves a pinned card, list focus and
+	 * clicks unchanged. Default: always shown.
+	 */
+	showsTooltip?(refKey: string): boolean;
 	/**
 	 * Tooltip content for a hovered hit that isn't a listed feature (e.g. a cluster bubble's hover
 	 * hit from `PluginContext.blocking`).

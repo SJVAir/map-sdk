@@ -8,6 +8,7 @@ import type { MapContext } from "../../src/lib/core/create-map.svelte.js";
 import type { GlMapLike } from "../../src/lib/core/gl.js";
 import type { MapPlugin } from "../../src/lib/core/plugin.js";
 import type { MetadataProvider } from "../../src/lib/data/metadata.js";
+import { CreditedPlugin } from "../fixtures/credited-plugin.svelte.js";
 
 vi.mock("esm-env", () => ({ BROWSER: true, DEV: true, NODE: false }));
 
@@ -329,5 +330,84 @@ describe("credits", () => {
 		await vi.waitFor(() => expect(attrib()?.textContent).toContain("SJVAir"));
 		const result = await axe.run(attrib()!.parentElement!);
 		expect(result.violations).toEqual([]);
+	});
+});
+
+describe("a plugin's own credit", () => {
+	const MAPPER = { text: "Data by Carbon Mapper®", url: "https://carbonmapper.org" };
+
+	async function shownWith(map: MapContext): Promise<void> {
+		const attached = trackAttach(map);
+		await render(MapView, { map, class: "wide-map" });
+		await whenLoaded(attached[0]);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("MapTiler"));
+	}
+
+	it("shows as a link beside a dataset's credit", async () => {
+		const map = newMap({ attribution: async () => "SJVAir" });
+		map.addPlugin(dataPlugin("air-quality"));
+		map.addPlugin(new CreditedPlugin("plumes", MAPPER));
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("Data by Carbon Mapper®"));
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("SJVAir"));
+		const link = attrib()!.querySelector("a[href='https://carbonmapper.org/']")!;
+		expect(link.textContent).toBe("Data by Carbon Mapper®");
+		expect(link.getAttribute("target")).toBe("_blank");
+		expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+	});
+
+	it("is plain text without an http(s) address, and never markup", async () => {
+		const map = newMap();
+		map.addPlugin(new CreditedPlugin("a", { text: "<b>A</b>", url: "javascript:alert(1)" }));
+		map.addPlugin(new CreditedPlugin("b", { text: "B", url: `https://example.org/"onclick="x` }));
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("<b>A</b>"));
+		expect(attrib()!.querySelector("b")).toBeNull();
+		expect(attrib()!.innerHTML).not.toContain("javascript:");
+		expect(attrib()!.querySelector("[onclick]")).toBeNull();
+	});
+
+	it("follows the plugin: a change, null and removal", async () => {
+		const map = newMap();
+		const plugin = new CreditedPlugin("plumes", { text: "First" });
+		map.addPlugin(plugin);
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("First"));
+		plugin.credit = MAPPER;
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("Carbon Mapper"));
+		expect(attrib()!.textContent).not.toContain("First");
+		plugin.credit = null;
+		await vi.waitFor(() => expect(attrib()?.textContent).not.toContain("Carbon Mapper"));
+		plugin.credit = MAPPER;
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("Carbon Mapper"));
+		map.removePlugin("plumes");
+		await vi.waitFor(() => expect(attrib()?.textContent).not.toContain("Carbon Mapper"));
+	});
+
+	it("shows the same credit from two plugins once", async () => {
+		const map = newMap();
+		map.addPlugin(new CreditedPlugin("one", MAPPER));
+		map.addPlugin(new CreditedPlugin("two", { ...MAPPER }));
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("Carbon Mapper"));
+		expect(attrib()!.textContent!.match(/Carbon Mapper/g)).toHaveLength(1);
+	});
+	it("keeps the link when the same text comes first without one", async () => {
+		const map = newMap();
+		map.addPlugin(new CreditedPlugin("one", { text: MAPPER.text }));
+		map.addPlugin(new CreditedPlugin("two", MAPPER));
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("Carbon Mapper"));
+		expect(attrib()!.querySelector("a[href='https://carbonmapper.org/']")).not.toBeNull();
+		expect(attrib()!.textContent!.match(/Carbon Mapper/g)).toHaveLength(1);
+	});
+
+	it("shows a linked credit's text as text, not markup", async () => {
+		const map = newMap();
+		map.addPlugin(new CreditedPlugin("a", { text: "<b>A</b>", url: "https://example.org/" }));
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("<b>A</b>"));
+		expect(attrib()!.querySelector("a[href='https://example.org/']")!.textContent).toBe("<b>A</b>");
+		expect(attrib()!.querySelector("b")).toBeNull();
 	});
 });

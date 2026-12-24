@@ -75,6 +75,7 @@ export type {
 	LegendData,
 	MapPlugin,
 	PluginContext,
+	PluginCredit,
 	Providers
 } from "./core/plugin.js";
 export type { GlMapLike } from "./core/gl.js";
@@ -144,3 +145,8 @@ export { weatherStationsOptions } from "./options/weather-stations-options.svelt
 export type { WeatherStationsOptionsOptions } from "./options/weather-stations-options.svelte.js";
 export { sprayNoticesOptions } from "./options/spray-notices-options.js";
 export type { SprayNoticesOptionsOptions } from "./options/spray-notices-options.js";
+export { methanePlumesOptions } from "./options/methane-plumes-options.js";
+export type { MethanePlumesOptionsOptions } from "./options/methane-plumes-options.js";
+export { default as MethanePlumeCard } from "./presets/MethanePlumeCard.svelte";
+export { methanePlumesPlugin } from "./presets/methane-plumes.svelte.js";
+export type { MethanePlumesPluginOptions } from "./presets/methane-plumes.svelte.js";

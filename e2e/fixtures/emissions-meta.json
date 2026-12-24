@@ -1,0 +1,64 @@
+{
+	"data": {
+		"methane": {
+			"groups": [
+				{
+					"key": "oil-gas",
+					"label": "Oil & gas",
+					"color": "#0f766e",
+					"order": 1
+				},
+				{
+					"key": "livestock",
+					"label": "Dairies & livestock",
+					"color": "#7c3aed",
+					"order": 2
+				},
+				{
+					"key": "waste",
+					"label": "Waste, water & recycling",
+					"color": "#b45309",
+					"order": 3
+				},
+				{
+					"key": "other",
+					"label": "Other",
+					"color": "#6b7280",
+					"order": 4
+				}
+			],
+			"attribution": {
+				"text": "Data by Carbon Mapper®",
+				"url": "https://carbonmapper.org",
+				"license": "Carbon Mapper non-commercial terms, https://carbonmapper.org/terms",
+				"license_url": "https://carbonmapper.org/terms"
+			},
+			"recent": {
+				"months": 12,
+				"label": "Plumes seen in the last 12 months"
+			},
+			"links": {
+				"source_area": "https://www.sjvair.com/tools/emissions/near/methane/?radius=1",
+				"methane_page": "https://www.sjvair.com/tools/emissions/methane/"
+			},
+			"link_params": {
+				"source_area": [
+					{
+						"param": "lat",
+						"from": "lat"
+					},
+					{
+						"param": "lng",
+						"from": "lng"
+					}
+				],
+				"methane_page": [
+					{
+						"param": "sector",
+						"from": "group"
+					}
+				]
+			}
+		}
+	}
+}

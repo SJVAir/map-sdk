@@ -51,12 +51,13 @@
 	}: Props = $props();
 
 	// A touch hover on a plugin that opted out (`tooltipOnTouch: false`) shows nothing: a phone has
-	// no pointer to move off it.
+	// no pointer to move off it. Nor does a feature its plugin says not to show (`showsTooltip`).
 	const hovered = $derived.by(() => {
 		const h = map.hovered;
-		if (!h?.touch) return h;
+		if (!h) return h;
 		const plugin = map.plugins.find((p) => p.id === h.hit.pluginId);
-		return plugin?.tooltipOnTouch === false ? null : h;
+		if (h.touch && plugin?.tooltipOnTouch === false) return null;
+		return plugin?.showsTooltip?.(h.hit.refKey) === false ? null : h;
 	});
 
 	// Ignored without the card, so a host's map never pins.

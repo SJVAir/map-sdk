@@ -22,6 +22,17 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   Why: every entry type hosts show today reads in whole units. **Revisit when** a host shows a
   ppm-scale entry type.
 
+- **Western Kern's methane plumes overlap at the opening zoom.** _Deferred 2026-12-24 (methane
+  plumes)._ At zoom 7 the oil field sources sit closer together than 24 px, so they read as one clump;
+  they separate by about zoom 9. Why: each keeps its true place, and gathering them into bubbles would
+  hide the plumes. **Revisit if** people can't pick out the sources, or the source count grows.
+
+- **Three stores repeat the same refresh code.** _Deferred 2026-12-24 (methane plumes)._ The weather
+  stations, spray notices and methane plumes stores each hold their own copy of the shared init run,
+  the refresh timer, pausing, and the refetch on returning to the tab (the last two, also the meta
+  retry). Why: sharing it would rework two shipped stores in a release that is about neither.
+  **Revisit when** a fourth refreshing store is added, or one of those rules changes.
+
 - **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
   asked for. **Revisit** on request.
 

@@ -14,8 +14,9 @@ export default defineConfig({
 		svelte({ configFile: fileURLToPath(new URL("./svelte.config.js", import.meta.url)) })
 	],
 	server: {
-		// The local sjvair.com stack; the demo calls the API on its own origin.
-		proxy: { "/api/": "http://localhost:8000" },
+		// The local sjvair.com stack; the demo calls the API, and gets its images (the methane plumes),
+		// on its own origin.
+		proxy: { "/api/": "http://localhost:8000", "/media/": "http://localhost:8000" },
 		fs: { allow: [fileURLToPath(new URL(".", import.meta.url))] }
 	},
 	build: {

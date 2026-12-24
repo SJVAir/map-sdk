@@ -9,3 +9,4 @@ export * from "./format.js";
 export * from "./metadata.js";
 export * from "./weather.js";
 export * from "./spray-notices.js";
+export * from "./methane.js";

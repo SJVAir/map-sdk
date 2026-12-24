@@ -1,21 +1,34 @@
 /* eslint-disable svelte/prefer-svelte-reactivity -- derived sets only dedupe; never mutated */
 import { onDestroy, untrack } from "svelte";
 import type { MapContext } from "../core/create-map.svelte.js";
+import type { PluginCredit } from "../core/plugin.js";
 
 /** An unavailable attribution is tried again on a later moveend, at most once a minute. */
 const RETRY_MS = 60_000;
 
 /**
- * The credit text of every dataset the map's plugins declare, each once, as it arrives from the
- * metadata provider. Call during a component's initialization: the fetching runs in an effect
+ * The credits of the map's plugins, each text once: every dataset they declare, as its credit
+ * arrives from the metadata provider, and the plugins' own (`MapPlugin.credit`). The attribution
+ * control orders them itself. Call during a component's initialization: the fetching runs in an effect
  * and stops with the component.
  */
-export function createDataCredits(map: MapContext): { readonly list: string[] } {
+export function createDataCredits(map: MapContext): { readonly list: PluginCredit[] } {
 	const datasets = $derived([
 		...new Set(map.plugins.flatMap((plugin) => (plugin.dataset ? [plugin.dataset] : [])))
 	]);
 	let fetched = $state.raw<Record<string, string>>({});
-	const list = $derived([...new Set(datasets.flatMap((d) => (fetched[d] ? [fetched[d]] : [])))]);
+	const list = $derived.by(() => {
+		const byText = new Map<string, PluginCredit>();
+		for (const dataset of datasets) {
+			const text = fetched[dataset];
+			if (text) byText.set(text, { text });
+		}
+		for (const { credit } of map.plugins) {
+			// The first with a text keeps its place, but a link from a later one isn't lost.
+			if (credit?.text && !byText.get(credit.text)?.url) byText.set(credit.text, credit);
+		}
+		return [...byText.values()];
+	});
 
 	const controller = new AbortController();
 	onDestroy(() => controller.abort());

@@ -115,6 +115,14 @@ describe("pointsPlugin", () => {
 		).toBeUndefined();
 	});
 
+	it("passes showsTooltip on, and leaves it unset otherwise", () => {
+		const source = new TestSource<Props>({ scale: pm25Scale });
+		const base = { id: "p", source, layerLabel: "m", circle: { radius: 5 } };
+		const showsTooltip = () => false;
+		expect(pointsPlugin({ ...base, showsTooltip }).showsTooltip).toBe(showsTooltip);
+		expect("showsTooltip" in pointsPlugin(base)).toBe(false);
+	});
+
 	it("passes tooltipOnTouch: false on, and leaves it unset otherwise", () => {
 		const source = new TestSource<Props>({ scale: pm25Scale });
 		const base = { id: "p", source, layerLabel: "m", circle: { radius: 5 } };

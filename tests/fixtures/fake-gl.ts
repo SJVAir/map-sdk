@@ -21,7 +21,8 @@ export interface FakeGl extends GlMapLike {
 	finishData(id: string): void;
 	/** Ends a held load with an `error` event for the source. */
 	failData(id: string): void;
-	/** Specs as added; a `setData` through `getSource(id)` replaces the spec's `data`. */
+	/** Specs as added; a `setData` or `setCoordinates` through `getSource(id)` replaces that
+	 * part of the spec. */
 	readonly sources: Map<string, SourceSpecification>;
 	/** In draw order. */
 	readonly layers: Array<LayerSpecification | CustomLayerInterface>;
@@ -110,6 +111,13 @@ export function createFakeGl(opts: { styleLoaded?: boolean } = {}): FakeGl {
 					if (!spec) throw new Error(`fake-gl: setData on removed source ${id}`);
 					sources.set(id, { ...spec, data } as SourceSpecification);
 					if (gl.holdData) loading.add(id);
+				},
+				// An image or canvas source's.
+				setCoordinates(coordinates: unknown) {
+					log("setCoordinates", id);
+					const spec = sources.get(id);
+					if (!spec) throw new Error(`fake-gl: setCoordinates on removed source ${id}`);
+					sources.set(id, { ...spec, coordinates } as SourceSpecification);
 				}
 			};
 		},

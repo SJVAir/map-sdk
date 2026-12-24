@@ -1,4 +1,3 @@
-import { createRawSnippet, type Snippet } from "svelte";
 import type { ExpressionSpecification } from "@maptiler/sdk";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { LegendData, MapPlugin, PluginContext } from "../core/plugin.js";
@@ -8,6 +7,7 @@ import type { DataSource, DataStatus } from "../data/types.js";
 import { CLUSTERED, type ClusterLayers } from "../plugins/points-clusters.js";
 import { pointsPlugin } from "../plugins/points.svelte.js";
 import { levelChip } from "../ui/level-chip.js";
+import { legendNotes } from "./legend-note.js";
 import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, componentSnippet } from "./monitors.js";
 import { inBox } from "./school-icons.js";
 import {
@@ -99,16 +99,6 @@ export function sprayLegendNoteLines(
 	if (summary) lines.push(summary);
 	if (empty) lines.push(messages("mapsdk_spray_none_now"));
 	return lines;
-}
-
-/** A legend note: plain text paragraphs, never markup. */
-function textSnippet(lines: string[]): Snippet {
-	return createRawSnippet(() => ({
-		render: () => `<div>${"<p></p>".repeat(lines.length)}</div>`,
-		setup(element) {
-			lines.forEach((line, i) => (element.children[i].textContent = line));
-		}
-	}));
 }
 
 /**
@@ -206,17 +196,7 @@ export function sprayNoticesPlugin(options: SprayNoticesPluginOptions): MapPlugi
 
 	plugin.tooltipOnTouch = true;
 
-	/** One note snippet per text, so a re-read legend hands back the same snippet. */
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a cache, not reactive
-	const noteSnippets = new Map<string, Snippet>();
-	function noteFor(lines: string[]): Snippet | undefined {
-		if (lines.length === 0) return undefined;
-		const key = JSON.stringify(lines);
-		let snippet = noteSnippets.get(key);
-		if (!snippet) noteSnippets.set(key, (snippet = textSnippet(lines)));
-		return snippet;
-	}
-
+	const noteFor = legendNotes();
 	const legend = plugin.legend!;
 	plugin.legend = (): LegendData | null => {
 		const data = legend();

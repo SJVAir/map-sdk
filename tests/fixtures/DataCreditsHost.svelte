@@ -8,7 +8,7 @@
 </script>
 
 <ul>
-	{#each credits.list as credit (credit)}
-		<li>{credit}</li>
+	{#each credits.list as credit (credit.text)}
+		<li>{credit.text}</li>
 	{/each}
 </ul>

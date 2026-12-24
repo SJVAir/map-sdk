@@ -1,0 +1,116 @@
+{
+	"type": "FeatureCollection",
+	"features": [
+		{
+			"type": "Feature",
+			"id": "mfix1",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-119.41,
+					35.42
+				]
+			},
+			"properties": {
+				"id": "mfix1",
+				"name": "SYNTH_mfix1",
+				"group": "oil-gas",
+				"sector": "Oil & gas",
+				"rate": 85,
+				"unc": 11,
+				"rate_text": "85 ± 11 kg/h",
+				"persistence": 0.13,
+				"obs": 30,
+				"det": 4,
+				"county": "Kern County",
+				"plume": {
+					"image_url": "http://localhost:8000/media/methane-plume.png",
+					"bbox": [
+						-119.42,
+						35.412,
+						-119.4,
+						35.428
+					],
+					"date": "2026-09-13",
+					"rate": 1490,
+					"unc": 142,
+					"rate_text": "1,490 ± 142 kg/h"
+				}
+			}
+		},
+		{
+			"type": "Feature",
+			"id": "mfix2",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-119.3,
+					36.05
+				]
+			},
+			"properties": {
+				"id": "mfix2",
+				"name": "SYNTH_mfix2",
+				"group": "livestock",
+				"sector": "Dairies & livestock",
+				"rate": 310,
+				"unc": 64,
+				"rate_text": "310 ± 64 kg/h",
+				"persistence": 0.58,
+				"obs": 12,
+				"det": 7,
+				"county": "Tulare County",
+				"plume": {
+					"image_url": null,
+					"bbox": [
+						-119.31,
+						36.042,
+						-119.29,
+						36.058
+					],
+					"date": "2026-04-16",
+					"rate": 528,
+					"unc": 206,
+					"rate_text": "528 ± 206 kg/h"
+				}
+			}
+		},
+		{
+			"type": "Feature",
+			"id": "mfix3",
+			"geometry": {
+				"type": "Point",
+				"coordinates": [
+					-119.95,
+					36.55
+				]
+			},
+			"properties": {
+				"id": "mfix3",
+				"name": "SYNTH_mfix3",
+				"group": "waste",
+				"sector": "Waste, water & recycling",
+				"rate": 402,
+				"unc": 88,
+				"rate_text": "402 ± 88 kg/h",
+				"persistence": 0.33,
+				"obs": 9,
+				"det": 3,
+				"county": "Fresno County",
+				"plume": {
+					"image_url": "http://localhost:8000/media/missing.png",
+					"bbox": [
+						-119.96,
+						36.542,
+						-119.94,
+						36.558
+					],
+					"date": "2026-06-02",
+					"rate": 697,
+					"unc": 144,
+					"rate_text": "697 ± 144 kg/h"
+				}
+			}
+		}
+	]
+}
