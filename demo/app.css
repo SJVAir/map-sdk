@@ -144,7 +144,24 @@ body {
 	color: var(--popover-foreground);
 }
 .plume-popup .maplibregl-popup-close-button {
+	display: grid;
+	place-items: center;
+	top: 0.25rem;
+	right: 0.25rem;
+	width: 1.75rem;
+	height: 1.75rem;
+	padding: 0;
+	border-radius: var(--radius);
 	color: inherit;
+	font-size: 1.375rem;
+	line-height: 1;
+}
+.plume-popup .maplibregl-popup-close-button:hover {
+	background: var(--muted);
+}
+/* A long title wraps before the close button. */
+.plume-popup .mapsdk-methane-title {
+	padding-right: 1.75rem;
 }
 .plume-popup .maplibregl-popup-tip {
 	display: none;
