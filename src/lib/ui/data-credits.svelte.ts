@@ -7,8 +7,9 @@ import type { PluginCredit } from "../core/plugin.js";
 const RETRY_MS = 60_000;
 
 /**
- * The credits of the map's plugins, each text once: first every dataset they declare, as its
- * credit arrives from the metadata provider, then the plugins' own (`MapPlugin.credit`). Call during a component's initialization: the fetching runs in an effect
+ * The credits of the map's plugins, each text once: every dataset they declare, as its credit
+ * arrives from the metadata provider, and the plugins' own (`MapPlugin.credit`). The attribution
+ * control orders them itself. Call during a component's initialization: the fetching runs in an effect
  * and stops with the component.
  */
 export function createDataCredits(map: MapContext): { readonly list: PluginCredit[] } {
@@ -23,7 +24,8 @@ export function createDataCredits(map: MapContext): { readonly list: PluginCredi
 			if (text) byText.set(text, { text });
 		}
 		for (const { credit } of map.plugins) {
-			if (credit?.text && !byText.has(credit.text)) byText.set(credit.text, credit);
+			// The first with a text keeps its place, but a link from a later one isn't lost.
+			if (credit?.text && !byText.get(credit.text)?.url) byText.set(credit.text, credit);
 		}
 		return [...byText.values()];
 	});

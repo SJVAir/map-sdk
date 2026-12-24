@@ -392,4 +392,22 @@ describe("a plugin's own credit", () => {
 		await vi.waitFor(() => expect(attrib()?.textContent).toContain("Carbon Mapper"));
 		expect(attrib()!.textContent!.match(/Carbon Mapper/g)).toHaveLength(1);
 	});
+	it("keeps the link when the same text comes first without one", async () => {
+		const map = newMap();
+		map.addPlugin(new CreditedPlugin("one", { text: MAPPER.text }));
+		map.addPlugin(new CreditedPlugin("two", MAPPER));
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("Carbon Mapper"));
+		expect(attrib()!.querySelector("a[href='https://carbonmapper.org/']")).not.toBeNull();
+		expect(attrib()!.textContent!.match(/Carbon Mapper/g)).toHaveLength(1);
+	});
+
+	it("shows a linked credit's text as text, not markup", async () => {
+		const map = newMap();
+		map.addPlugin(new CreditedPlugin("a", { text: "<b>A</b>", url: "https://example.org/" }));
+		await shownWith(map);
+		await vi.waitFor(() => expect(attrib()?.textContent).toContain("<b>A</b>"));
+		expect(attrib()!.querySelector("a[href='https://example.org/']")!.textContent).toBe("<b>A</b>");
+		expect(attrib()!.querySelector("b")).toBeNull();
+	});
 });

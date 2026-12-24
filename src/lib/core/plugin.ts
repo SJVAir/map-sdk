@@ -272,7 +272,7 @@ export interface MapPlugin {
 	readonly dataset?: string;
 	/**
 	 * A credit the plugin's data must carry, for data with no metadata dataset. Shown in the map's
-	 * credits after the datasets', once per text; null or unset for none. Reactive.
+	 * credits beside the datasets', once per text; null or unset for none. Reactive.
 	 */
 	readonly credit?: PluginCredit | null;
 	/** Adds sources, layers, and icons; returns its teardown. Runs only once a style is loaded. */

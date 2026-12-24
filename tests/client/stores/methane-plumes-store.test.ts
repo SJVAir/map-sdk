@@ -478,6 +478,86 @@ describe("meta", () => {
 	});
 });
 
+describe("rules that keep requests apart", () => {
+	it("a pause drops a pending meta retry", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getEmissionsMeta.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		await flush();
+		store.pauseAutoUpdate();
+
+		expect(vi.getTimerCount()).toBe(0);
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(sdk.getEmissionsMeta).toHaveBeenCalledTimes(1);
+	});
+
+	it("a meta loaded another way drops the pending retry", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const page = stubDocument();
+		sdk.getEmissionsMeta.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		await flush();
+		expect(vi.getTimerCount()).toBe(2);
+		page.show();
+		await flush();
+		expect(store.meta).not.toBeNull();
+		expect(vi.getTimerCount()).toBe(1);
+	});
+
+	it("asks for the meta once while a request is in flight", async () => {
+		const page = stubDocument();
+		sdk.getEmissionsMeta.mockReturnValue(new Promise(() => {}));
+		await store.init();
+		page.show();
+		expect(sdk.getEmissionsMeta).toHaveBeenCalledTimes(1);
+	});
+
+	it("writes no meta after dispose", async () => {
+		const meta = deferred<unknown>();
+		sdk.getEmissionsMeta.mockReturnValueOnce(meta.promise);
+		await store.init();
+		store.dispose();
+		meta.resolve(EMISSIONS_META);
+		await flush();
+		expect(store.meta).toBeNull();
+	});
+
+	it("a newer refresh cancels the one before, which ends quietly", async () => {
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		await store.init();
+		const slow = deferred<unknown>();
+		sdk.getRecentMethaneSources.mockReturnValueOnce(slow.promise);
+		await vi.advanceTimersByTimeAsync(SIX_HOURS);
+		sdk.getRecentMethaneSources.mockResolvedValue(collection(source("b")));
+		await vi.advanceTimersByTimeAsync(SIX_HOURS);
+		await flush();
+
+		expect(sdk.getRecentMethaneSources.mock.calls[1][1].signal.aborted).toBe(true);
+		slow.reject(new Error("aborted"));
+		await flush();
+		expect(groups(store)!.map((group) => group.id)).toEqual(["b"]);
+		expect(errors).not.toHaveBeenCalled();
+	});
+
+	it("does nothing on becoming hidden, and starts the interval over after a return", async () => {
+		const page = stubDocument();
+		let clock = NOW;
+		store = create({ now: () => clock });
+		await store.init();
+		await vi.advanceTimersByTimeAsync(SIX_HOURS - 60_000);
+		clock = NOW + SIX_HOURS;
+		page.hide();
+		expect(fetches()).toBe(1);
+		page.show();
+		expect(fetches()).toBe(2);
+		// The first interval would have ended here.
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(fetches()).toBe(2);
+		await vi.advanceTimersByTimeAsync(SIX_HOURS - 60_000);
+		expect(fetches()).toBe(3);
+	});
+});
+
 describe("store.init", () => {
 	it("shares one run between overlapping calls and is a no-op once initialized", async () => {
 		await Promise.all([store.init(), store.init()]);
