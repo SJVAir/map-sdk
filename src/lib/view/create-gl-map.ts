@@ -10,7 +10,9 @@ import type { ReferenceMapStyle, StyleSpecification } from "@maptiler/sdk";
 import type { BasemapConfig } from "../core/basemap.svelte.js";
 import type { MapContext } from "../core/create-map.svelte.js";
 import type { GlMapLike } from "../core/gl.js";
+import type { PluginCredit } from "../core/plugin.js";
 import { themeSignature } from "../plugins/style.js";
+import { httpUrl } from "../ui/http-url.js";
 
 /**
  * Calls `onChange` when the host's theme changes the tokens map colors are read from: on a
@@ -318,12 +320,19 @@ export function createGlMap(
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/** A credit as the attribution control's HTML: escaped text, linked when it has an http(s) address. */
+function creditHtml({ text, url }: PluginCredit): string {
+	const href = httpUrl(url);
+	if (!href) return escapeHtml(text);
+	return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
+}
+
 /**
- * Shows `credits` (plain text, one per dataset) in the map's attribution control, after the
+ * Shows `credits` (plain text, linked where one has an address) in the map's attribution control, after the
  * style's own credits. The control is replaced, not edited: MapLibre reads its custom
  * attribution once. Does nothing for a map that isn't one of `createGlMap`'s or has no change.
  */
-export function setDataCredits(gl: GlMapLike, credits: string[]): void {
+export function setDataCredits(gl: GlMapLike, credits: PluginCredit[]): void {
 	const map = gl as GlMap;
 	const current = map.attribution;
 	if (!current || !(map instanceof GlMap)) return;
@@ -333,7 +342,7 @@ export function setDataCredits(gl: GlMapLike, credits: string[]): void {
 	map.attribution = null;
 	const next = new AttributionControl({
 		compact: undefined,
-		customAttribution: credits.map(escapeHtml)
+		customAttribution: credits.map(creditHtml)
 	});
 	map.addControl(next);
 	map.attribution = { control: next, credits: key };

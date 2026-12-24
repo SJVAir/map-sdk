@@ -75,6 +75,7 @@ export type {
 	LegendData,
 	MapPlugin,
 	PluginContext,
+	PluginCredit,
 	Providers
 } from "./core/plugin.js";
 export type { GlMapLike } from "./core/gl.js";

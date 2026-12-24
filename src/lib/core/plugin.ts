@@ -252,6 +252,14 @@ export interface PluginContext {
 	effect(fn: () => void | (() => void)): void;
 }
 
+/** A credit line for a plugin's data (`MapPlugin.credit`). */
+export interface PluginCredit {
+	/** Plain text. */
+	text: string;
+	/** Where the credit links to; anything but an http(s) address is left out. */
+	url?: string;
+}
+
 /**
  * A layer of data on a map. A plugin object keeps per-map state, so it belongs to one map: create
  * one plugin per map (adding an object that is set up on another map throws).
@@ -262,6 +270,11 @@ export interface MapPlugin {
 	label?: string;
 	/** The metadata dataset the plugin's data comes from (for attribution); may change with its source. */
 	readonly dataset?: string;
+	/**
+	 * A credit the plugin's data must carry, for data with no metadata dataset. Shown in the map's
+	 * credits after the datasets', once per text; null or unset for none. Reactive.
+	 */
+	readonly credit?: PluginCredit | null;
 	/** Adds sources, layers, and icons; returns its teardown. Runs only once a style is loaded. */
 	setup(ctx: PluginContext): () => void;
 	legend?(): LegendData | null;
