@@ -37,3 +37,9 @@ export type {
 	SprayNoticeState,
 	SprayNoticesMeta
 } from "../data/spray-notices.js";
+export {
+	createMethanePlumesStore,
+	type MethanePlumesStore,
+	type MethanePlumesStoreOptions
+} from "./methane-plumes-store.svelte.js";
+export type { MethanePlumeProperties } from "../data/methane.js";

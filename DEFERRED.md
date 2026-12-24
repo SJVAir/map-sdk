@@ -22,6 +22,12 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   Why: every entry type hosts show today reads in whole units. **Revisit when** a host shows a
   ppm-scale entry type.
 
+- **Three stores repeat the same refresh code.** _Deferred 2026-12-24 (methane plumes)._ The weather
+  stations, spray notices and methane plumes stores each hold their own copy of the shared init run,
+  the refresh timer, pausing, and the refetch on returning to the tab (the last two, also the meta
+  retry). Why: sharing it would rework two shipped stores in a release that is about neither.
+  **Revisit when** a fourth refreshing store is added, or one of those rules changes.
+
 - **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
   asked for. **Revisit** on request.
 
