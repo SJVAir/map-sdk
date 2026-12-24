@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	calendarDateOf,
 	createDefaultFormat,
 	shortDateOf,
 	shortDateTimeOf,
@@ -88,5 +89,28 @@ describe("default format", () => {
 			expect(shortDateTimeOf(format, "2026-12-14T15:30:00Z")).toBe("Mon Dec 14, 7:30 am");
 			expect(shortDateOf(format, "2026-12-13T15:00:00Z")).toBe("Dec 13");
 		});
+	});
+});
+
+describe("calendarDate", () => {
+	const format = createDefaultFormat("Asia/Tokyo");
+
+	it("shows the day as given, with its year, whatever the zone", () => {
+		expect(format.calendarDate!("2026-09-13")).toBe("Sep 13, 2026");
+		expect(format.calendarDate!("2026-01-01")).toBe("Jan 1, 2026");
+	});
+
+	it("shows an unreadable day as given", () => {
+		for (const day of ["soon", "", "2026-13-40", "2026-02-31"]) {
+			expect(format.calendarDate!(day)).toBe(day);
+		}
+	});
+
+	it("uses the host's form, or the default without one", () => {
+		const host: FormatProvider = { ...format, calendarDate: undefined };
+		expect(calendarDateOf(host, "2026-09-13")).toBe("Sep 13, 2026");
+		expect(calendarDateOf({ ...format, calendarDate: (d) => `day ${d}` }, "2026-09-13")).toBe(
+			"day 2026-09-13"
+		);
 	});
 });

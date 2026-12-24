@@ -144,3 +144,5 @@ export { weatherStationsOptions } from "./options/weather-stations-options.svelt
 export type { WeatherStationsOptionsOptions } from "./options/weather-stations-options.svelte.js";
 export { sprayNoticesOptions } from "./options/spray-notices-options.js";
 export type { SprayNoticesOptionsOptions } from "./options/spray-notices-options.js";
+export { methanePlumesOptions } from "./options/methane-plumes-options.js";
+export type { MethanePlumesOptionsOptions } from "./options/methane-plumes-options.js";
