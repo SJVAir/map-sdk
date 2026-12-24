@@ -326,6 +326,12 @@ export interface MapPlugin {
 	 */
 	tooltipOnTouch?: boolean;
 	/**
+	 * Reactive. False while the feature's hover tooltip should stay away, such as while the host's
+	 * own popup shows that feature. Like `tooltipOnTouch`, it leaves a pinned card, list focus and
+	 * clicks unchanged. Default: always shown.
+	 */
+	showsTooltip?(refKey: string): boolean;
+	/**
 	 * Tooltip content for a hovered hit that isn't a listed feature (e.g. a cluster bubble's hover
 	 * hit from `PluginContext.blocking`).
 	 */

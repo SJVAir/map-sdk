@@ -37,6 +37,8 @@ export interface MethanePlumesPluginOptions {
 	layerLabel: string;
 	/** False where a tap opens the host's own card (see `MapPlugin.tooltipOnTouch`). Default true. */
 	tooltipOnTouch?: boolean;
+	/** False for the source the host's own popup shows (see `MapPlugin.showsTooltip`). */
+	showsTooltip?: (refKey: string) => boolean;
 }
 
 const PLUME_OPACITY = 0.9;
@@ -316,6 +318,7 @@ export function methanePlumesPlugin(options: MethanePlumesPluginOptions): MapPlu
 		selectable: false,
 		tooltipShowsName: true,
 		tooltipOnTouch: options.tooltipOnTouch ?? true,
+		showsTooltip: options.showsTooltip,
 		get credit() {
 			if (source.status.state !== "ready") return null;
 			const attribution = meta()?.attribution;

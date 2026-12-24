@@ -80,7 +80,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   and popups only).
   It has no GL map of its own; `MapView` attaches one. `plugin.ts` defines `MapPlugin`
   (`hoverPriority`, `tooltipShowsName`, `hoverable`, `tooltipOnTouch` (false: `MapTooltip` skips
-  a hover whose `touch` is set, a tap's emulated move), `properties` for `featureclick`, `drawnAt`,
+  a hover whose `touch` is set, a tap's emulated move), `showsTooltip(refKey)`
+  (false: no hover tooltip for that feature now, as while a host's popup shows it), `properties` for `featureclick`, `drawnAt`,
   `credit` (`{ text, url? }`, reactive: a credit for data with no metadata dataset))
   and `PluginContext` (`addCustomLayer`, `coveredAt`: another plugin draws a marker exactly there;
   `hoverOf(pluginId)`: that plugin's own topmost feature under the pointer even beneath another's,

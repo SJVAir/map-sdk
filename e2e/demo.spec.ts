@@ -1155,6 +1155,15 @@ test("Methane Plumes: the row shows the plumes, the card and the popup; off remo
 		"href",
 		"https://www.sjvair.com/tools/emissions/near/methane/?radius=1&lat=35.42&lng=-119.41"
 	);
+	// The pointer hasn't moved: the hover card gives way to the popup, until it is closed.
+	await expect(tooltip).toHaveCount(0);
+	await popup.getByRole("button", { name: "Close popup" }).click();
+	await expect(popup).toHaveCount(0);
+	const again = await monitorPoint(page, "today", METHANE_PLUME);
+	await page.mouse.move(again.x, again.y);
+	await expect(tooltip).toContainText("1,490 ± 142 kg/h");
+	await page.mouse.click(again.x, again.y);
+	await expect(popup).toBeVisible();
 
 	if (!(await row.isVisible())) await optionsTrigger(page, "Layers").click();
 	await row.uncheck();

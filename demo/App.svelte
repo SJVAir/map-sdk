@@ -94,7 +94,7 @@
 	const todayWeather = createWeatherStationsStore();
 	const todaySpray = createSprayNoticesStore();
 	const todayMethane = createMethanePlumesStore();
-	methanePopup(today, () => todayMethane.meta);
+	const plumePopup = methanePopup(today, () => todayMethane.meta);
 	const todaySites = createCollocationSitesStore({ monitors: todayMonitors });
 	// The shared options toolbar drives the setup map's monitors, smoke and fire, and basemap.
 	const todayOptions = new TodayOptions(today, {
@@ -103,7 +103,8 @@
 		fire: todayFire,
 		weather: todayWeather,
 		spray: todaySpray,
-		methane: todayMethane
+		methane: todayMethane,
+		openPlume: () => plumePopup.openKey
 	});
 
 	interface Preset {

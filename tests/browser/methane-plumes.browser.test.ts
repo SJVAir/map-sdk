@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { render } from "vitest-browser-svelte";
 import { page } from "vitest/browser";
 import { config as maptilerConfig } from "@maptiler/sdk";
+import { SvelteSet } from "svelte/reactivity";
 import { createMap, MapView, methanePlumesPlugin } from "../../src/lib/index.js";
 import type { GlMapLike } from "../../src/lib/core/gl.js";
 import type { MapContext } from "../../src/lib/core/create-map.svelte.js";
@@ -70,6 +71,7 @@ async function plumeMap(
 		view?: { zoom?: number; pitch?: number; bearing?: number };
 		projection?: "globe";
 		card?: boolean;
+		showsTooltip?: (refKey: string) => boolean;
 	} = {}
 ) {
 	const map: MapContext = createMap({
@@ -82,7 +84,12 @@ async function plumeMap(
 	});
 	const source = new TestSource<MethanePlumeProperties>({ features: methaneFeatures(...sources) });
 	map.addPlugin(
-		methanePlumesPlugin({ source, meta: () => METHANE_META, layerLabel: "Methane Plumes" })
+		methanePlumesPlugin({
+			source,
+			meta: () => METHANE_META,
+			layerLabel: "Methane Plumes",
+			showsTooltip: options.showsTooltip
+		})
 	);
 	let gl!: GlMapLike;
 	const attach = map.attach.bind(map);
@@ -208,6 +215,35 @@ describe("methanePlumesPlugin on a map", () => {
 		await canvas.click({ position: { x: 308, y: 200 } });
 		await vi.waitFor(() => expect(clicks).toHaveLength(1));
 		expect(clicks[0]).toMatchObject({ lng: -119.5, county: "Kern County" });
+	});
+
+	it("shows no hover card for a source the host is showing itself, and still for others", async () => {
+		const open = new SvelteSet<string>();
+		const other = methaneSource("b", { county: "Kings County", lng: -119.3 });
+		other.plume.bbox = [-119.31, 35.19, -119.29, 35.21];
+		served.set(other.plume.image_url!, "#0000ff");
+		const { gl, map } = await plumeMap([red(), other], {
+			showsTooltip: (refKey) => !open.has(refKey)
+		});
+		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		await vi.waitFor(async () => expect(isBlue(await pixel(gl, [-119.3, 35.2]))).toBe(true));
+		const canvas = page.elementLocator(gl.getCanvas());
+		const tooltip = page.getByRole("tooltip");
+		await canvas.hover({ position: { x: 300, y: 200 } });
+		await expect.element(tooltip).toBeVisible();
+		// The host's popup opens under a still pointer.
+		open.add("feature:a");
+		await expect.element(tooltip).not.toBeInTheDocument();
+		expect(map.hovered?.hit.refKey).toBe("feature:a");
+		const at = gl.project([-119.3, 35.2]);
+		await canvas.hover({ position: { x: Math.round(at.x), y: Math.round(at.y) } });
+		await expect.element(tooltip).toBeVisible();
+		expect(tooltip.element().textContent).toContain("Kings County");
+		await canvas.hover({ position: { x: 300, y: 200 } });
+		await expect.element(tooltip).not.toBeInTheDocument();
+		// And closes.
+		open.clear();
+		await expect.element(tooltip).toBeVisible();
 	});
 
 	it("the map's pinned card has the explorer link", async () => {

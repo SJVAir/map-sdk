@@ -191,6 +191,8 @@ export interface PointsOptions<P extends MapFeatureProperties> {
 	 * and a pinned card (`MapView`'s `card`), list focus and clicks are unchanged. Default true.
 	 */
 	tooltipOnTouch?: boolean;
+	/** False while a feature's hover tooltip should stay away (see `MapPlugin.showsTooltip`). */
+	showsTooltip?: (refKey: string) => boolean;
 }
 
 /** Properties the plugin adds to each feature it hands MapLibre. */
@@ -1008,6 +1010,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 	if (options.tooltip) plugin.tooltip = featureTooltip;
 	if (options.tooltipShowsName) plugin.tooltipShowsName = true;
 	if (options.tooltipOnTouch === false) plugin.tooltipOnTouch = false;
+	if (options.showsTooltip) plugin.showsTooltip = options.showsTooltip;
 	if (cluster?.tooltip) plugin.hoverTooltip = clusterTooltip;
 	return plugin;
 }

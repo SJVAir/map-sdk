@@ -91,6 +91,7 @@ export class TodayOptions {
 	#weather: ReturnType<typeof createWeatherStationsStore>;
 	#spray: ReturnType<typeof createSprayNoticesStore>;
 	#methane: ReturnType<typeof createMethanePlumesStore>;
+	#openPlume: () => string | null;
 	#spraySource: DemoSprayNotices;
 	#presets: ReturnType<typeof monitorsOptions>;
 	#filtered: FilteredMonitors;
@@ -111,6 +112,8 @@ export class TodayOptions {
 			weather: ReturnType<typeof createWeatherStationsStore>;
 			spray: ReturnType<typeof createSprayNoticesStore>;
 			methane: ReturnType<typeof createMethanePlumesStore>;
+			/** The methane source the host's popup shows. */
+			openPlume: () => string | null;
 		}
 	) {
 		this.#map = map;
@@ -120,6 +123,7 @@ export class TodayOptions {
 		this.#weather = stores.weather;
 		this.#spray = stores.spray;
 		this.#methane = stores.methane;
+		this.#openPlume = stores.openPlume;
 		this.#spraySource = new DemoSprayNotices(stores.spray);
 		this.#presets = monitorsOptions(map);
 		this.#filtered = new FilteredMonitors(stores.monitors, () => this.values);
@@ -267,7 +271,8 @@ export class TodayOptions {
 							source: this.#methane.dataSource,
 							meta: () => this.#methane.meta,
 							layerLabel: map.messages("mapsdk_methane_row"),
-							tooltipOnTouch: false
+							tooltipOnTouch: false,
+							showsTooltip: (refKey) => refKey !== this.#openPlume()
 						}),
 						{ before: "monitors" }
 					);

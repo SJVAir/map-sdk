@@ -632,11 +632,13 @@ describe("README examples", () => {
 		map.addPlugin(
 			monitorsPlugin({ source: createMonitorsStore().dataSource, layerLabel: "Monitors" })
 		);
+		const openKey: string | null = null;
 		const plugin = methanePlumesPlugin({
 			source: plumes.dataSource,
 			meta: () => plumes.meta,
 			layerLabel: map.messages("mapsdk_methane_row"),
-			tooltipOnTouch: false
+			tooltipOnTouch: false,
+			showsTooltip: (refKey) => refKey !== openKey
 		});
 		map.addPlugin(plugin, { before: "monitors" });
 		expect(plugin.id).toBe("methane-plumes");

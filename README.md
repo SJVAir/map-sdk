@@ -745,7 +745,7 @@ Map widget draws the same notices with its own code; this preset can draw them t
 
 ### Methane plumes
 
-`methanePlumesPlugin({ id?, source, meta, layerLabel, tooltipOnTouch? })` draws Carbon Mapper's
+`methanePlumesPlugin({ id?, source, meta, layerLabel, tooltipOnTouch?, showsTooltip? })` draws Carbon Mapper's
 methane sources: each source's newest plume in the server's recent window, as its own image at its
 true place. The image is trimmed to its shading and drawn at least 24 px long, about its own center,
 so it can be seen and picked zoomed out; zoomed in, it is at its true size. A source with no image
@@ -798,6 +798,8 @@ import { createMethanePlumesStore } from "@sjvair/map-sdk/stores";
 
 const map = createMap({ config: { maptilerKey: "…" } });
 const plumes = createMethanePlumesStore();
+let popup: Popup | undefined;
+let openKey = $state<string | null>(null);
 // On the row's first turn-on:
 await plumes.init();
 map.addPlugin(
@@ -805,7 +807,9 @@ map.addPlugin(
 		source: plumes.dataSource,
 		meta: () => plumes.meta,
 		layerLabel: map.messages("mapsdk_methane_row"),
-		tooltipOnTouch: false
+		tooltipOnTouch: false,
+		// The popup below shows this source: no hover card over it.
+		showsTooltip: (refKey) => refKey !== openKey
 	}),
 	{ before: "monitors" }
 );
@@ -816,15 +820,16 @@ const { row, defaults } = methanePlumesOptions(map);
 // plumes.resumeAutoUpdate().
 
 // A click opens the card with its links.
-let popup: Popup | undefined;
 map.on("featureclick", ({ pluginId, properties, lngLat }) => {
 	const gl = maptilerMap(map);
 	if (pluginId !== "methane-plumes" || !properties || !gl) return;
+	popup?.remove();
+	const source = properties as unknown as MethanePlumeProperties;
 	const target = document.createElement("div");
 	const card = mount(MethanePlumeCard, {
 		target,
 		props: {
-			source: properties as unknown as MethanePlumeProperties,
+			source,
 			// Live: the explorer's link comes with the meta, which can arrive after the click.
 			get meta() {
 				return plumes.meta;
@@ -834,11 +839,15 @@ map.on("featureclick", ({ pluginId, properties, lngLat }) => {
 			link: true
 		}
 	});
-	popup = new Popup({ className: "plume-popup", maxWidth: "none" })
+	popup = new Popup({ className: "plume-popup", closeOnClick: false, maxWidth: "none" })
 		.setLngLat(lngLat)
 		.setDOMContent(target);
-	popup.on("close", () => void unmount(card));
+	popup.on("close", () => {
+		openKey = null;
+		void unmount(card);
+	});
 	popup.addTo(gl);
+	openKey = source.refKey;
 });
 ```
 
@@ -1231,7 +1240,10 @@ is tapped on a touch screen: a phone has no pointer to move off it, so the toolt
 whatever the host opens for that tap until the next one. A mouse hover still shows it, and the
 pinned card, list focus and clicks are unchanged. Where features overlap, the plugin that wins the
 hover (by `hoverPriority`) decides. Another preset's plugin opts out when you set the field on it
-(`plugin.tooltipOnTouch = false`) before adding it. A plugin with `summarizeEmpty: false` has no
+(`plugin.tooltipOnTouch = false`) before adding it. A plugin's `showsTooltip(refKey)` (reactive;
+`pointsPlugin` and `methanePlumesPlugin` take it) returns false while a feature's hover tooltip
+should stay away, such as while your own popup shows that feature: the pointer still rests on it
+after the click, and the tooltip would cover the popup. A plugin with `summarizeEmpty: false` has no
 line in the view summary (the map's live region) while none of its features is in view, instead
 of "0 <layer>"; `focusAreaPlugin` uses it.
 
@@ -1487,6 +1499,8 @@ local sjvair.com stack at `http://localhost:8000`.
   an app whose `fetch` is native (Capacitor's native HTTP), where origins don't apply.
 - **`MapPlugin.credit`** (`PluginCredit`, `{ text, url? }`): a plugin can carry its own credit,
   linked, shown in the map's credits. Credits from datasets are unchanged.
+- **`MapPlugin.showsTooltip(refKey)`** (`pointsPlugin` and `methanePlumesPlugin` take it) keeps a
+  feature's hover tooltip away while it returns false, such as while a host's own popup shows it.
 - **`FormatProvider.calendarDate(day)`** ("Sep 13, 2026", for a `YYYY-MM-DD` day with no time) is a
   new optional method. `calendarDateOf(format, day)` from `@sjvair/map-sdk/data` uses the default
   form when a host's provider lacks it.
