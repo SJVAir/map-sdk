@@ -3,6 +3,8 @@ import {
 	hmsFirePlugin,
 	hmsOptions,
 	hmsSmokePlugin,
+	methanePlumesOptions,
+	methanePlumesPlugin,
 	monitorsOptions,
 	monitorsPlugin,
 	weatherStationsOptions,
@@ -20,6 +22,7 @@ import type { DataSource, MonitorFeatureProperties } from "../src/lib/data/index
 import type {
 	createHmsFireStore,
 	createHmsSmokeStore,
+	createMethanePlumesStore,
 	createMonitorsStore,
 	createSprayNoticesStore,
 	createWeatherStationsStore
@@ -87,6 +90,7 @@ export class TodayOptions {
 	#fire: ReturnType<typeof createHmsFireStore>;
 	#weather: ReturnType<typeof createWeatherStationsStore>;
 	#spray: ReturnType<typeof createSprayNoticesStore>;
+	#methane: ReturnType<typeof createMethanePlumesStore>;
 	#spraySource: DemoSprayNotices;
 	#presets: ReturnType<typeof monitorsOptions>;
 	#filtered: FilteredMonitors;
@@ -106,6 +110,7 @@ export class TodayOptions {
 			fire: ReturnType<typeof createHmsFireStore>;
 			weather: ReturnType<typeof createWeatherStationsStore>;
 			spray: ReturnType<typeof createSprayNoticesStore>;
+			methane: ReturnType<typeof createMethanePlumesStore>;
 		}
 	) {
 		this.#map = map;
@@ -114,6 +119,7 @@ export class TodayOptions {
 		this.#fire = stores.fire;
 		this.#weather = stores.weather;
 		this.#spray = stores.spray;
+		this.#methane = stores.methane;
 		this.#spraySource = new DemoSprayNotices(stores.spray);
 		this.#presets = monitorsOptions(map);
 		this.#filtered = new FilteredMonitors(stores.monitors, () => this.values);
@@ -131,13 +137,14 @@ export class TodayOptions {
 		});
 		const fire = hmsOptions(this.#map, { icon: ICONS.fire });
 		const spray = sprayNoticesOptions(this.#map, { icons: { row: ICONS.spray } });
+		const methane = methanePlumesOptions(this.#map, { icons: { row: ICONS.methane } });
 		const weather = weatherStationsOptions(this.#map, { icons: { row: ICONS.weather } });
 		const layers: OptionGroup = {
 			id: "layers",
 			label: this.#map.messages("mapsdk_options_layers"),
 			icon: ICONS.layers,
 			cluster: "options",
-			rows: [fire.row, spray.row, weather.row]
+			rows: [fire.row, spray.row, methane.row, weather.row]
 		};
 		const settings = settingsGroup(this.#map, {
 			icon: ICONS.settings,
@@ -160,6 +167,7 @@ export class TodayOptions {
 			pollutant: this.#monitors.entryType ?? "pm25",
 			...hmsOptions(this.#map).defaults,
 			...sprayNoticesOptions(this.#map).defaults,
+			...methanePlumesOptions(this.#map).defaults,
 			...weatherStationsOptions(this.#map).defaults,
 			...settingsGroup(this.#map, { clusters: { types: CLUSTER_TYPES } }).defaults
 		};
@@ -246,6 +254,27 @@ export class TodayOptions {
 				);
 			} else if (shown) {
 				this.#spray.pauseAutoUpdate();
+			}
+		}
+		// Methane plumes: below the monitors. A tap opens the demo's popup, so it leaves no tooltip.
+		if (changed.includes("methanePlumes")) {
+			if (values.methanePlumes === true) {
+				this.#methane.init().catch(() => {});
+				this.#methane.resumeAutoUpdate();
+				if (!map.plugins.some((p) => p.id === "methane-plumes")) {
+					map.addPlugin(
+						methanePlumesPlugin({
+							source: this.#methane.dataSource,
+							meta: () => this.#methane.meta,
+							layerLabel: map.messages("mapsdk_methane_row"),
+							tooltipOnTouch: false
+						}),
+						{ before: "monitors" }
+					);
+				}
+			} else {
+				this.#methane.pauseAutoUpdate();
+				map.removePlugin("methane-plumes");
 			}
 		}
 		if (changed.includes("fireAndSmoke")) {

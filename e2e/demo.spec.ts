@@ -9,6 +9,8 @@ import { expect, test, type ConsoleMessage, type Locator, type Page } from "@pla
 
 const fixture = (name: string) => readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url));
 
+const PLUME_IMAGE = readFileSync(new URL("./fixtures/methane-plume.png", import.meta.url));
+
 /** `/api/2.0/regions/geojson/?type=county` → `regions-geojson-county`. */
 function fixtureName(url: URL): string {
 	const path = url.pathname
@@ -58,8 +60,19 @@ async function stubNetwork(page: Page) {
 			return;
 		}
 		if (name === "pesticides-notices-active") body = shiftNotices(body);
+		if (name === "emissions-methane-recent") {
+			// The plume images from the page's own origin, as a host behind the server's allowed ones.
+			const origin = new URL(page.url()).origin;
+			body = Buffer.from(body.toString().replaceAll("http://localhost:8000", origin));
+		}
 		await route.fulfill({ contentType: "application/json", body });
 	});
+	// One methane plume image; any other is missing.
+	await page.route("**/media/**", (route) =>
+		route.request().url().endsWith("/media/methane-plume.png")
+			? route.fulfill({ contentType: "image/png", body: PLUME_IMAGE })
+			: route.fulfill({ status: 404, body: "" })
+	);
 	await page.route(/^https:\/\/api\.maptiler\.com\//, async (route) => {
 		const url = new URL(route.request().url());
 		if (url.pathname.endsWith("/style.json")) {
@@ -1093,4 +1106,75 @@ test("Pesticide Sprays: the row shows the badges and the card; off removes them"
 	await expect(legend.getByRole("heading", { level: 3, name: /^Pesticide Sprays/ })).toHaveCount(0);
 	await expect(list.getByRole("option", { name: /spray notice/ })).toHaveCount(0);
 	expect(expressionWarnings).toEqual([]);
+});
+
+/**
+ * The made-up sources in `e2e/fixtures/emissions-methane-recent.json`: this one has an image, one
+ * has none, and one has an image that is missing.
+ */
+const METHANE_PLUME: [number, number] = [-119.41, 35.42];
+const EXPLORER_LINK = "See this area in the explorer (sign-in required)";
+
+test("Methane Plumes: the row shows the plumes, the card and the popup; off removes them", async ({
+	page
+}) => {
+	const map = todayMap(page);
+	const legend = todayPanel(page);
+	const heading = legend.getByRole("heading", { level: 3, name: /^Methane Plumes/ });
+	const credit = map.getByRole("link", { name: "Data by Carbon Mapper®" });
+	await optionsTrigger(page, "Layers").click();
+	const row = map.getByRole("checkbox", { name: "Methane Plumes" });
+	await expect(row).not.toBeChecked();
+	await expect(heading).toHaveCount(0);
+
+	await row.check();
+	await expect(heading).toBeVisible();
+	await expect(legend.getByText("Newest plume from each source")).toBeVisible();
+	await expect(legend.getByText("No plume image")).toBeVisible();
+	await expect(legend.getByText("Plumes seen in the last 12 months")).toBeVisible();
+	await expect(credit).toHaveAttribute("href", "https://carbonmapper.org/");
+
+	const list = await openList(map);
+	const rows = list.getByRole("option", { name: /methane source/ });
+	await zoomTo(page, "today", METHANE_PLUME);
+	await expect(rows).toHaveCount(1);
+	await expect(rows).toHaveAccessibleName(/^Oil & gas methane source, Kern County/);
+	await map.getByRole("button", { name: "List of features on the map" }).click();
+
+	const { x, y } = await monitorPoint(page, "today", METHANE_PLUME);
+	await page.mouse.move(x, y);
+	const tooltip = map.getByRole("tooltip");
+	await expect(tooltip).toContainText("1,490 ± 142 kg/h");
+	await expect(tooltip).toContainText("85 ± 11 kg/h");
+	await expect(tooltip).toContainText("Sep 13, 2026");
+	await expect(tooltip).not.toContainText(EXPLORER_LINK);
+
+	await page.mouse.click(x, y);
+	const popup = map.locator(".maplibregl-popup");
+	await expect(popup.getByRole("link", { name: EXPLORER_LINK })).toHaveAttribute(
+		"href",
+		"https://www.sjvair.com/tools/emissions/near/methane/?radius=1&lat=35.42&lng=-119.41"
+	);
+
+	if (!(await row.isVisible())) await optionsTrigger(page, "Layers").click();
+	await row.uncheck();
+	await expect(heading).toHaveCount(0);
+	await expect(popup).toHaveCount(0);
+	await expect(credit).toHaveCount(0);
+	expect(expressionWarnings).toEqual([]);
+});
+
+test("Methane Plumes: a server without them says so, and nothing else changes", async ({
+	page
+}) => {
+	await page.route("**/api/2.0/emissions/**", (route) =>
+		route.fulfill({ status: 404, contentType: "application/json", body: "{}" })
+	);
+	const map = todayMap(page);
+	await optionsTrigger(page, "Layers").click();
+	await map.getByRole("checkbox", { name: "Methane Plumes" }).check();
+	await expect(todayPanel(page).getByText("Methane plumes couldn't be loaded.")).toBeVisible();
+	await expect(map.getByRole("link", { name: "Data by Carbon Mapper®" })).toHaveCount(0);
+	const list = await openList(map);
+	await expect(list.getByRole("option", { name: /Fixture Alpha/ })).toBeVisible();
 });

@@ -34,6 +34,7 @@
 		createCollocationSitesStore,
 		createHmsFireStore,
 		createHmsSmokeStore,
+		createMethanePlumesStore,
 		createMonitorsStore,
 		createSprayNoticesStore,
 		createWeatherStationsStore
@@ -44,6 +45,7 @@
 		type SourceKind
 	} from "./date-range-source.svelte.js";
 	import { focusChoices } from "./focus-areas.js";
+	import { methanePopup } from "./methane-popup.svelte.js";
 	import { TodayOptions } from "./today-options.svelte.js";
 	import PesticidePanel from "./pesticides/PesticidePanel.svelte";
 
@@ -91,6 +93,8 @@
 	const todayFire = createHmsFireStore();
 	const todayWeather = createWeatherStationsStore();
 	const todaySpray = createSprayNoticesStore();
+	const todayMethane = createMethanePlumesStore();
+	methanePopup(today, () => todayMethane.meta);
 	const todaySites = createCollocationSitesStore({ monitors: todayMonitors });
 	// The shared options toolbar drives the setup map's monitors, smoke and fire, and basemap.
 	const todayOptions = new TodayOptions(today, {
@@ -98,7 +102,8 @@
 		smoke: todaySmoke,
 		fire: todayFire,
 		weather: todayWeather,
-		spray: todaySpray
+		spray: todaySpray,
+		methane: todayMethane
 	});
 
 	interface Preset {
@@ -456,6 +461,7 @@
 		todayFire.dispose();
 		todayWeather.dispose();
 		todaySpray.dispose();
+		todayMethane.dispose();
 		todaySites.dispose();
 		today.destroy();
 		live.dispose();
