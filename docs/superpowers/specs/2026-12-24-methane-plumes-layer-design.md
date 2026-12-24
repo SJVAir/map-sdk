@@ -39,9 +39,12 @@ layer for every host, and mobile gets it through monitor-map; other hosts can us
 - **MapLibre 5.24 on monitor-map's globe setup, in Chromium.** One source per plume draws correctly
   flat, and tilted 50° and turned 60°. A static `canvas` source (`animate: false`) holding the image
   trimmed to its shading draws the same picture as an `image` source, with one download per plume.
-- **The source's `rate` is an average over every pass, counting passes with no plume as zero.** For
-  the four sources detected once, `rate` equals the plume's rate divided by `obs`. The two can be far
-  apart (7 ± 2 against 432 ± 129 kg/h).
+- **The source's `rate` looks like an average that counts observations with no plume as zero.** This
+  is inferred from local data, not from Carbon Mapper's documentation: for the four sources detected
+  once, `rate` equals the plume's rate times `det`/`obs`. The two rates can be far apart (7 ± 2
+  against 432 ± 129 kg/h).
+- **`det` and `obs` count dates, not passes.** The importer reads `detection_date_count` and
+  `observation_date_count`, so two flights in one day count once. The explorer says "passes".
 - **monitor-map** passes no `card` to `MapView`, so links in the hover card can't be clicked there.
   Its EV stations open their own popup from `featureclick`; methane can do the same. Turning `card`
   on would pin cards for every layer.
@@ -69,8 +72,9 @@ explorer has, assumes a flat map with north up. Map icons don't lie on the groun
   `{ state: "unavailable", reason: "methane-plumes" }`; the next refresh tries again. A failed
   refresh keeps the plumes.
 - Exposes `status`, `meta` (the `methane` object, or null), `initialized` and `dataSource`. Each
-  feature has the server's properties plus `refKey` (`feature:<id>`), an empty `name` for the preset
-  to fill, and a null `value`: no scale applies.
+  feature has the server's properties plus `refKey` (`feature:<id>`), `lng` and `lat`, an empty
+  `name` for the preset to fill (the server's is Carbon Mapper's code), and a null `value`: no scale
+  applies.
 
 ### Plugin: `methanePlumesPlugin({ id?, source, meta, layerLabel, tooltipOnTouch? })`
 
@@ -99,9 +103,9 @@ Kern County
 
 Newest plume      Sep 13, 2026
   Rate            1,490 ± 142 kg/h
-All passes
+All observations
   Average rate    85 ± 11 kg/h
-  Seen            4 of 30 passes
+  Plume seen      4 of 30 days observed
 
 See this area in the explorer (sign-in required) →
 Data by Carbon Mapper®
@@ -110,10 +114,20 @@ Data by Carbon Mapper®
 - The date comes first and has its year, as the window can span two. `plume.date` is a calendar day:
   it is shown as given, never shifted by a time zone.
 - Rates are the server's `rate_text`, which covers a missing rate ("rate not estimated"). "Average
-  rate" has a short explanation: over all passes, counting those with no plume as zero.
+  rate" has a short explanation: "Carbon Mapper's estimate for this source over all the days it was
+  observed, not this plume's rate." It doesn't state the zero-counting, which is only inferred.
+- "Days observed", not the explorer's "passes", because the numbers count dates (proposed; the
+  user's to confirm).
 - The link is `methaneLinkUrl(methane, "source_area", { lat, lng })`, shown only where it can be
   clicked: in a host's popup, or in `MapView`'s pinned card. The hover card leaves it out. Without
   the meta there is no link.
+- **Props:** `source` (the feature's properties, below), `meta` (the store's, or null), `messages`,
+  `format`, and `link` (default false; true shows the explorer link). It reads no Svelte context, so
+  a host can `mount()` it in a popup outside `MapView`. It follows its props: a host that passes
+  `meta` reactively sees the link appear when the meta arrives while the popup is open.
+- **Properties:** the store adds `lng` and `lat`, the source's own point, to the server's
+  properties. `featureclick`'s `properties` hold the same values, so the link never depends on the
+  event's `lngLat`, which may be the clicked point.
 - A host opens the card in its own popup from `featureclick`. `tooltipOnTouch: false` keeps a tap
   from showing the hover card as well.
 
@@ -145,7 +159,8 @@ A checkbox, "Methane Plumes", key `methanePlumes`, off. The host brings the icon
   endpoints and an image.
 - README section, example and "Changes": the SDK peer, the new messages, `MapPlugin.credit`, and
   that the layer needs sjvair.com #377. Until that is deployed, turning it on shows the unavailable
-  line and nothing else changes.
+  line and nothing else changes. It also says the plume images load only on origins the image server
+  allows (in production, sjvair.com and www.sjvair.com); elsewhere every source stays a dot.
 - Ride-along from 1.5.1: the `docs/working-notes.md` lesson on marking a preset's row with a symbol
   key, and `CLAUDE.md`'s line on `carryClustered` reading `settingsGroup`'s marked row.
 - `DEFERRED.md`: at the opening zoom, western Kern's plumes overlap into one clump and separate by
