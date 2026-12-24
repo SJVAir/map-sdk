@@ -776,7 +776,8 @@ Carbon Mapper's credit goes in the map's credits by itself, linked, while the pl
 **The images.** The plugin downloads them itself, with `fetch`, while it is on a map, and reads their
 pixels, so the page's origin must be one the image server allows: in production
 `https://www.sjvair.com` and `https://sjvair.com`. Elsewhere (a local dev server on production
-images) proxy them, or every source is a dot.
+images) proxy them, or every source is a dot. An app whose `fetch` is native (Capacitor's native HTTP)
+isn't bound by origins, so it needs neither.
 
 The features are the server's (`MethanePlumeProperties`, from `@sjvair/map-sdk/data`) plus `lng` and
 `lat`. `rate` and `rate_text` are the source's average; `plume.rate` and `plume.rate_text` are the
@@ -1465,7 +1466,8 @@ local sjvair.com stack at `http://localhost:8000`.
 - **Needs sjvair.com #377 on the server** for the plumes. Until it is deployed, the layer reads
   "Methane plumes couldn't be loaded." and everything else works as before.
 - **Plume images load only on origins the image server allows:** in production
-  `https://www.sjvair.com` and `https://sjvair.com`. Elsewhere each source is a dot.
+  `https://www.sjvair.com` and `https://sjvair.com`. On other origins each source is a dot, except in
+  an app whose `fetch` is native (Capacitor's native HTTP), where origins don't apply.
 - **`MapPlugin.credit`** (`PluginCredit`, `{ text, url? }`): a plugin can carry its own credit,
   linked, shown in the map's credits. Credits from datasets are unchanged.
 - **`FormatProvider.calendarDate(day)`** ("Sep 13, 2026", for a `YYYY-MM-DD` day with no time) is a
