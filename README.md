@@ -767,7 +767,7 @@ Carbon Mapper's credit goes in the map's credits by itself, linked, while the pl
   refresh keeps the plumes shown.
 - **`MethanePlumeCard`** is the card, for a host's own popup: props `source` (`featureclick`'s
   `properties`), `meta`, `messages`, `format` and `link`. With `link`, it adds "See this area in the
-  explorer (sign-in required)" and links the credit. The hover card has no links, since it can't be
+  explorer" (its `title` says "Sign-in required") and links the credit. The hover card has no links, since it can't be
   clicked; `MapView`'s pinned `card` has them. A host that opens a popup on a tap sets the plugin's
   `tooltipOnTouch: false`.
 - **`methanePlumesOptions(map, { key?, icons? })`** gives the toolbar row, a "Methane Plumes"
@@ -1478,7 +1478,7 @@ local sjvair.com stack at `http://localhost:8000`.
   `mapsdk_methane_name_no_sector`, `mapsdk_methane_seen_on`, `mapsdk_methane_newest`,
   `mapsdk_methane_rate`, `mapsdk_methane_all`, `mapsdk_methane_average`,
   `mapsdk_methane_average_help`, `mapsdk_methane_detected`, `mapsdk_methane_days`,
-  `mapsdk_methane_link`, `mapsdk_methane_credit`, `mapsdk_methane_legend_plume`,
+  `mapsdk_methane_link`, `mapsdk_methane_link_title`, `mapsdk_methane_credit`, `mapsdk_methane_legend_plume`,
   `mapsdk_methane_legend_no_image`, `mapsdk_methane_legend_note`, `mapsdk_methane_none` and
   `mapsdk_methane_unavailable`. A host that supplies a full message table must add them.
 - Nothing removed.

@@ -21,7 +21,7 @@ const EXPECTED_WARNINGS = [
 	/^MapTiler Cloud API key is not set/,
 	/^\[webglcontextlost\] .* harmless/
 ];
-const EXPLORER = "See this area in the explorer (sign-in required)";
+const EXPLORER = "See this area in the explorer";
 
 const sized = document.createElement("style");
 sized.textContent = ".plume-map { width: 600px; height: 400px; }";

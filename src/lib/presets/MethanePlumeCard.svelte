@@ -88,7 +88,12 @@
 
 	<div class="mapsdk-methane-foot text-xs">
 		{#if explorer}
-			<a class="mapsdk-focus" href={explorer} target="_blank" rel="noopener noreferrer"
+			<a
+				class="mapsdk-focus"
+				href={explorer}
+				title={messages("mapsdk_methane_link_title")}
+				target="_blank"
+				rel="noopener noreferrer"
 				>{messages("mapsdk_methane_link")}<span aria-hidden="true">{SPACE}→</span></a
 			>
 		{/if}

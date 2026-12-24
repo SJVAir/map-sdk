@@ -107,7 +107,7 @@ All observations
   Average rate    85 ± 11 kg/h
   Plume seen      4 of 30 days observed
 
-See this area in the explorer (sign-in required) →
+See this area in the explorer →
 Data by Carbon Mapper®
 ```
 
@@ -118,6 +118,7 @@ Data by Carbon Mapper®
   observed, not this plume's rate." It doesn't state the zero-counting, which is only inferred.
 - "Days observed", not the explorer's "passes", because the numbers count dates (the user,
   2026-12-24).
+- "Sign-in required" is the explorer link's `title`, the browser's own tooltip (the user, 2026-12-24).
 - The link is `methaneLinkUrl(methane, "source_area", { lat, lng })`, shown only where it can be
   clicked: in a host's popup, or in `MapView`'s pinned card. The hover card leaves it out. Without
   the meta there is no link.

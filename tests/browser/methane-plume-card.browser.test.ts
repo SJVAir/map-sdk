@@ -11,7 +11,7 @@ import { METHANE_META, methaneSource } from "../fixtures/methane.js";
 
 vi.mock("esm-env", () => ({ BROWSER: true, DEV: true, NODE: false }));
 
-const EXPLORER = "See this area in the explorer (sign-in required)";
+const EXPLORER = "See this area in the explorer";
 const providers = {
 	messages: defaultMessages,
 	// A device far from Pacific: the plume's day must not move.
@@ -57,6 +57,9 @@ describe("MethanePlumeCard", () => {
 		expect(explorer.getAttribute("href")).toBe(
 			"https://www.sjvair.com/tools/emissions/near/methane/?radius=1&lat=35.2&lng=-119.5"
 		);
+		// The browser's own tooltip, which screen readers get as the link's description.
+		expect(explorer.getAttribute("title")).toBe("Sign-in required");
+		expect(explorer.textContent).not.toContain("ign-in");
 		const credit = page.getByRole("link", { name: "Data by Carbon Mapper®" }).element();
 		expect(credit.getAttribute("href")).toBe("https://carbonmapper.org/");
 		for (const link of [explorer, credit]) {

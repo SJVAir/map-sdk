@@ -1113,7 +1113,7 @@ test("Pesticide Sprays: the row shows the badges and the card; off removes them"
  * has none, and one has an image that is missing.
  */
 const METHANE_PLUME: [number, number] = [-119.41, 35.42];
-const EXPLORER_LINK = "See this area in the explorer (sign-in required)";
+const EXPLORER_LINK = "See this area in the explorer";
 
 test("Methane Plumes: the row shows the plumes, the card and the popup; off removes them", async ({
 	page
