@@ -1,6 +1,6 @@
 # Methane plumes layer
 
-_2026-12-24._ For release 1.6.0. Needs `@sjvair/sdk` 5.6.0 and a server with sjvair.com #377.
+_2026-12-24, approved by the user the same day._ For release 1.6.0. Needs `@sjvair/sdk` 5.6.0 and a server with sjvair.com #377.
 
 ## Intent
 
@@ -116,8 +116,8 @@ Data by Carbon Mapper®
 - Rates are the server's `rate_text`, which covers a missing rate ("rate not estimated"). "Average
   rate" has a short explanation: "Carbon Mapper's estimate for this source over all the days it was
   observed, not this plume's rate." It doesn't state the zero-counting, which is only inferred.
-- "Days observed", not the explorer's "passes", because the numbers count dates (proposed; the
-  user's to confirm).
+- "Days observed", not the explorer's "passes", because the numbers count dates (the user,
+  2026-12-24).
 - The link is `methaneLinkUrl(methane, "source_area", { lat, lng })`, shown only where it can be
   clicked: in a host's popup, or in `MapView`'s pinned card. The hover card leaves it out. Without
   the meta there is no link.
