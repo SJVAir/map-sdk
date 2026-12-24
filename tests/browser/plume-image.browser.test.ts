@@ -47,6 +47,14 @@ describe("drawPlume", () => {
 		expect(await drawPlume(URL_, createPlumeCanvas(), signal())).toEqual([0, 0, 1, 1]);
 	});
 
+	it("draws one-pixel shading on two, so the map sees the canvas change size", async () => {
+		serve(new Response(await png(10, 10, { x: 4, y: 4, w: 1, h: 1, color: "#f00" })));
+		const canvas = createPlumeCanvas();
+		expect(await drawPlume(URL_, canvas, signal())).toEqual([0.4, 0.4, 0.5, 0.5]);
+		expect([canvas.width, canvas.height]).toEqual([2, 2]);
+		expect([...canvas.getContext("2d")!.getImageData(1, 1, 1, 1).data]).toEqual([255, 0, 0, 255]);
+	});
+
 	it("gives null, and leaves the canvas alone, for an image with nothing in it", async () => {
 		serve(new Response(await png(50, 50)));
 		const canvas = createPlumeCanvas();

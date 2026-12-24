@@ -148,3 +148,5 @@ export type { SprayNoticesOptionsOptions } from "./options/spray-notices-options
 export { methanePlumesOptions } from "./options/methane-plumes-options.js";
 export type { MethanePlumesOptionsOptions } from "./options/methane-plumes-options.js";
 export { default as MethanePlumeCard } from "./presets/MethanePlumeCard.svelte";
+export { methanePlumesPlugin } from "./presets/methane-plumes.svelte.js";
+export type { MethanePlumesPluginOptions } from "./presets/methane-plumes.svelte.js";

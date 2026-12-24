@@ -50,9 +50,15 @@ export async function drawPlume(
 			}
 		}
 		if (right === 0) return null;
-		canvas.width = right - left;
-		canvas.height = bottom - top;
-		canvas.getContext("2d")!.drawImage(bitmap, -left, -top);
+		const w = right - left;
+		const h = bottom - top;
+		// Two pixels at least: MapLibre uploads a still canvas again only when its size changes, and
+		// the blank one is a single pixel.
+		canvas.width = Math.max(w, 2);
+		canvas.height = Math.max(h, 2);
+		const trimmed = canvas.getContext("2d")!;
+		trimmed.imageSmoothingEnabled = false;
+		trimmed.drawImage(whole, left, top, w, h, 0, 0, canvas.width, canvas.height);
 		return [left / width, top / height, right / width, bottom / height];
 	} finally {
 		bitmap.close();
