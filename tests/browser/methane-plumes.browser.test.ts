@@ -163,6 +163,27 @@ describe("methanePlumesPlugin on a map", () => {
 		);
 	});
 
+	it("is hit in the drawn plume's corners", async () => {
+		const { gl, map } = await plumeMap([red()]);
+		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		const { x, y } = gl.project(CENTER);
+		const hits = (d: number) => map.featuresAt({ x: x + d, y: y + d }).map((h) => h.refKey);
+		await vi.waitFor(() => expect(hits(10)).toEqual(["feature:a"]));
+		expect(hits(15)).toEqual([]);
+	});
+
+	it("picks a newer plume at its true size over an older one drawn enlarged", async () => {
+		const large: [number, number, number, number] = [-119.9, 34.8, -119.1, 35.6];
+		const later = methaneSource("b", { plume: { date: "2026-10-01", bbox: large } });
+		served.set(later.plume.image_url!, "#0000ff");
+		const { gl, map } = await plumeMap([later, red()]);
+		await vi.waitFor(async () => expect(isBlue(await pixel(gl, CENTER))).toBe(true));
+		const { x, y } = gl.project(CENTER);
+		await vi.waitFor(() =>
+			expect(map.featuresAt({ x, y }).map((h) => h.refKey)).toEqual(["feature:b", "feature:a"])
+		);
+	});
+
 	it("is hit across the plume zoomed in, where its center is off the screen", async () => {
 		const { gl, map } = await plumeMap([red()], { view: { zoom: 17 } });
 		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));

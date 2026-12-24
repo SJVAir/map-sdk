@@ -19,7 +19,9 @@ import {
 import {
 	boxCenter,
 	plumeCorners,
+	targetCorners,
 	trimBox,
+	type Box,
 	type Trim
 } from "../../../src/lib/presets/plume-geometry.js";
 import { FALLBACK_THEME_COLORS } from "../../../src/lib/plugins/style.js";
@@ -120,10 +122,8 @@ const dots = (gl: FakeGl) =>
 	data(gl, "points")
 		.features.filter((f) => f.properties!.dot)
 		.map((f) => f.properties!.refKey);
-const circle = (gl: FakeGl, visible: boolean) =>
-	gl.layers.find(
-		(l) => l.type === "circle" && (l.paint?.["circle-opacity"] !== 0) === visible
-	) as Extract<LayerSpecification, { type: "circle" }>;
+const dotLayer = (gl: FakeGl) =>
+	gl.layers.find((l) => l.type === "circle") as Extract<LayerSpecification, { type: "circle" }>;
 
 function evaluate(expression: unknown, type: string, zoom: number, properties: object): unknown {
 	const parsed = createExpression(expression, {
@@ -137,13 +137,13 @@ function evaluate(expression: unknown, type: string, zoom: number, properties: o
 describe("drawing", () => {
 	it("draws a raster per image, oldest first, with the dots above and the targets below", async () => {
 		const { gl } = await setup();
-		expect(kinds(gl)).toEqual(["fill", "circle", "raster", "raster", "circle"]);
+		expect(kinds(gl)).toEqual(["fill", "raster", "raster", "circle"]);
 		expect(starts).toEqual([url("a"), url("b")]);
 		for (const layer of rasters(gl)) {
 			expect(layer.paint).toEqual({ "raster-opacity": 0.9, "raster-fade-duration": 0 });
 			expect(gl.sources.get(layer.source!)).toMatchObject({ type: "canvas", animate: false });
 		}
-		expect(gl.layers.slice(0, 2).every((l) => l.id.startsWith(PREFIX))).toBe(true);
+		expect(gl.layers[0].id.startsWith(PREFIX)).toBe(true);
 	});
 
 	it("is a dot until its image arrives, then the shading's box at the zoom's size", async () => {
@@ -155,22 +155,6 @@ describe("drawing", () => {
 		expect(coordinates(gl)[0]).toEqual(plumeCorners(box, 7));
 		const point = data(gl, "points").features[0];
 		expect(point.geometry).toEqual({ type: "Point", coordinates: boxCenter(box) });
-		const [w, s, e, n] = box;
-		const area = data(gl, "areas").features;
-		expect(area).toHaveLength(1);
-		expect(area[0].properties!.refKey).toBe("feature:a");
-		expect(area[0].geometry).toEqual({
-			type: "Polygon",
-			coordinates: [
-				[
-					[w, n],
-					[e, n],
-					[e, s],
-					[w, s],
-					[w, n]
-				]
-			]
-		});
 	});
 
 	it("resizes with the zoom, and leaves a plume at its true size alone", async () => {
@@ -205,15 +189,28 @@ describe("drawing", () => {
 		expect(dots(gl)).toEqual(["feature:b"]);
 	});
 
-	it("has a target of 24 px until the plume's own box is that large", async () => {
-		const { gl } = await setup([older()]);
+	it("has one target per source, over the drawn plume or the dot, set again after a zoom", async () => {
+		const { gl, zoomTo } = await setup();
 		await arrive("a");
-		const radius = circle(gl, false).paint!["circle-radius"];
-		const p = props(gl)["feature:a"];
-		expect(evaluate(radius, "number", 5, p)).toBe(12);
-		expect(evaluate(radius, "number", 16, p)).toBe(0);
-		// A dot keeps its target at any zoom.
-		expect(evaluate(radius, "number", 18, { ...p, size: 0 })).toBe(12);
+		const targets = () => data(gl, "targets").features;
+		const ring = (box: Box, zoom: number) => {
+			const [a, b, c, d] = targetCorners(box, zoom);
+			return { type: "Polygon", coordinates: [[a, b, c, d, a]] };
+		};
+		const plume = trimBox(older().plume.bbox, TRIM);
+		const { lng, lat } = bare();
+		// Oldest first, so the newest is picked on top.
+		expect(targets().map((f) => f.properties!.refKey)).toEqual([
+			"feature:a",
+			"feature:c",
+			"feature:b"
+		]);
+		expect(targets()[0].geometry).toEqual(ring(plume, 7));
+		expect(targets()[1].geometry).toEqual(ring([lng, lat, lng, lat], 7));
+		zoomTo(16);
+		gl.emit("zoomend");
+		expect(targets()[0].geometry).toEqual(ring(plume, 16));
+		expect(targets()[1].geometry).toEqual(ring([lng, lat, lng, lat], 16));
 	});
 
 	it("takes the sectors' colors when the meta arrives; an odd one is neutral", async () => {
@@ -221,7 +218,7 @@ describe("drawing", () => {
 			[bare(), methaneSource("d", { group: "newer-kind", plume: { image_url: null } })],
 			null
 		);
-		const color = circle(gl, true).paint!["circle-color"];
+		const color = dotLayer(gl).paint!["circle-color"];
 		const drawn = (refKey: string) => String(evaluate(color, "color", 7, props(gl)[refKey]));
 		const neutral = String(evaluate(["to-color", FALLBACK_THEME_COLORS.neutral], "color", 7, {}));
 		expect(drawn("feature:c")).toBe(neutral);
@@ -295,7 +292,6 @@ describe("refreshes and teardown", () => {
 		expect(kinds(gl)).toEqual([
 			"background",
 			"fill",
-			"circle",
 			"raster",
 			"raster",
 			"raster",
@@ -303,7 +299,7 @@ describe("refreshes and teardown", () => {
 			"background"
 		]);
 		host.move("methane-plumes");
-		expect(kinds(gl).slice(2)).toEqual(["fill", "circle", "raster", "raster", "raster", "circle"]);
+		expect(kinds(gl).slice(2)).toEqual(["fill", "raster", "raster", "raster", "circle"]);
 	});
 
 	it("removed mid-download, it leaves nothing and a late image does nothing", async () => {
@@ -313,7 +309,7 @@ describe("refreshes and teardown", () => {
 		await settle();
 		expect(gl.layers).toEqual([]);
 		expect(gl.sources.size).toBe(0);
-		expect(gl.listeners.filter((l) => l.type === "zoom")).toEqual([]);
+		expect(gl.listeners.filter((l) => l.type.startsWith("zoom"))).toEqual([]);
 	});
 
 	it("a basemap switch keeps its images and finishes the rest", async () => {

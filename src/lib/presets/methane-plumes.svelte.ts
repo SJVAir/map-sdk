@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
-import type { ExpressionSpecification, SourceSpecification } from "@maptiler/sdk";
+import type { SourceSpecification } from "@maptiler/sdk";
 import type { MethaneMeta } from "@sjvair/sdk";
-import type { Feature, FeatureCollection, Geometry } from "geojson";
+import type { Feature, FeatureCollection } from "geojson";
 import type { FeatureListItem, LegendData, MapPlugin, PluginContext } from "../core/plugin.js";
 import { calendarDateOf, createDefaultFormat, type FormatProvider } from "../data/format.js";
 import { defaultMessages, type MessageProvider } from "../data/messages.js";
@@ -19,6 +19,7 @@ import {
 	MIN_PLUME_PX,
 	plumeCorners,
 	sizeAtZoom0,
+	targetCorners,
 	trimBox,
 	type Box,
 	type Corners
@@ -40,28 +41,11 @@ export interface MethanePlumesPluginOptions {
 
 const PLUME_OPACITY = 0.9;
 const DOT_RADIUS = 5;
-/** The last zoom the targets' size is worked out for; every plume is larger than a target there. */
-const MAX_ZOOM = 22;
 /** Decorative, in the plume images' own colors. */
 const PLUME_SWATCH =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.5 13C2 8 7 2 13 1.5c2.5 0 2 3.5 0 5.5-3 3.5-8 7-11.5 6z" fill="#39a2fc"/><path d="M2 13C3 9 6.5 5 10 4c2 0 1.5 2 0 3.5C7.5 10 4.5 12.5 2 13z" fill="#4145ab"/><path d="M2.5 12.5C3.5 10 5 8 7 7.5c1 .5.5 1.5-.5 2.5-1 1-2.5 2-4 2.5z" fill="#30123b"/></svg>';
 const DOT_SWATCH =
 	'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5" style="fill: var(--muted); stroke: var(--swatch-outline-color, var(--foreground)); stroke-width: 1"/></svg>';
-
-/**
- * An invisible circle that makes a small plume (or a dot) easy to hit. It goes once the plume's own
- * box, the other target, is as large: from there the circle would only reach past the plume.
- */
-const TARGET_RADIUS = [
-	"step",
-	["zoom"],
-	targetAt(0),
-	...Array.from({ length: MAX_ZOOM }, (_, i) => [i + 1, targetAt(i + 1)]).flat()
-] as unknown as ExpressionSpecification;
-
-function targetAt(zoom: number): ExpressionSpecification {
-	return ["case", [">=", ["*", ["get", "size"], 2 ** zoom], MIN_PLUME_PX], 0, MIN_PLUME_PX / 2];
-}
 
 const collection = (features: Feature[]): FeatureCollection => ({
 	type: "FeatureCollection",
@@ -144,19 +128,16 @@ export function methanePlumesPlugin(options: MethanePlumesPluginOptions): MapPlu
 		context = ctx;
 		const theme = themeColors(gl.getCanvas().closest?.("[data-mapsdk-map]") ?? null);
 
-		// The targets are invisible, so they can sit below the plumes. They are the layers that stay,
+		// The targets are invisible, so they can sit below the plumes. Theirs is the layer that stays,
 		// and the plugin's lowest must be added first for others to be placed around it.
-		const areas = ctx.addSource("areas", { type: "geojson", data: collection([]) });
+		const targets = ctx.addSource("targets", { type: "geojson", data: collection([]) });
 		const points = ctx.addSource("points", { type: "geojson", data: collection([]) });
-		const targets = [
-			ctx.addLayer("areas", { type: "fill", source: areas, paint: { "fill-opacity": 0 } }),
-			ctx.addLayer("targets", {
-				type: "circle",
-				source: points,
-				paint: { "circle-opacity": 0, "circle-radius": TARGET_RADIUS }
-			})
-		];
-		ctx.interactive(targets, (props) => hitFromProps(pluginId, props));
+		const targetLayer = ctx.addLayer("targets", {
+			type: "fill",
+			source: targets,
+			paint: { "fill-opacity": 0 }
+		});
+		ctx.interactive([targetLayer], (props) => hitFromProps(pluginId, props));
 
 		/** The drawn images' addresses, in order; `drawn` has each one's source and box. */
 		let shown: string | null = null;
@@ -225,6 +206,23 @@ export function methanePlumesPlugin(options: MethanePlumesPluginOptions): MapPlu
 				collection(features)
 			);
 
+		/** Every source's target at this zoom, in one layer so the newest is picked first. */
+		let targetBoxes: Array<{ box: Box; properties: { refKey: string; name: string } }> = [];
+		function setTargets(): void {
+			const zoom = gl.getZoom();
+			setData(
+				targets,
+				targetBoxes.map(({ box, properties }) => {
+					const [a, b, c, d] = targetCorners(box, zoom);
+					return {
+						type: "Feature",
+						geometry: { type: "Polygon", coordinates: [[a, b, c, d, a]] },
+						properties
+					};
+				})
+			);
+		}
+
 		let synced: MethanePlumeProperties[] | null = null;
 		// One effect, in order: which images are wanted, their layers, then where everything goes.
 		ctx.effect(() => {
@@ -243,22 +241,17 @@ export function methanePlumesPlugin(options: MethanePlumesPluginOptions): MapPlu
 
 			// eslint-disable-next-line svelte/prefer-svelte-reactivity -- a local, not reactive
 			const colors = new Map(meta()?.groups?.map((group) => [group.key as string, group.color]));
-			const areaFeatures: Feature[] = [];
+			const boxes: typeof targetBoxes = [];
 			const pointFeatures = list.map((s): Feature => {
 				const box = plumeBox(s);
 				const properties = { refKey: s.refKey, name: sourceName(s, messages) };
-				if (box) {
-					const [a, b, c, d] = plumeCorners(box, MAX_ZOOM, 0);
-					const geometry: Geometry = { type: "Polygon", coordinates: [[a, b, c, d, a]] };
-					areaFeatures.push({ type: "Feature", geometry, properties });
-				}
+				boxes.push({ box: box ?? [s.lng, s.lat, s.lng, s.lat], properties });
 				return {
 					type: "Feature",
 					geometry: { type: "Point", coordinates: place(s) },
 					properties: {
 						...properties,
 						dot: box === null,
-						size: box ? sizeAtZoom0(box) : 0,
 						color: colors.get(s.group) ?? null
 					}
 				};
@@ -269,15 +262,19 @@ export function methanePlumesPlugin(options: MethanePlumesPluginOptions): MapPlu
 			});
 			untrack(() => {
 				setData(points, pointFeatures);
-				setData(areas, areaFeatures);
+				targetBoxes = boxes;
+				setTargets();
 				resize();
 			});
 		});
 
 		gl.on("zoom", resize);
+		// The pointer rests on nothing while the map zooms, so the targets can wait for its end.
+		gl.on("zoomend", setTargets);
 		images.start();
 		return () => {
 			gl.off("zoom", resize);
+			gl.off("zoomend", setTargets);
 			images.stop();
 			context = null;
 		};

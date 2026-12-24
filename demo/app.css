@@ -136,3 +136,16 @@ body {
 	color: var(--foreground);
 	font-family: system-ui, sans-serif;
 }
+
+/* The methane popup in the theme's colors: MapLibre's own background is always white. Its tip is
+   a border on one side only, so it goes, rather than being colored for each of its positions. */
+.plume-popup .maplibregl-popup-content {
+	background: var(--popover);
+	color: var(--popover-foreground);
+}
+.plume-popup .maplibregl-popup-close-button {
+	color: inherit;
+}
+.plume-popup .maplibregl-popup-tip {
+	display: none;
+}

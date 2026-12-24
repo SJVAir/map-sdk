@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	boxCenter,
 	plumeCorners,
+	targetCorners,
 	sizeAtZoom0,
 	trimBox,
 	type Box
@@ -96,6 +97,28 @@ describe("plumeCorners", () => {
 
 	it("takes another smallest size", () => {
 		expect(drawn(7, 40).width).toBeCloseTo(40, 2);
+	});
+});
+
+describe("targetCorners", () => {
+	const spans = (corners: ReturnType<typeof plumeCorners>, zoom: number) => {
+		const [[left, top], , [right, bottom]] = corners.map((corner) => px(corner, zoom));
+		return [right - left, bottom - top];
+	};
+
+	it("is the drawn plume, widened to 24 px where the plume is narrower", () => {
+		const tall: Box = [-119.502, 35.19, -119.498, 35.21];
+		const drawn = plumeCorners(tall, 7);
+		const target = targetCorners(tall, 7);
+		expect(spans(drawn, 7)[0]).toBeLessThan(10);
+		expect(spans(target, 7)[0]).toBeCloseTo(24, 3);
+		expect(spans(target, 7)[1]).toBeCloseTo(spans(drawn, 7)[1], 3);
+		expect(targetCorners(tall, 18)).toEqual(plumeCorners(tall, 18));
+	});
+
+	it("is 24 px square around a point", () => {
+		const target = targetCorners([-119.5, 35.2, -119.5, 35.2], 9);
+		for (const span of spans(target, 9)) expect(span).toBeCloseTo(24, 3);
 	});
 });
 

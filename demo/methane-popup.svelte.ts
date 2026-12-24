@@ -26,15 +26,18 @@ export function methanePopup(map: MapContext, meta: () => MethaneMeta | null): v
 				if (pluginId !== PLUGIN_ID || !properties || !gl) return;
 				close();
 				const content = document.createElement("div");
-				const props = $state({
+				// Read live: the explorer's link comes with the meta, which can arrive after the click.
+				const props = {
 					source: properties as unknown as MethanePlumeProperties,
-					meta: meta(),
+					get meta() {
+						return meta();
+					},
 					messages: map.messages,
 					format: map.format,
 					link: true
-				});
+				};
 				const card = mount(MethanePlumeCard, { target: content, props });
-				popup = new Popup({ closeOnClick: false, maxWidth: "none" })
+				popup = new Popup({ className: "plume-popup", closeOnClick: false, maxWidth: "none" })
 					.setLngLat(lngLat)
 					.setDOMContent(content);
 				popup.on("close", () => void unmount(card));

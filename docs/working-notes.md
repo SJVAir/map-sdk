@@ -123,6 +123,8 @@ person too.
   and place the shading, not the image.
 - **The host places plugins around a plugin's first-added layer that still exists.** One that rebuilds
   its layers keeps a permanent one, added first, at the bottom.
+- **A MapLibre popup's background and tip are always white,** so content in the page's own text colors
+  can't be read in a dark theme until the host colors `.maplibregl-popup-content`.
 - **`AttributionControl` sorts credits by length** and drops one contained in another, so their order
   can't be promised.
 - **MapTiler basemap fonts** are `["Roboto Bold", "Noto Sans Bold"]`, `Roboto Regular` and so on.

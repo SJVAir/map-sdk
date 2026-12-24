@@ -168,7 +168,7 @@
 		margin-top: 0.375rem;
 	}
 
-	/* In the text's own color, underlined: a host's popup may sit on any background. */
+	/* In the card's text color, underlined, so it reads on whatever the host's popup sets. */
 	.mapsdk-methane-foot a {
 		text-decoration: underline;
 	}

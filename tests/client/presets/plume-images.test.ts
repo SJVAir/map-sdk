@@ -87,6 +87,15 @@ describe("PlumeImages", () => {
 		expect(downloads[1].signal.aborted).toBe(false);
 	});
 
+	it("never downloads an image dropped while it waited its turn", async () => {
+		const images = running(urls(9));
+		images.sync(urls(8));
+		downloads[0].resolve(TRIM);
+		await flush();
+		expect(started()).toEqual(urls(8));
+		expect(images.get("u8")).toBeUndefined();
+	});
+
 	it("doesn't download a kept image again, whether loading or ready", async () => {
 		const images = running(["a", "b"]);
 		downloads[0].resolve(TRIM);

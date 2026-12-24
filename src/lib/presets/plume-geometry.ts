@@ -45,28 +45,55 @@ export function sizeAtZoom0([w, s, e, n]: Box): number {
 	return Math.max(toX(e) - toX(w), toY(s) - toY(n)) * WORLD_PX;
 }
 
+/** A box's center and half sizes, as fractions of the world. */
+function spans([w, s, e, n]: Box) {
+	const [x0, x1, y0, y1] = [toX(w), toX(e), toY(n), toY(s)];
+	return {
+		x: (x0 + x1) / 2,
+		y: (y0 + y1) / 2,
+		halfWidth: (x1 - x0) / 2,
+		halfHeight: (y1 - y0) / 2
+	};
+}
+
+const corners = ([w, s, e, n]: Box): Corners => [
+	[w, n],
+	[e, n],
+	[e, s],
+	[w, s]
+];
+
+const around = (x: number, y: number, halfWidth: number, halfHeight: number): Box => [
+	toLng(x - halfWidth),
+	toLat(y + halfHeight),
+	toLng(x + halfWidth),
+	toLat(y - halfHeight)
+];
+
+/** The box as drawn at `zoom`: grown about its center while its longer side is under `minPx`. */
+function drawnBox(box: Box, zoom: number, minPx: number): Box {
+	const size = sizeAtZoom0(box) * 2 ** zoom;
+	if (size === 0 || size >= minPx) return box;
+	const { x, y, halfWidth, halfHeight } = spans(box);
+	return around(x, y, (halfWidth * minPx) / size, (halfHeight * minPx) / size);
+}
+
 /**
  * Where to draw a plume at `zoom`: its true box, or, while that is smaller than `minPx` along its
  * longer side, the box grown to `minPx` about its own center.
  */
 export function plumeCorners(box: Box, zoom: number, minPx: number = MIN_PLUME_PX): Corners {
-	const size = sizeAtZoom0(box) * 2 ** zoom;
-	let [w, s, e, n] = box;
-	if (size > 0 && size < minPx) {
-		const k = minPx / size / 2;
-		const x = (toX(w) + toX(e)) / 2;
-		const y = (toY(s) + toY(n)) / 2;
-		const halfWidth = (toX(e) - toX(w)) * k;
-		const halfHeight = (toY(s) - toY(n)) * k;
-		w = toLng(x - halfWidth);
-		e = toLng(x + halfWidth);
-		n = toLat(y - halfHeight);
-		s = toLat(y + halfHeight);
-	}
-	return [
-		[w, n],
-		[e, n],
-		[e, s],
-		[w, s]
-	];
+	return corners(drawnBox(box, zoom, minPx));
+}
+
+/**
+ * What to hover or click for a plume at `zoom`: the plume as drawn, widened where it is narrower
+ * than `MIN_PLUME_PX`. For a point (a box with no size), a square of that size around it.
+ */
+export function targetCorners(box: Box, zoom: number): Corners {
+	const drawn = drawnBox(box, zoom, MIN_PLUME_PX);
+	const { x, y, halfWidth, halfHeight } = spans(drawn);
+	const min = MIN_PLUME_PX / 2 / (WORLD_PX * 2 ** zoom);
+	if (halfWidth >= min && halfHeight >= min) return corners(drawn);
+	return corners(around(x, y, Math.max(halfWidth, min), Math.max(halfHeight, min)));
 }

@@ -1178,3 +1178,52 @@ test("Methane Plumes: a server without them says so, and nothing else changes", 
 	const list = await openList(map);
 	await expect(list.getByRole("option", { name: /Fixture Alpha/ })).toBeVisible();
 });
+
+test("Methane Plumes: the popup follows a dark theme, and gets its link when the meta arrives", async ({
+	page
+}) => {
+	let answer = () => {};
+	const held = new Promise<void>((resolve) => (answer = resolve));
+	await page.route("**/api/2.0/emissions/meta/**", async (route) => {
+		await held;
+		await route.fallback();
+	});
+	await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+	const map = todayMap(page);
+	await optionsTrigger(page, "Layers").click();
+	await map.getByRole("checkbox", { name: "Methane Plumes" }).check();
+	const list = await openList(map);
+	await zoomTo(page, "today", METHANE_PLUME);
+	await expect(list.getByRole("option", { name: /methane source/ })).toHaveCount(1);
+	await map.getByRole("button", { name: "List of features on the map" }).click();
+	await clickMonitor(page, "today", METHANE_PLUME);
+
+	const popup = map.locator(".maplibregl-popup");
+	const link = popup.getByRole("link", { name: EXPLORER_LINK });
+	await expect(popup).toContainText("1,490 ± 142 kg/h");
+	await expect(link).toHaveCount(0);
+	answer();
+	await expect(link).toBeVisible();
+	// Measured here: axe leaves text over the map's canvas undecided.
+	const contrasts = await popup.locator(".maplibregl-popup-content").evaluate((content) => {
+		const paint = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true })!;
+		const luminance = (color: string) => {
+			paint.fillStyle = color;
+			paint.fillRect(0, 0, 1, 1);
+			const [r, g, b] = [...paint.getImageData(0, 0, 1, 1).data].map((byte) => {
+				const c = byte / 255;
+				return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+			});
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const back = luminance(getComputedStyle(content).backgroundColor);
+		return [...content.querySelectorAll("*")]
+			.filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+			.map((el) => {
+				const text = luminance(getComputedStyle(el).color);
+				return (Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05);
+			});
+	});
+	expect(contrasts.length).toBeGreaterThan(10);
+	expect(Math.min(...contrasts)).toBeGreaterThan(4.5);
+});

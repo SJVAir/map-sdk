@@ -193,8 +193,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   each source's newest plume as a static `canvas` source and raster layer; `plume-image.ts` trims an
   image to its shading, `plume-images.svelte.ts` downloads 8 at a time while set up and keeps them
   through a restyle, `plume-geometry.ts` grows a plume to 24 px on `zoom`; a dot in the sector's color
-  without an image; invisible targets, a circle and the plume's own box, as the plugin's lowest
-  layers, since the host places other plugins around the first layer added; `MethanePlumeCard`, which
+  without an image; one invisible target box per source, never under 24 px a side and set again on
+  `zoomend`, as the plugin's lowest layer, since the host places other plugins around the first layer added; `MethanePlumeCard`, which
   reads no context, with links only in the pinned card or a host's popup (`link`); `legend-note.ts`'s
   `legendNotes`, shared with the spray legend). Smoke takes no hover. Presets never fetch data; the
   plume images are the one download a preset makes.

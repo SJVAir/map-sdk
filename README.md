@@ -811,9 +811,11 @@ map.addPlugin(
 
 // Layers group: values["methanePlumes"] shows it.
 const { row, defaults } = methanePlumesOptions(map);
-// Off: plumes.pauseAutoUpdate() and remove the plugin; back on: plumes.resumeAutoUpdate().
+// Off: plumes.pauseAutoUpdate(), remove the plugin and popup?.remove(); back on:
+// plumes.resumeAutoUpdate().
 
 // A click opens the card with its links.
+let popup: Popup | undefined;
 map.on("featureclick", ({ pluginId, properties, lngLat }) => {
 	const gl = maptilerMap(map);
 	if (pluginId !== "methane-plumes" || !properties || !gl) return;
@@ -822,16 +824,38 @@ map.on("featureclick", ({ pluginId, properties, lngLat }) => {
 		target,
 		props: {
 			source: properties as unknown as MethanePlumeProperties,
-			meta: plumes.meta,
+			// Live: the explorer's link comes with the meta, which can arrive after the click.
+			get meta() {
+				return plumes.meta;
+			},
 			messages: map.messages,
 			format: map.format,
 			link: true
 		}
 	});
-	const popup = new Popup({ maxWidth: "none" }).setLngLat(lngLat).setDOMContent(target);
+	popup = new Popup({ className: "plume-popup", maxWidth: "none" })
+		.setLngLat(lngLat)
+		.setDOMContent(target);
 	popup.on("close", () => void unmount(card));
 	popup.addTo(gl);
 });
+```
+
+The card takes the page's text colors, but MapLibre's popup is always white, so give the popup your
+theme's colors, or its text can't be read in a dark theme:
+
+```css
+.plume-popup .maplibregl-popup-content {
+	background: var(--popover);
+	color: var(--popover-foreground);
+}
+.plume-popup .maplibregl-popup-close-button {
+	color: inherit;
+}
+.plume-popup .maplibregl-popup-tip {
+	/* Drawn in white; or color its border for each position. */
+	display: none;
+}
 ```
 
 ### The options toolbar
