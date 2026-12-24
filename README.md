@@ -19,7 +19,7 @@ JSR and installed through npm's JSR registry as an alias:
 ```json
 {
 	"dependencies": {
-		"@sjvair/sdk": "npm:@jsr/sjvair__sdk@^5.1.0"
+		"@sjvair/sdk": "npm:@jsr/sjvair__sdk@^5.6.0"
 	}
 }
 ```
@@ -743,6 +743,97 @@ const { row, defaults } = sprayNoticesOptions(map);
 The badge's glyph is Lucide's `paint-gun` icon (lucide.dev, ISC license). The data-dashboard's
 Map widget draws the same notices with its own code; this preset can draw them there too.
 
+### Methane plumes
+
+`methanePlumesPlugin({ id?, source, meta, layerLabel, tooltipOnTouch? })` draws Carbon Mapper's
+methane sources: each source's newest plume in the server's recent window, as its own image at its
+true place. The image is trimmed to its shading and drawn at least 24 px long, about its own center,
+so it can be seen and picked zoomed out; zoomed in, it is at its true size. A source with no image
+(or whose image can't be loaded or is empty) is a small dot in its sector's color, and so is one
+whose image is still loading. The hover card gives the newest plume's date and rate, and the
+source's average rate and the days it was seen on. The list has a row per source ("Oil & gas methane
+source, Kern County"). Never selectable. The legend shows the server's window, says how to read the
+shading and "No plumes seen in this period" when there are none, and reads "Methane plumes couldn't
+be loaded." when the store can't get them. The plugin id is `methane-plumes` by default.
+
+Carbon Mapper's credit goes in the map's credits by itself, linked, while the plumes are loaded.
+
+- **`createMethanePlumesStore({ refreshIntervalMs?, now? })`** (from `@sjvair/map-sdk/stores`) loads
+  every recent source and the emissions metadata. `init()`, `pauseAutoUpdate()`,
+  `resumeAutoUpdate()` and `dispose()` work as the spray notices store's do, it refetches every 6
+  hours, and `meta` is the server's `methane` metadata or null; the plumes never wait for it. A
+  failed first load (a server without the data answers 404) is
+  `{ state: "unavailable", reason: "methane-plumes" }` and the next refresh tries again; a failed
+  refresh keeps the plumes shown.
+- **`MethanePlumeCard`** is the card, for a host's own popup: props `source` (`featureclick`'s
+  `properties`), `meta`, `messages`, `format` and `link`. With `link`, it adds "See this area in the
+  explorer (sign-in required)" and links the credit. The hover card has no links, since it can't be
+  clicked; `MapView`'s pinned `card` has them. A host that opens a popup on a tap sets the plugin's
+  `tooltipOnTouch: false`.
+- **`methanePlumesOptions(map, { key?, icons? })`** gives the toolbar row, a "Methane Plumes"
+  checkbox (`methanePlumes`, off by default), and its `defaults`. The host brings the icon.
+
+**The images.** The plugin downloads them itself, with `fetch`, while it is on a map, and reads their
+pixels, so the page's origin must be one the image server allows: in production
+`https://www.sjvair.com` and `https://sjvair.com`. Elsewhere (a local dev server on production
+images) proxy them, or every source is a dot.
+
+The features are the server's (`MethanePlumeProperties`, from `@sjvair/map-sdk/data`) plus `lng` and
+`lat`. `rate` and `rate_text` are the source's average; `plume.rate` and `plume.rate_text` are the
+newest plume's own. `featureclick` carries them all.
+
+```ts
+import { mount, unmount } from "svelte";
+import { Popup } from "@maptiler/sdk";
+import {
+	createMap,
+	maptilerMap,
+	MethanePlumeCard,
+	methanePlumesOptions,
+	methanePlumesPlugin
+} from "@sjvair/map-sdk";
+import type { MethanePlumeProperties } from "@sjvair/map-sdk/data";
+import { createMethanePlumesStore } from "@sjvair/map-sdk/stores";
+
+const map = createMap({ config: { maptilerKey: "…" } });
+const plumes = createMethanePlumesStore();
+// On the row's first turn-on:
+await plumes.init();
+map.addPlugin(
+	methanePlumesPlugin({
+		source: plumes.dataSource,
+		meta: () => plumes.meta,
+		layerLabel: map.messages("mapsdk_methane_row"),
+		tooltipOnTouch: false
+	}),
+	{ before: "monitors" }
+);
+
+// Layers group: values["methanePlumes"] shows it.
+const { row, defaults } = methanePlumesOptions(map);
+// Off: plumes.pauseAutoUpdate() and remove the plugin; back on: plumes.resumeAutoUpdate().
+
+// A click opens the card with its links.
+map.on("featureclick", ({ pluginId, properties, lngLat }) => {
+	const gl = maptilerMap(map);
+	if (pluginId !== "methane-plumes" || !properties || !gl) return;
+	const target = document.createElement("div");
+	const card = mount(MethanePlumeCard, {
+		target,
+		props: {
+			source: properties as unknown as MethanePlumeProperties,
+			meta: plumes.meta,
+			messages: map.messages,
+			format: map.format,
+			link: true
+		}
+	});
+	const popup = new Popup({ maxWidth: "none" }).setLngLat(lngLat).setDOMContent(target);
+	popup.on("close", () => void unmount(card));
+	popup.addTo(gl);
+});
+```
+
 ### The options toolbar
 
 `OptionsToolbar` is monitor-map 5.0's toolbar, shared: the same groups (Pollutant, Monitors,
@@ -1027,7 +1118,8 @@ summary; `legend()` the legend. `itemFor(refKey)` gives the item for a feature t
 but doesn't list (a hover lens's sections), so its tooltip and card still show its content and
 value. A plugin's `tooltip` content sits under the feature's name; set
 `tooltipShowsName` when the content shows the name itself (the monitor and collocation tooltips
-do), and the name header is left out.
+do), and the name header is left out. A plugin whose data has no metadata dataset can carry its own
+`credit` (`{ text, url? }`, reactive), shown in the map's credits.
 
 ```ts
 import type { FeatureListItem, MapPlugin, PluginContext } from "@sjvair/map-sdk";
@@ -1292,7 +1384,9 @@ from:
   elsewhere, and `relativeTime(date, now?)` ("5 minutes ago"). The optional `shortDateTime`
   ("Mon Dec 14, 7:30 am") and `shortDate` ("Dec 13") are the spray card's compact forms; without
   them it uses `dateTime`. `shortDateTimeOf(format, value)` and `shortDateOf(format, value)` (from
-  `@sjvair/map-sdk/data`) call them with that fallback.
+  `@sjvair/map-sdk/data`) call them with that fallback. The optional `calendarDate(day)` ("Sep 13,
+  2026") writes a `YYYY-MM-DD` day that has no time, as given, for the methane card;
+  `calendarDateOf(format, day)` uses the default form without it.
 
 Every UI string is a `mapsdk_*` key. To translate them in a Paraglide project, add
 `node_modules/@sjvair/map-sdk/dist/data/messages/en.json` (exported as
@@ -1316,15 +1410,15 @@ maps it to its own plural form. Layer names (`layerLabel`) are passed already tr
 ## Examples are checked
 
 `tests/unit/readme-examples.test.ts` repeats the TypeScript examples above (the map setup, plain
-GeoJSON, writing a plugin, selection, weather stations, spray notices, the options toolbar's
-presets, and a message provider) against the real exports: `npm run check` type-checks them and `npm test` runs
+GeoJSON, writing a plugin, selection, weather stations, spray notices, methane plumes, the options
+toolbar's presets, and a message provider) against the real exports: `npm run check` type-checks them and `npm test` runs
 them. The Svelte markup isn't mounted there. Update it with the README.
 
 ## Demo and the local stack
 
 `npm run dev` serves the demo page (`demo/`): two maps on one page, one fed from date-range
 sources like the dashboard and one from the live monitors store, with the presets, selection
-modes, and theme toggles. It calls the API on its own origin, and Vite proxies `/api/` to the
+modes, and theme toggles. It calls the API on its own origin, and Vite proxies `/api/` and `/media/` to the
 local sjvair.com stack at `http://localhost:8000`.
 
 1. Copy `.env.example` to `.env` and set `VITE_MAPTILER_KEY`. Never commit `.env`.
@@ -1336,6 +1430,32 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.6.0
+
+- **Methane plumes.** `createMethanePlumesStore` (`@sjvair/map-sdk/stores`, with the types
+  `MethanePlumesStore`, `MethanePlumesStoreOptions` and `MethanePlumeProperties`),
+  `methanePlumesPlugin` (`MethanePlumesPluginOptions`), `MethanePlumeCard` and
+  `methanePlumesOptions` (`MethanePlumesOptionsOptions`) from the root entry (see "Methane plumes").
+- **Needs `@sjvair/sdk` `^5.6.0`** (it was `^5.1.0`). A host must have one copy of it.
+- **Needs sjvair.com #377 on the server** for the plumes. Until it is deployed, the layer reads
+  "Methane plumes couldn't be loaded." and everything else works as before.
+- **Plume images load only on origins the image server allows:** in production
+  `https://www.sjvair.com` and `https://sjvair.com`. Elsewhere each source is a dot.
+- **`MapPlugin.credit`** (`PluginCredit`, `{ text, url? }`): a plugin can carry its own credit,
+  linked, shown in the map's credits. Credits from datasets are unchanged.
+- **`FormatProvider.calendarDate(day)`** ("Sep 13, 2026", for a `YYYY-MM-DD` day with no time) is a
+  new optional method. `calendarDateOf(format, day)` from `@sjvair/map-sdk/data` uses the default
+  form when a host's provider lacks it.
+- **New message keys:** `mapsdk_methane_row`, `mapsdk_methane_name`,
+  `mapsdk_methane_name_no_county`, `mapsdk_methane_title`, `mapsdk_methane_title_no_sector`,
+  `mapsdk_methane_name_no_sector`, `mapsdk_methane_seen_on`, `mapsdk_methane_newest`,
+  `mapsdk_methane_rate`, `mapsdk_methane_all`, `mapsdk_methane_average`,
+  `mapsdk_methane_average_help`, `mapsdk_methane_detected`, `mapsdk_methane_days`,
+  `mapsdk_methane_link`, `mapsdk_methane_credit`, `mapsdk_methane_legend_plume`,
+  `mapsdk_methane_legend_no_image`, `mapsdk_methane_legend_note`, `mapsdk_methane_none` and
+  `mapsdk_methane_unavailable`. A host that supplies a full message table must add them.
+- Nothing removed.
 
 ### 1.5.1
 

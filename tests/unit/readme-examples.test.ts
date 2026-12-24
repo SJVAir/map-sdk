@@ -22,6 +22,9 @@ import {
 	schoolsPlugin,
 	shapesLens,
 	shapesPlugin,
+	MethanePlumeCard,
+	methanePlumesOptions,
+	methanePlumesPlugin,
 	sprayNoticesOptions,
 	sprayNoticesPlugin,
 	weatherStationsOptions,
@@ -57,9 +60,11 @@ import {
 	createHmsFireStore,
 	createHmsSmokeStore,
 	createMonitorsStore,
+	createMethanePlumesStore,
 	createSprayNoticesStore,
 	createWeatherStationsStore
 } from "../../src/lib/stores/index.js";
+import type { MethanePlumeProperties } from "../../src/lib/data/index.js";
 import type { FeatureCollection, Point } from "geojson";
 
 // The README's examples, compiled by `npm run check` (they are type-checked against the real
@@ -617,6 +622,43 @@ describe("README examples", () => {
 			entryType: "windspeed"
 		});
 		weather.dispose();
+		map.destroy();
+	});
+
+	it("methane plumes: the store, the plugin, the toolbar row and the popup's card", () => {
+		const map = createMap({ config: { maptilerKey: "your-maptiler-key" } });
+		const plumes = createMethanePlumesStore();
+		// On the row's first turn-on: await plumes.init();
+		map.addPlugin(
+			monitorsPlugin({ source: createMonitorsStore().dataSource, layerLabel: "Monitors" })
+		);
+		const plugin = methanePlumesPlugin({
+			source: plumes.dataSource,
+			meta: () => plumes.meta,
+			layerLabel: map.messages("mapsdk_methane_row"),
+			tooltipOnTouch: false
+		});
+		map.addPlugin(plugin, { before: "monitors" });
+		expect(plugin.id).toBe("methane-plumes");
+		expect(map.plugins.map((p) => p.id)).toEqual(["methane-plumes", "monitors"]);
+		const { row, defaults } = methanePlumesOptions(map);
+		expect(row).toMatchObject({ kind: "checkbox", id: "methanePlumes", label: "Methane Plumes" });
+		expect(defaults).toEqual({ methanePlumes: false });
+		// The popup's card, mounted on `featureclick`.
+		const cardProps = (properties: Readonly<Record<string, unknown>>) =>
+			({
+				source: properties as unknown as MethanePlumeProperties,
+				meta: plumes.meta,
+				messages: map.messages,
+				format: map.format,
+				link: true
+			}) satisfies ComponentProps<typeof MethanePlumeCard>;
+		expect(cardProps({}).meta).toBeNull();
+		// Off: pause the refresh and remove the plugin; back on: resume it.
+		plumes.pauseAutoUpdate();
+		map.removePlugin(plugin.id);
+		plumes.resumeAutoUpdate();
+		plumes.dispose();
 		map.destroy();
 	});
 

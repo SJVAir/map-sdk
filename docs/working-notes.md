@@ -115,6 +115,16 @@ person too.
 - **The "MapTiler Cloud API key is not set" warning comes from the `Map` constructor** whenever
   the global `config.apiKey` is empty, whatever the map's own key or `transformRequest`. Only the
   global key silences it, and that key is page-wide (telemetry, helpers), so it's left alone.
+- **A still `canvas` source uploads its canvas again only when the canvas changes size.** The plume
+  layers are added with a 1×1 canvas and the image is drawn on it later, at 2×2 or more, then
+  `setCoordinates` asks for the frame (checked on 5.24, flat and on the globe). Drawing at the same
+  size shows nothing without `play()` and `pause()`. The source takes an `HTMLCanvasElement` only.
+- **Plume images are mostly empty** (the shading filled 17–41% of the width in nine measured), so size
+  and place the shading, not the image.
+- **The host places plugins around a plugin's first-added layer that still exists.** One that rebuilds
+  its layers keeps a permanent one, added first, at the bottom.
+- **`AttributionControl` sorts credits by length** and drops one contained in another, so their order
+  can't be promised.
 - **MapTiler basemap fonts** are `["Roboto Bold", "Noto Sans Bold"]`, `Roboto Regular` and so on.
 - **`readableTextExpression` reads a feature's `value`,** which cluster features don't have (it
   gives the neutral's ink there). A cluster bubble's text picks its ink in JS from the level's
@@ -126,6 +136,10 @@ person too.
 - **An options menu's rows are drawn while its dropdown is hidden,** before a host's values may
   have arrived. Anything decided "when the person first sees it" (a `group` row's starting open
   state) waits for `menus.isOpen(menuId)`, not the first render.
+- **Don't find a preset's own row by its shape.** `carryClustered` once took any group whose children
+  are all `${id}:...` for Marker Clusters, and a host's own group, such as EV Chargers, matches too.
+  Mark the row with a symbol key: `{ ...row }` keeps it and `structuredClone` drops it. Add it with
+  `Object.assign`, since an object literal typed `OptionRow` refuses an unknown key.
 - **Props are live.** Don't read one in an effect's cleanup; capture it in the effect.
 - **An effect that calls a setter must not track what the setter writes.** Wrap the call in
   `untrack`. One such bug showed only with a GL map attached.

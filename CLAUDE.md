@@ -80,7 +80,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   and popups only).
   It has no GL map of its own; `MapView` attaches one. `plugin.ts` defines `MapPlugin`
   (`hoverPriority`, `tooltipShowsName`, `hoverable`, `tooltipOnTouch` (false: `MapTooltip` skips
-  a hover whose `touch` is set, a tap's emulated move), `properties` for `featureclick`, `drawnAt`)
+  a hover whose `touch` is set, a tap's emulated move), `properties` for `featureclick`, `drawnAt`,
+  `credit` (`{ text, url? }`, reactive: a credit for data with no metadata dataset))
   and `PluginContext` (`addCustomLayer`, `coveredAt`: another plugin draws a marker exactly there;
   `hoverOf(pluginId)`: that plugin's own topmost feature under the pointer even beneath another's,
   with `touch`, from the router's `watchHover` so unwatched plugins cost moves nothing; `pinned`,
@@ -105,7 +106,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   providers (`metadata` (optional `datasetNote(ref)`), `messages`, `format`) with defaults
   (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific; the optional
   `shortDateTime`/`shortDate` give "Mon Dec 14, 7:30 am"/"Dec 13", read through `shortDateTimeOf`/
-  `shortDateOf`, which fall back to `dateTime` for a host's provider without them), and
+  `shortDateOf`, which fall back to `dateTime` for a host's provider without them; the optional
+  `calendarDate` gives a zoneless day as "Sep 13, 2026", through `calendarDateOf`), and
   `spray-notices.ts` (`SPRAY_NOTICES_SCALE`, the notice and group types; the default
   `MetadataProvider` reads the `pesticide-notices` scale from a memoized `getPesticidesMeta`).
   `messages/en.json` holds every `mapsdk_*` UI string.
@@ -123,7 +125,10 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   past it; grouped one feature per `section_id` (else `notice:<id>`), `name` left empty for the
   preset; each notice's `state` "upcoming"/"open" by the clock with one timer for the next change,
   expired notices and empty groups dropped; a failed load is `unavailable`, reason
-  `spray-notices`, a failed refresh keeps the notices). A store disposed while loading is `unavailable`, reason `disposed`
+  `spray-notices`, a failed refresh keeps the notices), and `createMethanePlumesStore`
+  (`methane-plumes-store.svelte.ts`: the spray store's rules without its clock;
+  `getRecentMethaneSources({})` unfiltered and `getEmissionsMeta()`, whose `methane` part is `meta`;
+  the server's properties plus `lng`/`lat`, `name` empty, no scale; reason `methane-plumes`). A store disposed while loading is `unavailable`, reason `disposed`
   (`abort.ts`'s `DISPOSED`); a loaded one keeps its status. Each exposes a
   `dataSource`. `cleanFires` is exported from here.
 - **Plugins** (`src/lib/plugins/`): the general `pointsPlugin` (icons, clusters; `selectedStyle`,
@@ -184,11 +189,20 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   reading the units text, no `unitsLine`) with the explainer as `note`, never selectable, `tooltipOnTouch`), and `groupFires`,
   with the monitor, cluster (its "within a X mi² area" line from `cluster-area.ts`'s
   convex hull), collocation (`CollocationTooltip`), and fire (`FireTooltip`, the reading box)
-  tooltips. Smoke takes no hover. Presets never fetch.
+  tooltips. And `methanePlumesPlugin` (`methane-plumes.svelte.ts`, its own plugin, not `pointsPlugin`:
+  each source's newest plume as a static `canvas` source and raster layer; `plume-image.ts` trims an
+  image to its shading, `plume-images.svelte.ts` downloads 8 at a time while set up and keeps them
+  through a restyle, `plume-geometry.ts` grows a plume to 24 px on `zoom`; a dot in the sector's color
+  without an image; invisible targets, a circle and the plume's own box, as the plugin's lowest
+  layers, since the host places other plugins around the first layer added; `MethanePlumeCard`, which
+  reads no context, with links only in the pinned card or a host's popup (`link`); `legend-note.ts`'s
+  `legendNotes`, shared with the spray legend). Smoke takes no hover. Presets never fetch data; the
+  plume images are the one download a preset makes.
 - **Options** (`src/lib/options/`): `OptionsToolbar` (monitor-map 5.0's toolbar, shared): plain
   declarations (`types.ts`: `OptionGroup`, `OptionRow`, `OptionValues`), pure value logic
   (`values.ts`: select-all, reset, one change per action, `carryClustered` for a saved single
-  `clustered`), `menus.svelte.ts` (per-toolbar open state: menus, and each `group` row's dropdown,
+  `clustered`, which reads the row `settingsGroup` marked with `values.ts`'s private `CLUSTERS_ROW`),
+  `menus.svelte.ts` (per-toolbar open state: menus, and each `group` row's dropdown,
   by menu and row id, starting open if a child is on when its menu first opens, kept while the page is
   open, never in the values), `OptionsMenu` (a trigger and its dropdown, or a narrow-panel section; a press that
   starts inside it never closes it on focusout, so a host's focusable ancestor taking focus from a
@@ -207,7 +221,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `ClusterType`s, map-sdk's `monitors`/`sprayNotices` or a host's `{ id, label }`, make Marker
   Clusters a group over `${key}:${id}` keys), `hmsOptions`, `schoolsOptions`),
   `spray-notices-options.ts` (`sprayNoticesOptions(map, { key?, icons? })`: a plain checkbox
-  labelled through `map.messages`, no help text) and
+  labelled through `map.messages`, no help text), `methane-plumes-options.ts`
+  (`methanePlumesOptions(map, { key?, icons? })`, the same) and
   `monitors-options.svelte.ts` (`monitorsOptions(map)`: Pollutant and Monitors from the
   `MetadataProvider`'s optional `monitorGroups`/`monitorTypeGroup`/`monitorTypeReports`/
   `entryTypeHelp`, into per-map `$state`) and `weather-stations-options.svelte.ts`
@@ -227,7 +242,7 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `featureList` (`boolean` or `{ position, reveal, note }`; `list-placement.ts`; the button stacks clear
   of the controls in its corner, measured with a `ResizeObserver`). It sets `--mapsdk-map-width`,
   which caps the list panel and framed legend at the map's width. Credits come from the engine's
-  AttributionControl, with data credits from `ui/data-credits.svelte.ts`; `GlMap` keeps each compact
+  AttributionControl, with data credits (the datasets' and each plugin's `credit`) from `ui/data-credits.svelte.ts`; `GlMap` keeps each compact
   credits control folded (a `MutationObserver` per control, all disconnected on `remove()`) unless the person opened them with ⓘ, until a drag, and
   across `setDataCredits` replacements.
 - **UI** (`src/lib/ui/`): Legend (`order`, `framed`; a section's `unitsLine` replaces "(units)" and its
@@ -263,7 +278,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   and `--child-care-marker` `#15747c`, fixed fallbacks too, with the badges' white outline and
   glyph and the bubbles' white count. And (2026-12-14) inactive weather stations use the inactive
   monitors' `#969696` (`MONITOR_INACTIVE_COLOR`). And (2026-12-16) the spray notice badges' white
-  outline and glyph, and `pointsPlugin`'s count chip: `#ffffff` with `#000000` text and edge.
+  outline and glyph, and `pointsPlugin`'s count chip: `#ffffff` with `#000000` text and edge. And (2026-12-24) the methane legend's plume swatch, in
+  the plume images' own colors: `#30123b`, `#4145ab` and `#39a2fc`.
 - No hardcoded labels, units, breakpoints, colors, or scales: they come from a `Scale` or the
   metadata provider. Every UI string is a `mapsdk_*` message key in `en.json`; no concatenated
   sentences. Dates and times are formatted in America/Los_Angeles through the `format` provider.
@@ -285,7 +301,7 @@ with MapTiler requests routed to a local style.
 
 ### Local stack
 
-The demo needs the sjvair.com stack on `localhost:8000` (Vite proxies `/api/`) and
+The demo needs the sjvair.com stack on `localhost:8000` (Vite proxies `/api/` and `/media/`) and
 `VITE_MAPTILER_KEY` in `.env` (copy `.env.example`; never print or commit it). A fresh database
 needs `podman exec sjvaircom_web_1 python manage.py loaddata default-calibrations.yaml`.
 
