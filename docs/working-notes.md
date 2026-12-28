@@ -39,6 +39,9 @@ person too.
 - **Time a grace or delay from the event that starts it,** not from a fixed wait after a real
   pointer move: under load the move itself can outlast the grace. Record the event's `timeStamp` and
   check the gap (`tests/browser/lens.browser.test.ts`, "hover raises the lens").
+- **Make a fake server's answers before the test starts its clock.** The methane plume test encoded
+  its PNG after "the image arrives"; under load that alone outlasted the 1 s wait and failed CI. Time
+  each stage under load (several runs pinned to one CPU) before deciding a wait is too short.
 - **Theme tokens are unset in browser specs.** A "transparent" check on `--muted` passes whatever
   the code does, and `var(--border)` drops the whole border, so set the tokens in the test.
   Toolbar-fit tests also depend on fonts, so pin the label widths.
