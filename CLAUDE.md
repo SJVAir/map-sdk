@@ -110,10 +110,14 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `shortDateOf`, which fall back to `dateTime` for a host's provider without them; the optional
   `calendarDate` gives a zoneless day as "Sep 13, 2026", through `calendarDateOf`), and
   `spray-notices.ts` (`SPRAY_NOTICES_SCALE`, the notice and group types; the default
-  `MetadataProvider` reads the `pesticide-notices` scale from a memoized `getPesticidesMeta`).
+  `MetadataProvider` reads the `pesticide-notices` scale from a memoized `getPesticidesMeta`;
+  its requests ask a second time after 15 s and the first answer wins, until one answers or the
+  map's `destroy()`).
   `messages/en.json` holds every `mapsdk_*` UI string.
 - **Stores** (`src/lib/stores/`, entry `./stores`): `createMonitorsStore()` (live monitors list and
-  readings with polling, `meta`), `createHmsSmokeStore`, `createHmsFireStore`, and
+  readings with polling, `meta`; each request has `abort.ts`'s 45 s `REQUEST_TIME_LIMIT_MS` through
+  `withTimeLimit`, then `error`; a poll leaves an update alone while the markers are blank),
+  `createHmsSmokeStore`, `createHmsFireStore`, and
   `createCollocationSitesStore`, the last three on the shared `load-once` core, and
   `createWeatherStationsStore` (`weather-stations-store.svelte.ts`: one reading at a time with
   `setReading`, which blanks the markers and refetches; stations from `getMonitors` with

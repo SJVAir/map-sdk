@@ -11,7 +11,14 @@ import {
 import { encodeRef } from "../data/refs.js";
 import type { ScaleRef } from "../data/scale-types.js";
 import type { DataSource, DataStatus, MonitorFeatureProperties } from "../data/types.js";
-import { anySignal, DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
+import {
+	anySignal,
+	DISPOSED,
+	REQUEST_TIME_LIMIT_MS,
+	untilAborted,
+	withTimeLimit,
+	type SignalOptions
+} from "./abort.js";
 
 // Ported from monitor-map's `monitorsManager` (src/lib/monitors/monitors.svelte.ts): the same
 // init, update, polling, and cancelling rules, as a factory with entry types as plain strings.
@@ -74,12 +81,14 @@ export interface MonitorsStore {
 	 * recent wins. An entry type the server doesn't list falls back to its default. Polling
 	 * starts when the run finishes unless every call sharing it passed `autoUpdate: false`. A
 	 * no-op once initialized, so it never restarts polling either: that is `resumeAutoUpdate()`.
+	 * A request with no answer for 45 seconds fails the run with a `TimeoutError`.
 	 */
 	init(entryType?: string, options?: MonitorsInitOptions): Promise<void>;
 	/**
 	 * Refreshes the list and the latest readings. Starting an update aborts the previous
 	 * in-flight one, which then resolves without touching state. Pass `signal` to cancel from
-	 * the outside: that rejects with the signal's reason. A no-op before init.
+	 * the outside: that rejects with the signal's reason. No answer for 45 seconds rejects with a
+	 * `TimeoutError`. A no-op before init.
 	 */
 	update(options?: SignalOptions): Promise<void>;
 	/** Stops polling (for example when the last map showing the data goes away). */
@@ -116,10 +125,18 @@ interface InitRun {
 type Readings = MonitorLatest[];
 type Collection = FeatureCollection<Point, MonitorFeatureProperties>;
 
+/** A request that fails with a `TimeoutError` when the server doesn't answer in time. */
+function limited<T>(request: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<T> {
+	return withTimeLimit(REQUEST_TIME_LIMIT_MS, request, signal);
+}
+
 /** Every monitor with its latest reading for `entryType`. */
 async function getReadings(entryType: string, signal: AbortSignal): Promise<Readings> {
 	// The SDK types entry types as a closed union; the server decides which exist.
-	const monitors = await getMonitors(entryType as MonitorEntryType, undefined, { signal });
+	const monitors = await limited(
+		(signal) => getMonitors(entryType as MonitorEntryType, undefined, { signal }),
+		signal
+	);
 	return monitors as MonitorLatest[];
 }
 
@@ -260,7 +277,10 @@ class LiveMonitorsStore implements MonitorsStore {
 					const entryType = this.#requestedEntryType ?? undefined;
 					const autoUpdate = this.#requestedAutoUpdate;
 					if (this.#initRun === run) this.#clearInitRun();
-					if (!controller.signal.aborted) {
+					const cancelled = controller.signal.aborted;
+					// The run's other requests may still be going: a late answer must not land.
+					controller.abort();
+					if (!cancelled) {
 						this.#status = {
 							state: "error",
 							error,
@@ -308,15 +328,15 @@ class LiveMonitorsStore implements MonitorsStore {
 		// The entry type the latest readings were requested for.
 		let fetchedEntryType = this.#requestedEntryType;
 
-		const metaRequest = getMonitorsMeta({ signal });
-		const listAndMeta = Promise.all([getMonitorsList({ signal }), metaRequest]).then(
-			([list, meta]) => {
-				if (signal.aborted) throw signal.reason;
-				this.monitors = new Map(list.map((monitor) => [monitor.id, monitor]));
-				this.#meta = meta;
-				return meta;
-			}
-		);
+		// Each request has its own time limit: the readings may only start once meta has arrived.
+		const metaRequest = limited((signal) => getMonitorsMeta({ signal }), signal);
+		const listRequest = limited((signal) => getMonitorsList({ signal }), signal);
+		const listAndMeta = Promise.all([listRequest, metaRequest]).then(([list, meta]) => {
+			if (signal.aborted) throw signal.reason;
+			this.monitors = new Map(list.map((monitor) => [monitor.id, monitor]));
+			this.#meta = meta;
+			return meta;
+		});
 		// The latest readings only need the entry type, so they never wait for the list. An
 		// explicit entry type may still arrive before meta does, in which case the default is never
 		// fetched. An explicit one is requested before meta can say whether the server lists it; if
@@ -371,7 +391,12 @@ class LiveMonitorsStore implements MonitorsStore {
 
 	#startPolling(): void {
 		if (this.#pollTimer !== null) return;
-		this.#pollTimer = setInterval(() => this.#refresh(), this.#pollIntervalMs);
+		this.#pollTimer = setInterval(() => {
+			// The markers are blank until the update in flight lands or fails. Replacing it would start
+			// its time limit over, so a poll interval shorter than the limit would never report a failure.
+			if (this.#blank && this.#updateController) return;
+			this.#refresh();
+		}, this.#pollIntervalMs);
 	}
 
 	pauseAutoUpdate(): void {
@@ -418,7 +443,7 @@ class LiveMonitorsStore implements MonitorsStore {
 
 		try {
 			const [list, readings] = await Promise.all([
-				getMonitorsList({ signal: combined.signal }),
+				limited((signal) => getMonitorsList({ signal }), combined.signal),
 				getReadings(entryType, combined.signal)
 			]);
 
@@ -453,6 +478,8 @@ class LiveMonitorsStore implements MonitorsStore {
 			}
 			throw error;
 		} finally {
+			// After a failure the other request may still be going; nothing uses its answer.
+			controller.abort();
 			combined.dispose();
 			if (this.#updateController === controller) this.#updateController = null;
 		}

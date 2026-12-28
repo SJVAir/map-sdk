@@ -39,6 +39,9 @@ person too.
 - **Time a grace or delay from the event that starts it,** not from a fixed wait after a real
   pointer move: under load the move itself can outlast the grace. Record the event's `timeStamp` and
   check the gap (`tests/browser/lens.browser.test.ts`, "hover raises the lens").
+- **Make a fake server's answers before the test starts its clock.** The methane plume test encoded
+  its PNG after "the image arrives"; under load that alone outlasted the 1 s wait and failed CI. Time
+  each stage under load (several runs pinned to one CPU) before deciding a wait is too short.
 - **Theme tokens are unset in browser specs.** A "transparent" check on `--muted` passes whatever
   the code does, and `var(--border)` drops the whole border, so set the tokens in the test.
   Toolbar-fit tests also depend on fonts, so pin the label widths.
@@ -61,6 +64,13 @@ person too.
 - **A store's `error` status outlives `dispose()`,** and so does its `retry()` closure: guard it, or
   a disposed store goes back to `loading` for good. Test `dispose()` during each kind of load (the
   first, and a reload after an entry type or reading change).
+- **A time limit must not abort the run's own controller first:** an aborted run counts as cancelled,
+  so its failure isn't reported and `status` stays `loading`. `withTimeLimit` aborts only the request.
+- **Test a store's hang together with the map's metadata.** The provider has its own requests, and
+  markers aren't drawn while the scale is pending. Answering "unavailable" on a timeout is no way
+  out: the scale resolver and the toolbar remember it.
+- **To test an unanswered request in a browser,** hold it with `page.route` and move time with
+  `page.clock` (`e2e/held-requests.spec.ts`).
 
 ## e2e tests
 

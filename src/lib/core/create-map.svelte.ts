@@ -408,6 +408,8 @@ class MapContextImpl implements MapContext {
 	#host: PluginHost;
 	#gl: GlMapLike | null = null;
 	#destroyed = false;
+	/** Ends the default metadata provider's requests on `destroy()`. */
+	readonly #stopMetadata = new AbortController();
 	#listInset = 0;
 	#listInsetSide: "left" | "right" = "left";
 	/** An animated ease that `focusFeature` started is still running (cleared on `moveend`). */
@@ -424,7 +426,7 @@ class MapContextImpl implements MapContext {
 			cooperativeGestures: options.config.cooperativeGestures ?? false
 		};
 		this.#cooperativeGestures = $state(this.config.cooperativeGestures ?? false);
-		this.metadata = options.metadata ?? createDefaultMetadata();
+		this.metadata = options.metadata ?? createDefaultMetadata(this.#stopMetadata.signal);
 		this.messages = options.messages ?? defaultMessages;
 		this.format = options.format ?? createDefaultFormat();
 		this.basemap = new BasemapState(options.config.basemaps);
@@ -930,6 +932,7 @@ class MapContextImpl implements MapContext {
 		this.#focusedPluginId = null;
 		this.#focusedAnchor = null;
 		this.#destroyed = true;
+		this.#stopMetadata.abort();
 	}
 
 	/** A click on a feature: report it, then apply it to the top hit's plugin's selection. */

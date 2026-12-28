@@ -29,6 +29,8 @@ sized.textContent = ".plume-map { width: 600px; height: 400px; }";
 let errors: ReturnType<typeof vi.spyOn>;
 /** Colors by image address; each is a block in the middle of a mostly empty image. */
 let served: Map<string, string>;
+/** The images by color, made before any test: encoding one under load can outlast a test's wait. */
+const pngs = new Map<string, Blob>();
 /** Held back until called, when set. */
 let release: Promise<void> | null;
 
@@ -40,7 +42,8 @@ async function png(color: string): Promise<Blob> {
 	return canvas.convertToBlob({ type: "image/png" });
 }
 
-beforeAll(() => {
+beforeAll(async () => {
+	for (const color of ["#ff0000", "#0000ff"]) pngs.set(color, await png(color));
 	maptilerConfig.telemetry = false;
 	document.head.append(sized);
 });
@@ -56,7 +59,7 @@ beforeEach(() => {
 		const color = served.get(String(input));
 		if (!color) throw new TypeError("offline");
 		await release;
-		return new Response(await png(color));
+		return new Response(pngs.get(color));
 	});
 });
 afterEach(() => {
@@ -127,6 +130,13 @@ function pixel(gl: GlMapLike, lngLat: [number, number]): Promise<number[]> {
 const isRed = ([r, g, b]: number[]) => r > 200 && g < 60 && b < 60;
 const isBlue = ([r, g, b]: number[]) => b > 200 && r < 60 && g < 60;
 
+/**
+ * Waits until `color` is drawn at a map point. An image takes about three frames to show, and on a
+ * loaded machine without a GPU they took up to 1.1 s (measured), past `waitFor`'s own 1 s.
+ */
+const drawn = (gl: GlMapLike, at: [number, number], color: (rgb: number[]) => boolean) =>
+	vi.waitFor(async () => expect(color(await pixel(gl, at))).toBe(true), { timeout: 3000 });
+
 const red = () => {
 	const source = methaneSource("a");
 	served.set(source.plume.image_url!, "#ff0000");
@@ -140,7 +150,7 @@ describe("methanePlumesPlugin on a map", () => {
 		const { gl } = await plumeMap([red()]);
 		expect(isRed(await pixel(gl, CENTER))).toBe(false);
 		resolve();
-		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isRed);
 		// Grown to 24 px: colored 9 px out, and not 16.
 		const at = (dx: number) => {
 			const { x, y } = gl.project(CENTER);
@@ -156,14 +166,14 @@ describe("methanePlumesPlugin on a map", () => {
 			projection: "globe",
 			view: { zoom: 7, pitch: 50, bearing: 60 }
 		});
-		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isRed);
 	});
 
 	it("draws and picks the newer of two plumes on top", async () => {
 		const later = methaneSource("b", { plume: { date: "2026-10-01" } });
 		served.set(later.plume.image_url!, "#0000ff");
 		const { gl, map } = await plumeMap([later, red()]);
-		await vi.waitFor(async () => expect(isBlue(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isBlue);
 		const { x, y } = gl.project(CENTER);
 		await vi.waitFor(() =>
 			expect(map.featuresAt({ x, y }).map((h) => h.refKey)).toEqual(["feature:b", "feature:a"])
@@ -172,7 +182,7 @@ describe("methanePlumesPlugin on a map", () => {
 
 	it("is hit in the drawn plume's corners", async () => {
 		const { gl, map } = await plumeMap([red()]);
-		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isRed);
 		const { x, y } = gl.project(CENTER);
 		const hits = (d: number) => map.featuresAt({ x: x + d, y: y + d }).map((h) => h.refKey);
 		await vi.waitFor(() => expect(hits(10)).toEqual(["feature:a"]));
@@ -184,7 +194,7 @@ describe("methanePlumesPlugin on a map", () => {
 		const later = methaneSource("b", { plume: { date: "2026-10-01", bbox: large } });
 		served.set(later.plume.image_url!, "#0000ff");
 		const { gl, map } = await plumeMap([later, red()]);
-		await vi.waitFor(async () => expect(isBlue(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isBlue);
 		const { x, y } = gl.project(CENTER);
 		await vi.waitFor(() =>
 			expect(map.featuresAt({ x, y }).map((h) => h.refKey)).toEqual(["feature:b", "feature:a"])
@@ -193,7 +203,7 @@ describe("methanePlumesPlugin on a map", () => {
 
 	it("is hit across the plume zoomed in, where its center is off the screen", async () => {
 		const { gl, map } = await plumeMap([red()], { view: { zoom: 17 } });
-		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isRed);
 		// The shading is 0.004° wide: at zoom 18.5 the map shows only a part of it.
 		gl.jumpTo({ center: [CENTER[0] + 0.0015, CENTER[1]], zoom: 18.5 });
 		await vi.waitFor(() =>
@@ -205,7 +215,7 @@ describe("methanePlumesPlugin on a map", () => {
 		const { gl, map } = await plumeMap([red()]);
 		const clicks: unknown[] = [];
 		map.on("featureclick", (e) => clicks.push(e.properties));
-		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isRed);
 		const canvas = page.elementLocator(gl.getCanvas());
 		await canvas.hover({ position: { x: 308, y: 200 } });
 		const tooltip = page.getByRole("tooltip");
@@ -225,8 +235,8 @@ describe("methanePlumesPlugin on a map", () => {
 		const { gl, map } = await plumeMap([red(), other], {
 			showsTooltip: (refKey) => !open.has(refKey)
 		});
-		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
-		await vi.waitFor(async () => expect(isBlue(await pixel(gl, [-119.3, 35.2]))).toBe(true));
+		await drawn(gl, CENTER, isRed);
+		await drawn(gl, [-119.3, 35.2], isBlue);
 		const canvas = page.elementLocator(gl.getCanvas());
 		const tooltip = page.getByRole("tooltip");
 		await canvas.hover({ position: { x: 300, y: 200 } });
@@ -248,7 +258,7 @@ describe("methanePlumesPlugin on a map", () => {
 
 	it("the map's pinned card has the explorer link", async () => {
 		const { gl } = await plumeMap([red()], { card: true });
-		await vi.waitFor(async () => expect(isRed(await pixel(gl, CENTER))).toBe(true));
+		await drawn(gl, CENTER, isRed);
 		await page.elementLocator(gl.getCanvas()).click({ position: { x: 300, y: 200 } });
 		await expect.element(page.getByRole("link", { name: EXPLORER })).toBeVisible();
 	});
