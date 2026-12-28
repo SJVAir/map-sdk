@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	burnScale,
 	dewpointScale,
@@ -215,7 +215,7 @@ describe("default metadata", () => {
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
 	});
 
-	it("rejects an aborted caller while another still resolves, without passing a signal", async () => {
+	it("rejects an aborted caller while another still resolves, without aborting the request", async () => {
 		let resolve!: (v: unknown) => void;
 		getMonitorsMeta.mockReturnValue(new Promise((r) => (resolve = r)));
 		const meta = createDefaultMetadata();
@@ -224,10 +224,10 @@ describe("default metadata", () => {
 		const other = meta.scale(pm25);
 		controller.abort();
 		await expect(aborted).rejects.toMatchObject({ name: "AbortError" });
+		expect(getMonitorsMeta.mock.calls[0][0].signal.aborted).toBe(false);
 		resolve(monitorsMeta());
 		expect(await other).not.toBe("unavailable");
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(1);
-		expect(getMonitorsMeta).toHaveBeenCalledWith();
 	});
 
 	it("reads attribution from the catalog source", async () => {
@@ -552,5 +552,93 @@ describe("default metadata: the pesticide-notices dataset", () => {
 		const meta = createDefaultMetadata();
 		expect(await meta.scale(SPRAY_NOTICES_SCALE)).toBe("unavailable");
 		expect(await meta.entryType(SPRAY_NOTICES_SCALE)).toBe("unavailable");
+	});
+});
+
+describe("when the server stops answering", () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	const hang = () => new Promise<never>(() => {});
+	const signalOf = (call: number): AbortSignal => getMonitorsMeta.mock.calls[call][0].signal;
+	const seconds = (n: number) => vi.advanceTimersByTimeAsync(n * 1000);
+
+	it("asks once when the answer comes in time, and leaves no timer", async () => {
+		getMonitorsMeta.mockResolvedValue(monitorsMeta());
+		expect(await createDefaultMetadata().scale(pm25)).toEqual(pm25Scale);
+		expect(vi.getTimerCount()).toBe(0);
+		await seconds(60);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(1);
+	});
+
+	it("asks again after 15 seconds, for a caller that joined the hung request too", async () => {
+		getMonitorsMeta.mockImplementationOnce(hang).mockResolvedValue(monitorsMeta());
+		const meta = createDefaultMetadata();
+		void meta.monitorGroups!();
+		await seconds(10);
+		const scale = meta.scale(pm25);
+		await seconds(4.9);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(1);
+		await seconds(0.2);
+		expect(await scale).toEqual(pm25Scale);
+		expect(signalOf(0).aborted).toBe(true);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("takes a slow first answer that arrives after the second request started", async () => {
+		let answer!: (meta: unknown) => void;
+		getMonitorsMeta
+			.mockImplementationOnce(() => new Promise((r) => (answer = r)))
+			.mockImplementation(hang);
+		const scale = createDefaultMetadata().scale(pm25);
+		await seconds(20);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		expect(signalOf(0).aborted).toBe(false);
+		answer(monitorsMeta());
+		expect(await scale).toEqual(pm25Scale);
+		expect(signalOf(1).aborted).toBe(true);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("never has more than two requests going, and keeps asking until one answers", async () => {
+		getMonitorsMeta.mockImplementation(hang);
+		const answered = vi.fn();
+		const scale = createDefaultMetadata().scale(pm25);
+		scale.then(answered, answered);
+		for (let i = 0; i < 40; i++) {
+			await seconds(5);
+			const going = getMonitorsMeta.mock.calls.filter(([o]) => !o.signal.aborted).length;
+			expect(going).toBeLessThanOrEqual(2);
+		}
+		expect(answered).not.toHaveBeenCalled();
+		getMonitorsMeta.mockResolvedValue(monitorsMeta());
+		await seconds(45);
+		expect(await scale).toEqual(pm25Scale);
+	});
+
+	it("a failed second request leaves the first to answer", async () => {
+		let answer!: (meta: unknown) => void;
+		getMonitorsMeta
+			.mockImplementationOnce(() => new Promise((r) => (answer = r)))
+			.mockRejectedValue(new Error("down"));
+		const scale = createDefaultMetadata().scale(pm25);
+		await seconds(20);
+		answer(monitorsMeta());
+		expect(await scale).toEqual(pm25Scale);
+	});
+
+	it("stops asking when it is stopped", async () => {
+		getMonitorsMeta.mockImplementation(hang);
+		const stop = new AbortController();
+		const meta = createDefaultMetadata(stop.signal);
+		void meta.scale(pm25);
+		await seconds(20);
+		stop.abort();
+		await seconds(0);
+		expect(signalOf(0).aborted && signalOf(1).aborted).toBe(true);
+		expect(vi.getTimerCount()).toBe(0);
+		await meta.scale(pm25);
+		await seconds(120);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
 	});
 });

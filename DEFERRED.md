@@ -33,6 +33,15 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   retry). Why: sharing it would rework two shipped stores in a release that is about neither.
   **Revisit when** a fourth refreshing store is added, or one of those rules changes.
 
+- **The other stores wait without a time limit.** _Deferred 2026-12-27 (1.6.1, the user)._ HMS smoke
+  and fire, collocation sites, weather stations, spray notices and methane plumes keep waiting for a
+  request that gets no answer, so that layer reads "Loading" until the page reloads. Only the
+  monitors store and the default metadata provider have a limit (`stores/abort.ts`'s
+  `withTimeLimit`). Why: a stuck layer leaves the map usable. `load-once` (smoke, fire, collocation)
+  would need one line; the other three would also need their refresh rules changed, which is the
+  trigger of the entry above. **Revisit when** a layer is reported stuck on "Loading", or that
+  refresh code is next changed.
+
 - **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
   asked for. **Revisit** on request.
 
@@ -259,6 +268,12 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   between them, showing only the group icons, is left out. Why: two are simpler to get right, and
   all five groups fit on an ~800px map, just over 48rem, with no wrapping (2026-11-13). **Revisit
   when** the wide layout looks cramped or wraps badly (long host labels, or more groups).
+
+- **Plain-text map credits are almost invisible in a dark theme.** _Deferred 2026-12-27 by the user._
+  MapLibre's credit bar keeps its light background, while credits that aren't links take the page's
+  text color, which is light in a dark theme. Links set their own dark color and stay readable. Not
+  new in 1.6.0. Why: no app that uses map-sdk has a dark theme. **Revisit when** one gets a dark
+  theme.
 
 - **Toolbar edge cases.** _Deferred 2026-11-13 (#29 reviews)._ A dropdown's height cap and side are
   measured only when it opens (a resize while open leaves them stale); a map with less than about

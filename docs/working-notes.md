@@ -61,6 +61,13 @@ person too.
 - **A store's `error` status outlives `dispose()`,** and so does its `retry()` closure: guard it, or
   a disposed store goes back to `loading` for good. Test `dispose()` during each kind of load (the
   first, and a reload after an entry type or reading change).
+- **A time limit must not abort the run's own controller first:** an aborted run counts as cancelled,
+  so its failure isn't reported and `status` stays `loading`. `withTimeLimit` aborts only the request.
+- **Test a store's hang together with the map's metadata.** The provider has its own requests, and
+  markers aren't drawn while the scale is pending. Answering "unavailable" on a timeout is no way
+  out: the scale resolver and the toolbar remember it.
+- **To test an unanswered request in a browser,** hold it with `page.route` and move time with
+  `page.clock` (`e2e/held-requests.spec.ts`).
 
 ## e2e tests
 

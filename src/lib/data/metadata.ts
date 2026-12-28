@@ -8,6 +8,7 @@ import {
 	getRegionsMeta,
 	getWeatherMeta
 } from "@sjvair/sdk";
+import { REQUEST_TIME_LIMIT_MS, withTimeLimit } from "../stores/abort.js";
 import type { Scale, ScaleRef } from "./scale-types.js";
 import { SPRAY_NOTICES_DATASET } from "./spray-notices.js";
 import { WEATHER_DATASET } from "./weather.js";
@@ -115,15 +116,65 @@ function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> 
 	});
 }
 
+/** How long a metadata request goes unanswered before another starts alongside it. */
+const ASK_AGAIN_MS = 15_000;
+const MAX_REQUESTS_AT_ONCE = 2;
+
+type MetaRequest<T> = (options: { signal: AbortSignal }) => Promise<T>;
+
+/**
+ * The first answer to `request`. A request with no answer for 15 seconds gets a second one alongside
+ * it: the first may be dead (a dropped connection) or only slow, so it keeps going until its own time
+ * limit. This goes on until one answers, since a map without its scale draws no markers, and it
+ * remembers an "unavailable". It rejects when a request fails outright with no other still going, or
+ * when `stop` aborts.
+ */
+function firstAnswer<T>(request: MetaRequest<T>, stop: AbortSignal | undefined): Promise<T> {
+	if (stop?.aborted) return Promise.reject(stop.reason);
+	return new Promise<T>((resolve, reject) => {
+		const done = new AbortController();
+		let running = 0;
+
+		const finish = (settle: () => void) => {
+			if (done.signal.aborted) return;
+			clearInterval(timer);
+			stop?.removeEventListener("abort", onStop);
+			settle();
+			done.abort();
+		};
+		const onStop = () => finish(() => reject(stop!.reason));
+
+		const ask = () => {
+			if (running >= MAX_REQUESTS_AT_ONCE) return;
+			running++;
+			withTimeLimit(REQUEST_TIME_LIMIT_MS, (signal) => request({ signal }), done.signal).then(
+				(value) => finish(() => resolve(value)),
+				(error: unknown) => {
+					running--;
+					const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+					if (running === 0 && !timedOut) finish(() => reject(error));
+				}
+			);
+		};
+
+		const timer = setInterval(ask, ASK_AGAIN_MS);
+		stop?.addEventListener("abort", onStop, { once: true });
+		ask();
+	});
+}
+
 /**
  * Fetch once, share the result, and forget failures so the next call retries. The shared fetch
- * carries no caller signal, so one caller's abort cannot reject it for the others.
+ * never aborts on a caller's signal, so one caller's abort cannot reject it for the others.
  */
-function memoize<T>(fetch: () => Promise<T>): (signal?: AbortSignal) => Promise<T> {
+function memoize<T>(
+	request: MetaRequest<T>,
+	stop: AbortSignal | undefined
+): (signal?: AbortSignal) => Promise<T> {
 	let cached: Promise<T> | undefined;
 	return (signal) => {
 		if (!cached) {
-			const p = fetch();
+			const p = firstAnswer(request, stop);
 			cached = p;
 			p.catch(() => {
 				if (cached === p) cached = undefined;
@@ -137,13 +188,14 @@ function loose(meta: unknown): LooseMonitorsMeta {
 	return (meta ?? {}) as LooseMonitorsMeta;
 }
 
-export function createDefaultMetadata(): MetadataProvider {
-	const monitorsMeta = memoize(() => getMonitorsMeta());
-	const catalog = memoize(() => getDatasetCatalog());
+/** `stop` ends the requests in flight and lets no new one start (the map was destroyed). */
+export function createDefaultMetadata(stop?: AbortSignal): MetadataProvider {
+	const monitorsMeta = memoize((options) => getMonitorsMeta(options), stop);
+	const catalog = memoize((options) => getDatasetCatalog(options), stop);
 	// The catalog splits HMS into two datasets; one meta carries both scales.
-	const hmsMeta = memoize(() => getHMSMeta());
-	const regionsMeta = memoize(() => getRegionsMeta());
-	const weatherMeta = memoize(() => getWeatherMeta());
+	const hmsMeta = memoize((options) => getHMSMeta(options), stop);
+	const regionsMeta = memoize((options) => getRegionsMeta(options), stop);
+	const weatherMeta = memoize((options) => getWeatherMeta(options), stop);
 	const datasetScales: Record<
 		ScaleDataset,
 		ReturnType<typeof memoize<{ scales: Record<string, Scale> }>>
@@ -151,9 +203,9 @@ export function createDefaultMetadata(): MetadataProvider {
 		weather: weatherMeta,
 		"hms-smoke": hmsMeta,
 		"hms-fire": hmsMeta,
-		calheatscore: memoize(() => getCalHeatScoreMeta()),
-		forecasts: memoize(() => getForecastsMeta()),
-		[SPRAY_NOTICES_DATASET]: memoize(() => getPesticidesMeta())
+		calheatscore: memoize((options) => getCalHeatScoreMeta(options), stop),
+		forecasts: memoize((options) => getForecastsMeta(options), stop),
+		[SPRAY_NOTICES_DATASET]: memoize((options) => getPesticidesMeta(options), stop)
 	};
 
 	/** The value, `"unavailable"` when `read` finds nothing or the fetch fails; only the caller's abort rejects. */

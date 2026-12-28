@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { anySignal, untilAborted } from "../../../src/lib/stores/abort.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { anySignal, untilAborted, withTimeLimit } from "../../../src/lib/stores/abort.js";
 
 describe("anySignal", () => {
 	it("aborts with the reason of the input that aborts", () => {
@@ -61,5 +61,46 @@ describe("untilAborted", () => {
 		await expect(p).rejects.toBe("stop");
 		reject(new Error("late"));
 		await new Promise((r) => setTimeout(r, 10));
+	});
+});
+
+describe("withTimeLimit", () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	it("settles like the request, and leaves no timer", async () => {
+		await expect(withTimeLimit(1000, async () => "ok")).resolves.toBe("ok");
+		await expect(
+			withTimeLimit(1000, async () => {
+				throw new Error("down");
+			})
+		).rejects.toThrow("down");
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("rejects with a TimeoutError and cancels the request, not the caller's signal", async () => {
+		const caller = new AbortController();
+		let given!: AbortSignal;
+		const result = withTimeLimit(
+			1000,
+			(signal) => {
+				given = signal;
+				return new Promise(() => {});
+			},
+			caller.signal
+		);
+		const rejected = expect(result).rejects.toMatchObject({ name: "TimeoutError" });
+		await vi.advanceTimersByTimeAsync(1000);
+		await rejected;
+		expect(given.aborted).toBe(true);
+		expect(caller.signal.aborted).toBe(false);
+	});
+
+	it("rejects with the caller's reason when the caller aborts first", async () => {
+		const caller = new AbortController();
+		const result = withTimeLimit(1000, () => new Promise(() => {}), caller.signal);
+		caller.abort("gone");
+		await expect(result).rejects.toBe("gone");
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });

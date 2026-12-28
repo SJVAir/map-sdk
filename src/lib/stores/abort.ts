@@ -67,3 +67,35 @@ export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal | undef
 		);
 	});
 }
+
+/**
+ * How long one request for a map's data waits for an answer. A first load is about 150 KB compressed,
+ * so this leaves room for a connection of some 26 kbit/s: cutting off a load that would have finished
+ * is worse than a slow one.
+ */
+export const REQUEST_TIME_LIMIT_MS = 45_000;
+
+/**
+ * Settles like `run`, unless it takes longer than `ms`: then it rejects with a `TimeoutError`, even
+ * if the request ignores the signal it was given. `signal` is the caller's own; when it aborts first
+ * this rejects with its reason, and it is never aborted by the limit, so a caller can tell the two
+ * apart by `signal.aborted`.
+ */
+export async function withTimeLimit<T>(
+	ms: number,
+	run: (signal: AbortSignal) => Promise<T>,
+	signal?: AbortSignal
+): Promise<T> {
+	const limit = new AbortController();
+	const timer = setTimeout(
+		() => limit.abort(new DOMException(`No answer after ${ms / 1000} seconds`, "TimeoutError")),
+		ms
+	);
+	const combined = anySignal(signal, limit.signal);
+	try {
+		return await untilAborted(run(combined.signal), combined.signal);
+	} finally {
+		clearTimeout(timer);
+		combined.dispose();
+	}
+}

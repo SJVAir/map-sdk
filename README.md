@@ -1096,6 +1096,11 @@ Every store's `dispose()` cancels what is in flight; a store still loading then 
 `{ state: "unavailable", reason: "disposed" }`, and one that loaded keeps its status.
 `meta` is the read-only monitors meta (the SDK's `MonitorsMeta`), null until `init()` resolves.
 
+A request the server doesn't answer within 45 seconds counts as a failed load: `init()` rejects with
+a `TimeoutError` and `status` becomes `error` with a `retry()`, as for any other failure. Show it if
+the app has a load screen. The same goes for the reload after `entryTypeFor()`. A refresh that fails
+while readings are shown keeps them.
+
 `createHmsSmokeStore()` and `createHmsFireStore()` (also from `@sjvair/map-sdk/stores`) load today's
 NOAA HMS smoke and fire once, with no polling. Each has `status`, `init({ signal })`, and
 `dispose()`; overlapping `init()` calls share one request, a failed load reports `error` with
@@ -1484,6 +1489,21 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.6.1
+
+- **A map no longer waits forever for a server that stops answering.** The monitors store had no time
+  limit, so a request that got no answer (a dropped connection, for example) left it `loading` for
+  good, and every later `init()` joined the same stuck load. Each request now has 45 seconds. After
+  that `status` becomes `error` with a working `retry()`, and `init()` rejects with a `TimeoutError`,
+  where both used to wait forever. A host that already handles a failed load needs no change.
+- **An entry type change** whose requests go unanswered also becomes `error`, where the markers used
+  to stay blank. Readings already on the map stay when a background refresh gets no answer.
+- **Markers no longer go missing after such a retry.** The map's default metadata provider also kept
+  an unanswered request forever, and markers aren't drawn without their color scale. It now asks a
+  second time after 15 seconds and takes whichever answers first, until one does or the map is
+  destroyed.
+- No new options or message keys. Nothing removed.
 
 ### 1.6.0
 
