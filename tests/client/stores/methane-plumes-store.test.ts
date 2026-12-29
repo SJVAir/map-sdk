@@ -278,6 +278,28 @@ describe("refreshing", () => {
 		expect(sdk.getRecentMethaneSources).toHaveBeenCalledTimes(1);
 	});
 
+	it("a short refresh interval doesn't keep a hung retry loading", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		store = create({ refreshIntervalMs: 30_000 });
+		sdk.getRecentMethaneSources.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		sdk.getRecentMethaneSources.mockReturnValue(new Promise(() => {}));
+		if (store.status.state === "unavailable") store.status.retry!();
+		await vi.advanceTimersByTimeAsync(45_000);
+		expect(store.status.state).toBe("unavailable");
+	});
+
+	it("a meta request with no answer counts as failed, and is asked for again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getEmissionsMeta.mockReturnValueOnce(new Promise(() => {}));
+		await store.init();
+		await vi.advanceTimersByTimeAsync(45_000);
+		expect(store.meta).toBeNull();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(store.meta).not.toBeNull();
+		expect(sdk.getEmissionsMeta).toHaveBeenCalledTimes(2);
+	});
+
 	it("a request with no answer in 45 seconds counts as failed, on the first load and a retry", async () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		sdk.getRecentMethaneSources.mockReturnValue(new Promise(() => {}));

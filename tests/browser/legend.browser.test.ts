@@ -387,7 +387,16 @@ describe("Legend", () => {
 
 	it("an unavailable layer with a retry has a Try again button", async () => {
 		applyTheme("light");
-		const retry = vi.fn();
+		// A host's status may be an object whose retry uses `this`.
+		const status = {
+			state: "unavailable" as const,
+			reason: "x",
+			message: "Couldn't load.",
+			tries: 0,
+			retry() {
+				this.tries++;
+			}
+		};
 		render(Legend, {
 			map: fakeMap([
 				{
@@ -395,7 +404,7 @@ describe("Legend", () => {
 					label: "Methane Plumes",
 					legend: () => ({
 						pluginId: "methane",
-						status: { state: "unavailable", reason: "x", message: "Couldn't load.", retry }
+						status
 					})
 				}
 			])
@@ -403,7 +412,7 @@ describe("Legend", () => {
 		const row = page.getByRole("status");
 		await expect.element(row.getByText("Couldn't load.")).toBeVisible();
 		await row.getByRole("button", { name: "Try again" }).click();
-		expect(retry).toHaveBeenCalledTimes(1);
+		expect(status.tries).toBe(1);
 	});
 
 	it("an unavailable layer shows its name, the source's message, and the plugin's note", async () => {

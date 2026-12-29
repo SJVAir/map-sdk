@@ -31,7 +31,8 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   stations, spray notices and methane plumes stores each hold their own copy of the shared init run,
   the refresh timer, pausing, and the refetch on returning to the tab (the last two, also the meta
   retry). Why: sharing it would rework two shipped stores in a release that is about neither.
-  **Revisit when** a fourth refreshing store is added, or one of those rules changes.
+  1.7.0 (2026-12-28) gave the
+  spray and methane copies the same retry and time limit. **Revisit when** a fourth refreshing store is added, or one of those rules changes.
 
 - **The weather stations store waits without a time limit.** _Deferred 2026-12-27 (1.6.1, the user);
   narrowed 2026-12-28 (1.7.0), when the other stores got one._ A weather request that gets no answer

@@ -88,14 +88,19 @@ export function createScaleResolver<P extends MapFeatureProperties>(
 		return resolution?.input === input ? resolution.scale : null;
 	}
 
+	/** Not reactive: `legend` sets it as it reads the features. */
+	let everLoaded = false;
+
 	function legend(): LegendData | null {
 		const status = source.status;
 		if (status.state === "error" || status.state === "unavailable") {
 			return { pluginId, status };
 		}
-		// Nothing has loaded yet: a full scale would read as a layer with nothing on it. A reload that
-		// empties the features instead (a new pollutant) keeps the scale.
-		if (status.state === "loading" && source.features === null) return { pluginId, status };
+		// Nothing has loaded yet: a full scale would read as a layer with nothing on it. Once something
+		// has, a reload keeps the scale, so it doesn't flash away at every new pollutant or day.
+		const loading = status.state === "loading";
+		if (source.features !== null) everLoaded = true;
+		if (loading && !everLoaded) return { pluginId, status };
 		const scale = current();
 		if (scale === null) return { pluginId, status: { state: "loading" } };
 		if (scale === "unavailable") {
@@ -111,6 +116,7 @@ export function createScaleResolver<P extends MapFeatureProperties>(
 			title,
 			units: scale.units,
 			scale,
+			...(loading && { loading }),
 			...(input !== null && !isScale(input) && { scaleRef: input }),
 			...(label && { scaleLabel: label })
 		};
@@ -177,6 +183,10 @@ export function createScaleResolver<P extends MapFeatureProperties>(
 	}
 
 	function track(ctx: PluginContext, isDead: () => boolean): void {
+		// For a map whose legend isn't shown yet when the data comes.
+		ctx.effect(() => {
+			if (source.features !== null) everLoaded = true;
+		});
 		// A display hint only: without an answer, the defaults stay.
 		trackAnswer(
 			ctx,

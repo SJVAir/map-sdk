@@ -288,8 +288,8 @@ describe("time", () => {
 		await store.init();
 
 		// Capped, not overflowing into an immediate timer.
-		// (Before it, the request's own time limit.)
-		expect(timeouts.mock.calls.map((call) => call[1])).toEqual([45_000, MAX_DELAY]);
+		// (Before it, the two requests' own time limits.)
+		expect(timeouts.mock.calls.map((call) => call[1])).toEqual([45_000, 45_000, MAX_DELAY]);
 
 		await vi.advanceTimersByTimeAsync(40 * DAY - 1);
 		expect(groups(store)![0].notices[0].state).toBe("upcoming");
@@ -432,6 +432,28 @@ describe("refreshing", () => {
 		if (status.state === "unavailable") status.retry!();
 		expect(store.status).toBe(status);
 		expect(sdk.getActivePesticideNotices).toHaveBeenCalledTimes(1);
+	});
+
+	it("a short refresh interval doesn't keep a hung retry loading", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		store = create({ refreshIntervalMs: 30_000 });
+		sdk.getActivePesticideNotices.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		sdk.getActivePesticideNotices.mockReturnValue(new Promise(() => {}));
+		if (store.status.state === "unavailable") store.status.retry!();
+		await vi.advanceTimersByTimeAsync(45_000);
+		expect(store.status.state).toBe("unavailable");
+	});
+
+	it("a meta request with no answer counts as failed, and is asked for again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getPesticidesMeta.mockReturnValueOnce(new Promise(() => {}));
+		await store.init();
+		await vi.advanceTimersByTimeAsync(45_000);
+		expect(store.meta).toBeNull();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(store.meta).not.toBeNull();
+		expect(sdk.getPesticidesMeta).toHaveBeenCalledTimes(2);
 	});
 
 	it("a request with no answer in 45 seconds counts as failed, on the first load and a retry", async () => {

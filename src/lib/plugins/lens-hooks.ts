@@ -11,6 +11,8 @@ export interface LensParentHooks {
 	readonly shown: boolean;
 	/** Reactive: set up on a map now (false before setup and after teardown). */
 	readonly live: boolean;
+	/** Reactive: its scale is known, so its layers are built. */
+	readonly scaled: boolean;
 	/** Reactive: the parents' refKeys in the latest data. */
 	readonly keys: ReadonlySet<string>;
 	/** Reactive: a parent's geometry in the latest data, or null. */

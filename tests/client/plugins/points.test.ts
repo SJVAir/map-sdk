@@ -195,10 +195,13 @@ describe("pointsPlugin", () => {
 		source.features = points(ROWS);
 		source.status = { state: "ready" };
 		expect(plugin.legend!()).toMatchObject({ scale: pm25Scale });
-		// The monitors store's pollutant change: loading, with its features emptied.
-		source.features = points([]);
-		source.status = { state: "loading" };
-		expect(plugin.legend!()).toMatchObject({ scale: pm25Scale });
+		expect(plugin.legend!()).not.toHaveProperty("loading");
+		// A new pollutant or day: loading, with the features emptied (map-sdk's store) or null (a host's).
+		for (const features of [points<Props>([]), null]) {
+			source.features = features;
+			source.status = { state: "loading" };
+			expect(plugin.legend!()).toMatchObject({ scale: pm25Scale, loading: true });
+		}
 	});
 
 	it("adds no layers and reports the status while the scale is unavailable", async () => {

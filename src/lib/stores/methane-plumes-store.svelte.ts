@@ -75,7 +75,6 @@ const DEFAULT_REFRESH_INTERVAL_MS = 21_600_000;
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 /** How long after a failed meta request it is asked for once more. */
 const META_RETRY_MS = 60_000;
-/** The status while the server can't give the plumes (no `message`: the preset adds it). */
 
 /** One shared init run and the calls waiting on it. */
 interface InitRun {
@@ -141,6 +140,8 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 	#refreshTimer: ReturnType<typeof setInterval> | null = null;
 	#initRun: InitRun | null = null;
 	#updateController: AbortController | null = null;
+	/** Aborted by `dispose()`, for the meta request, which no load owns. */
+	readonly #disposing = new AbortController();
 	#metaRequest: Promise<void> | null = null;
 	#metaRetryTimer: ReturnType<typeof setTimeout> | null = null;
 	#listening = false;
@@ -283,7 +284,11 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 	#loadMeta(retry = true): void {
 		if (this.#meta || this.#metaRequest || this.#disposed) return;
 		// toMeta runs inside the chain, so a malformed meta is caught like a failed request.
-		this.#metaRequest = getEmissionsMeta()
+		this.#metaRequest = withTimeLimit(
+			REQUEST_TIME_LIMIT_MS,
+			(signal) => getEmissionsMeta({ signal }),
+			this.#disposing.signal
+		)
 			.then(toMeta)
 			.then(
 				(meta) => {
@@ -317,7 +322,10 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 
 	#startRefreshing(): void {
 		if (this.#refreshTimer !== null) return;
-		this.#refreshTimer = setInterval(() => this.#refresh(), this.#refreshIntervalMs);
+		this.#refreshTimer = setInterval(() => {
+			// A retry still waiting keeps its own time limit.
+			if (this.#status.state !== "loading") this.#refresh();
+		}, this.#refreshIntervalMs);
 	}
 
 	#stopRefreshing(): void {
@@ -407,6 +415,7 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 
 	dispose(): void {
 		this.#disposed = true;
+		this.#disposing.abort();
 		this.pauseAutoUpdate();
 		this.#updateController?.abort();
 		if (this.#initRun) this.#abortInitRun(this.#initRun);
