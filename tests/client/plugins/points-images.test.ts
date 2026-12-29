@@ -1,6 +1,6 @@
 import { flushSync, tick } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { GeoJSONSourceSpecification } from "@maptiler/sdk";
+import type { GeoJSONSourceSpecification, SymbolLayerSpecification } from "@maptiler/sdk";
 import { InteractionRouter } from "../../../src/lib/core/interactions.svelte.js";
 import type { Providers } from "../../../src/lib/core/plugin.js";
 import { PluginHost } from "../../../src/lib/core/plugin-host.svelte.js";
@@ -194,6 +194,27 @@ describe("marker images", () => {
 		loadAll();
 		expect(shown(gl)).toEqual(["b"]);
 		expect(gl.calls.filter((c) => /^addImage.*icon:0:/.test(c))).toEqual([]);
+	});
+
+	it("a scale that goes and comes back mid-load draws a kind of marker that comes later", async () => {
+		const source = new TestSource<Props>({
+			features: points([row("a")]),
+			scale: pm25Scale as Scale
+		});
+		const gl = await setup(source);
+		loadAll();
+		source.scale = fireScale;
+		flushSync();
+		source.scale = pm25Scale;
+		flushSync();
+		loadAll();
+		source.features = points([row("a"), row("b", "square")]);
+		flushSync();
+		loadAll();
+		expect(shown(gl)).toEqual(["a", "b"]);
+		const layer = gl.layers.find(({ id }) => id === "m1:pts:points") as SymbolLayerSpecification;
+		const prefix = (layer.layout!["icon-image"] as [string, string])[1];
+		expect([...gl.images.keys()].some((id) => id.startsWith(`${prefix}square:`))).toBe(true);
 	});
 
 	it("a new kind of marker waits for its images, and the old markers stay meanwhile", async () => {

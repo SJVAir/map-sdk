@@ -442,8 +442,8 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 		/** refKey → group, from the latest data. */
 		let groupByKey = new Map<string, string>();
 		/* eslint-enable svelte/prefer-svelte-reactivity */
-		/** What the layers on the map were built for (the scale by `scaleKey`). */
-		let built: { scaleKey: string; groups: string[] } | null = null;
+		/** What the layers on the map were built for: the scale by its generation. */
+		let built: { generation: number; groups: string[] } | null = null;
 		/** Bumped per distinct scale, so a new scale's icon images never collide with the old. */
 		let scaleGeneration = -1;
 		let generationKey: string | null = null;
@@ -811,7 +811,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 				for (const layerId of fresh) interactiveLayers.add(layerId);
 				ctx.interactive(fresh, toHit);
 			}
-			built = { scaleKey: scaleKey(scale), groups };
+			built = { generation: scaleGeneration, groups };
 		}
 
 		const toHit = (props: Record<string, unknown>) => hitFromProps(pluginId, props);
@@ -898,7 +898,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 				ensureIcons(usable, categories);
 				if (cluster) {
 					for (const group of present) {
-						if (built?.scaleKey === key && built.groups.includes(group)) continue;
+						if (built?.generation === scaleGeneration && built.groups.includes(group)) continue;
 						clusterSpecs(usable, group, ctx.id(sourceLocal(group)));
 					}
 				}
@@ -928,12 +928,15 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			if (scale === null || scale === "unavailable") {
 				removeLayers();
 			} else {
-				const key = scaleKey(scale);
 				// Lowest rank first, so the group with the highest sort key draws on top.
 				const groups = [...sources.keys()].sort(
 					(a, b) => (groupRank.get(a) ?? -Infinity) - (groupRank.get(b) ?? -Infinity)
 				);
-				if (!built || built.scaleKey !== key || built.groups.join("\n") !== groups.join("\n")) {
+				if (
+					!built ||
+					built.generation !== scaleGeneration ||
+					built.groups.join("\n") !== groups.join("\n")
+				) {
 					buildLayers(scale, groups);
 				}
 			}
