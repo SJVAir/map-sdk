@@ -114,8 +114,7 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   `calendarDate` gives a zoneless day as "Sep 13, 2026", through `calendarDateOf`), and
   `spray-notices.ts` (`SPRAY_NOTICES_SCALE`, the notice and group types; the default
   `MetadataProvider` reads the `pesticide-notices` scale from a memoized `getPesticidesMeta`;
-  its requests ask a second time after 15 s and the first answer wins, until one answers or the
-  map's `destroy()`).
+  requests repeat, as above, until one answers or the map's `destroy()`).
   `messages/en.json` holds every `mapsdk_*` UI string.
 - **Stores** (`src/lib/stores/`, entry `./stores`): `createMonitorsStore()` (live monitors list and
   readings with polling, `meta`; each request has `abort.ts`'s 45 s `REQUEST_TIME_LIMIT_MS` through

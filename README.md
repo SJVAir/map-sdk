@@ -1515,7 +1515,7 @@ local sjvair.com stack at `http://localhost:8000`.
   retry.
 - **The default metadata provider asks again for a new question.** A question that joins a request
   still unanswered after 2 seconds sends another. A first load whose metadata takes longer than that may
-  therefore ask for it twice.
+  therefore ask for it more than once.
 - **A layer whose scale is `"unavailable"` asks for it again** when its source becomes ready, after 15
   seconds, and then every minute. It used to keep that answer until the map or the basemap changed.
   `monitorsOptions` does the same for its names and headings while the toolbar is shown. A host's own
