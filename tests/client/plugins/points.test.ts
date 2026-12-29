@@ -187,6 +187,20 @@ describe("pointsPlugin", () => {
 		});
 	});
 
+	it("reads as loading until something has loaded, and keeps its scale through a reload", async () => {
+		const source = new TestSource<Props>({ features: null, scale: pm25Scale });
+		source.status = { state: "loading" };
+		const { plugin } = await setup({ source });
+		expect(plugin.legend!()).toEqual({ pluginId: "pts", status: { state: "loading" } });
+		source.features = points(ROWS);
+		source.status = { state: "ready" };
+		expect(plugin.legend!()).toMatchObject({ scale: pm25Scale });
+		// The monitors store's pollutant change: loading, with its features emptied.
+		source.features = points([]);
+		source.status = { state: "loading" };
+		expect(plugin.legend!()).toMatchObject({ scale: pm25Scale });
+	});
+
 	it("adds no layers and reports the status while the scale is unavailable", async () => {
 		const source = new TestSource<Props>({ features: points(ROWS), scale: PM25_REF });
 		const scale = Promise.withResolvers<"unavailable">();

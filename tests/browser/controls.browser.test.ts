@@ -10,6 +10,7 @@ import MapControls from "../../src/lib/ui/MapControls.svelte";
 import DataCreditsHost from "../fixtures/DataCreditsHost.svelte";
 import SelectionBarHost from "../fixtures/SelectionBarHost.svelte";
 import SelectionBar from "../../src/lib/ui/SelectionBar.svelte";
+import type { DataStatus } from "../../src/lib/data/types.js";
 import ViewSummary from "../../src/lib/ui/ViewSummary.svelte";
 import { SUMMARY_DEBOUNCE_MS } from "../../src/lib/ui/view-summary.js";
 import { pm25Scale } from "../fixtures/scales.js";
@@ -221,6 +222,25 @@ describe("ViewSummary", () => {
 		map.updateView(camera, bounds);
 		await settle();
 		expect(lines(region)).toEqual(["monitors: 1 Good"]);
+	});
+
+	it("says nothing of an empty layer that is loading or failed, only of one that loaded", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const map = newMap();
+		for (const state of ["loading", "unavailable"] as const) {
+			map.addPlugin(
+				plugin([], {
+					id: state,
+					label: state,
+					legend: () => ({ pluginId: state, status: { state, reason: "x" } as DataStatus })
+				})
+			);
+		}
+		map.addPlugin(plugin([]));
+		render(ViewSummary, { map });
+		map.updateView(camera, bounds);
+		await settle();
+		expect(lines(document.querySelector(".mapsdk-summary")!)).toEqual(["0 monitors"]);
 	});
 
 	it("still summarizes a summarizeEmpty: false plugin with something in view", async () => {

@@ -9,7 +9,13 @@ import {
 import type { MethanePlumeProperties } from "../data/methane.js";
 import { encodeRef } from "../data/refs.js";
 import type { DataSource, DataStatus } from "../data/types.js";
-import { DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
+import {
+	DISPOSED,
+	REQUEST_TIME_LIMIT_MS,
+	untilAborted,
+	withTimeLimit,
+	type SignalOptions
+} from "./abort.js";
 
 // Follows the spray notices store (spray-notices-store.svelte.ts): the same init, refresh, pause,
 // cancelling and meta rules, without its clock.
@@ -29,7 +35,7 @@ export interface MethanePlumesStore {
 	 * Loads the plumes and the meta, then refreshes every `refreshIntervalMs`. Safe to call from
 	 * several places: overlapping calls share one run. It resolves after the first load whether
 	 * that succeeded or not: a failed load leaves `status`
-	 * `{ state: "unavailable", reason: "methane-plumes" }` and the next refresh tries again. A
+	 * `{ state: "unavailable", reason: "methane-plumes" }` with a `retry()`, and the next refresh tries again. A
 	 * call's aborted `signal` rejects that call with the signal's reason; the run is cancelled only
 	 * when every call waiting on it passed a signal and all of those aborted. A no-op once
 	 * initialized or disposed.
@@ -70,7 +76,6 @@ const MAX_TIMER_DELAY_MS = 2_147_483_647;
 /** How long after a failed meta request it is asked for once more. */
 const META_RETRY_MS = 60_000;
 /** The status while the server can't give the plumes (no `message`: the preset adds it). */
-const UNAVAILABLE: DataStatus = { state: "unavailable", reason: "methane-plumes" };
 
 /** One shared init run and the calls waiting on it. */
 interface InitRun {
@@ -240,7 +245,7 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 			this.#show(result.plumes);
 		} else {
 			this.#features = null;
-			this.#status = UNAVAILABLE;
+			this.#status = this.#unavailable();
 			console.error(result.error);
 		}
 		if (!this.#paused) this.#startRefreshing();
@@ -261,7 +266,11 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 	async #load(signal: AbortSignal): Promise<Collection> {
 		this.#lastFetch = this.#now();
 		this.#loadMeta();
-		const collection = await getRecentMethaneSources({}, { signal });
+		const collection = await withTimeLimit(
+			REQUEST_TIME_LIMIT_MS,
+			(limited) => getRecentMethaneSources({}, { signal: limited }),
+			signal
+		);
 		return toCollection(collection);
 	}
 
@@ -353,6 +362,19 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 		this.#startRefreshing();
 	}
 
+	/** The status of a store with nothing loaded; its retry is the legend's Try again. */
+	#unavailable(): DataStatus {
+		return {
+			state: "unavailable",
+			reason: "methane-plumes",
+			retry: () => {
+				if (this.#disposed || this.#features !== null) return;
+				this.#status = { state: "loading" };
+				this.#refresh();
+			}
+		};
+	}
+
 	/** An update nobody awaits: a scheduled refresh, resuming, or becoming visible. */
 	#refresh(): void {
 		this.#update().catch(console.error);
@@ -376,7 +398,7 @@ class LiveMethanePlumesStore implements MethanePlumesStore {
 			if (controller.signal.aborted) return;
 			// A failed refresh keeps the plumes shown; with none loaded yet, the source stays
 			// unavailable. The next refresh tries again.
-			if (this.#features === null) this.#status = UNAVAILABLE;
+			if (this.#features === null) this.#status = this.#unavailable();
 			throw error;
 		} finally {
 			if (this.#updateController === controller) this.#updateController = null;

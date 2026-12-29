@@ -33,14 +33,12 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   retry). Why: sharing it would rework two shipped stores in a release that is about neither.
   **Revisit when** a fourth refreshing store is added, or one of those rules changes.
 
-- **The other stores wait without a time limit.** _Deferred 2026-12-27 (1.6.1, the user)._ HMS smoke
-  and fire, collocation sites, weather stations, spray notices and methane plumes keep waiting for a
-  request that gets no answer, so that layer reads "Loading" until the page reloads. Only the
-  monitors store and the default metadata provider have a limit (`stores/abort.ts`'s
-  `withTimeLimit`). Why: a stuck layer leaves the map usable. `load-once` (smoke, fire, collocation)
-  would need one line; the other three would also need their refresh rules changed, which is the
-  trigger of the entry above. **Revisit when** a layer is reported stuck on "Loading", or that
-  refresh code is next changed.
+- **The weather stations store waits without a time limit.** _Deferred 2026-12-27 (1.6.1, the user);
+  narrowed 2026-12-28 (1.7.0), when the other stores got one._ A weather request that gets no answer
+  leaves the layer reading "Loading": for good on the first load, since polling starts after it, else
+  until the next poll replaces the request. Why: a stuck layer leaves the map
+  usable, and its polling and reading changes have their own rules for what a failure blanks.
+  **Revisit when** the layer is reported stuck on "Loading", or that refresh code is next changed.
 
 - **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
   asked for. **Revisit** on request.

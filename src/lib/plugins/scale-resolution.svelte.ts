@@ -93,6 +93,9 @@ export function createScaleResolver<P extends MapFeatureProperties>(
 		if (status.state === "error" || status.state === "unavailable") {
 			return { pluginId, status };
 		}
+		// Nothing has loaded yet: a full scale would read as a layer with nothing on it. A reload that
+		// empties the features instead (a new pollutant) keeps the scale.
+		if (status.state === "loading" && source.features === null) return { pluginId, status };
 		const scale = current();
 		if (scale === null) return { pluginId, status: { state: "loading" } };
 		if (scale === "unavailable") {

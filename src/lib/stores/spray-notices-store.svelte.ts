@@ -13,7 +13,13 @@ import {
 	type SprayNoticesMeta
 } from "../data/spray-notices.js";
 import type { DataSource, DataStatus } from "../data/types.js";
-import { DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
+import {
+	DISPOSED,
+	REQUEST_TIME_LIMIT_MS,
+	untilAborted,
+	withTimeLimit,
+	type SignalOptions
+} from "./abort.js";
 
 // Follows the weather stations store (weather-stations-store.svelte.ts): the same init, refresh,
 // pause and cancelling rules. On top of those, the notices' states follow the clock (see
@@ -34,7 +40,7 @@ export interface SprayNoticesStore {
 	 * Loads the notices and the meta, then refreshes every `refreshIntervalMs`. Safe to call from
 	 * several places: overlapping calls share one run. It resolves after the first load whether
 	 * that succeeded or not: a failed load leaves `status`
-	 * `{ state: "unavailable", reason: "spray-notices" }` and the next refresh tries again. A
+	 * `{ state: "unavailable", reason: "spray-notices" }` with a `retry()`, and the next refresh tries again. A
 	 * call's aborted `signal` rejects that call with the signal's reason; the run is cancelled only
 	 * when every call waiting on it passed a signal and all of those aborted. A no-op once
 	 * initialized or disposed.
@@ -76,7 +82,6 @@ const MAX_TIMER_DELAY_MS = 2_147_483_647;
 /** How long after a failed meta request it is asked for once more. */
 const META_RETRY_MS = 60_000;
 /** The status while the server can't give the notices (no `message`: the preset adds it). */
-const UNAVAILABLE: DataStatus = { state: "unavailable", reason: "spray-notices" };
 /** The scale level every group takes. */
 const NOTICE_VALUE = "notice";
 
@@ -308,7 +313,7 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 			this.#show(result.notices);
 		} else {
 			this.#features = null;
-			this.#status = UNAVAILABLE;
+			this.#status = this.#unavailable();
 			console.error(result.error);
 		}
 		if (!this.#paused) this.#startRefreshing();
@@ -364,7 +369,11 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 	async #load(signal: AbortSignal): Promise<TimedNotice[]> {
 		this.#lastFetch = this.#now();
 		this.#loadMeta();
-		const collection = await getActivePesticideNotices({ signal });
+		const collection = await withTimeLimit(
+			REQUEST_TIME_LIMIT_MS,
+			(limited) => getActivePesticideNotices({ signal: limited }),
+			signal
+		);
 		return timedNotices(collection.features);
 	}
 
@@ -460,6 +469,19 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 		this.#recompute();
 	}
 
+	/** The status of a store with nothing loaded; its retry is the legend's Try again. */
+	#unavailable(): DataStatus {
+		return {
+			state: "unavailable",
+			reason: "spray-notices",
+			retry: () => {
+				if (this.#disposed || this.#features !== null) return;
+				this.#status = { state: "loading" };
+				this.#refresh();
+			}
+		};
+	}
+
 	/** An update nobody awaits: a scheduled refresh, resuming, or becoming visible. */
 	#refresh(): void {
 		this.#update().catch(console.error);
@@ -485,7 +507,7 @@ class LiveSprayNoticesStore implements SprayNoticesStore {
 			// source stays unavailable. The next refresh tries again.
 			if (this.#notices === null) {
 				this.#features = null;
-				this.#status = UNAVAILABLE;
+				this.#status = this.#unavailable();
 			}
 			throw error;
 		} finally {

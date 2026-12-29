@@ -120,7 +120,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   readings with polling, `meta`; each request has `abort.ts`'s 45 s `REQUEST_TIME_LIMIT_MS` through
   `withTimeLimit`, then `error`; a poll leaves an update alone while the markers are blank),
   `createHmsSmokeStore`, `createHmsFireStore`, and
-  `createCollocationSitesStore`, the last three on the shared `load-once` core, and
+  `createCollocationSitesStore`, the last three on the shared `load-once` core (45 s time limit; the
+  spray and methane stores have it too, and a `retry()` on their `unavailable`), and
   `createWeatherStationsStore` (`weather-stations-store.svelte.ts`: one reading at a time with
   `setReading`, which blanks the markers and refetches; stations from `getMonitors` with
   `dataset: "weather"`, the monitor types from the dataset catalog, values from the bulk daily open

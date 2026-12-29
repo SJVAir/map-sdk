@@ -51,6 +51,28 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 afterEach(() => vi.resetAllMocks());
 
+describe("a request with no answer", () => {
+	afterEach(() => void vi.useRealTimers());
+
+	it("ends in an error after 45 seconds, and its retry loads", async () => {
+		vi.useFakeTimers();
+		sdk.getHMSSmoke.mockReturnValueOnce(new Promise(() => {})).mockResolvedValue([]);
+		const store = createHmsSmokeStore();
+		const failed = expect(store.init()).rejects.toMatchObject({ name: "TimeoutError" });
+		await vi.advanceTimersByTimeAsync(44_999);
+		expect(store.status).toEqual({ state: "loading" });
+		await vi.advanceTimersByTimeAsync(1);
+		await failed;
+		expect(sdk.getHMSSmoke.mock.calls[0][1].signal.aborted).toBe(true);
+		if (store.status.state !== "error") throw new Error(store.status.state);
+		store.status.retry();
+		expect(store.status).toEqual({ state: "loading" });
+		await vi.advanceTimersByTimeAsync(0);
+		expect(store.status).toEqual({ state: "ready" });
+		expect(vi.getTimerCount()).toBe(0);
+	});
+});
+
 describe("smoke store", () => {
 	it("loads today's plumes once", async () => {
 		sdk.getHMSSmoke.mockResolvedValue([plume("a", "heavy"), plume("b", "light")]);

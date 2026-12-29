@@ -38,7 +38,9 @@
 				const data = plugin.legend?.();
 				const scale = data && "scale" in data ? data.scale : null;
 				const shown = inView(plugin.features(), bounds);
-				if (shown.length > 0 || plugin.summarizeEmpty !== false) {
+				// A layer that is loading or couldn't be loaded isn't empty: nothing is known of it.
+				const unknown = data != null && "status" in data && data.status.state !== "ready";
+				if (shown.length > 0 || (plugin.summarizeEmpty !== false && !unknown)) {
 					out.push({
 						key: `view:${plugin.id}`,
 						text: summaryText(layer, shown, scale, map.messages)

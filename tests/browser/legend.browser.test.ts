@@ -385,6 +385,27 @@ describe("Legend", () => {
 		expect(document.querySelector(".mapsdk-legend")!.hasAttribute("hidden")).toBe(false);
 	});
 
+	it("an unavailable layer with a retry has a Try again button", async () => {
+		applyTheme("light");
+		const retry = vi.fn();
+		render(Legend, {
+			map: fakeMap([
+				{
+					id: "methane",
+					label: "Methane Plumes",
+					legend: () => ({
+						pluginId: "methane",
+						status: { state: "unavailable", reason: "x", message: "Couldn't load.", retry }
+					})
+				}
+			])
+		});
+		const row = page.getByRole("status");
+		await expect.element(row.getByText("Couldn't load.")).toBeVisible();
+		await row.getByRole("button", { name: "Try again" }).click();
+		expect(retry).toHaveBeenCalledTimes(1);
+	});
+
 	it("an unavailable layer shows its name, the source's message, and the plugin's note", async () => {
 		// The user, 2026-11-17 (beta.20): DEFERRED "the legend status row ignores the unavailable
 		// reason". The source gives the words; the reason stays a code.

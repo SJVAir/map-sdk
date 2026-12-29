@@ -694,7 +694,7 @@ provider. The plugin id is `spray-notices` by default.
   a minute later, on the next refresh and on a return to the tab). Each notice's state follows the
   clock with no request: "upcoming" before its scheduled time, "open" until its window ends, then
   it drops off; one timer waits for the next change. A failed load (including the server's
-  2,000-notice cap) is `{ state: "unavailable", reason: "spray-notices" }` and the next refresh
+  2,000-notice cap) is `{ state: "unavailable", reason: "spray-notices", retry }` and the next refresh
   tries again; a failed refresh keeps the notices it had. No notices is `ready` with an empty
   collection.
 - **`sprayNoticesOptions(map, { key?, icons? })`** gives the toolbar row, a "Pesticide Sprays"
@@ -763,7 +763,7 @@ Carbon Mapper's credit goes in the map's credits by itself, linked, while the pl
   `resumeAutoUpdate()` and `dispose()` work as the spray notices store's do, it refetches every 6
   hours, and `meta` is the server's `methane` metadata or null; the plumes never wait for it. A
   failed first load (a server without the data answers 404) is
-  `{ state: "unavailable", reason: "methane-plumes" }` and the next refresh tries again; a failed
+  `{ state: "unavailable", reason: "methane-plumes", retry }` and the next refresh tries again; a failed
   refresh keeps the plumes shown.
 - **`MethanePlumeCard`** is the card, for a host's own popup: props `source` (`featureclick`'s
   `properties`), `meta`, `messages`, `format` and `link`. With `link`, it adds "See this area in the
@@ -1077,7 +1077,7 @@ source loads, fails, or is unavailable, the legend says so (a failure offers "Tr
 calls `status.retry()`). An unavailable status's `reason` is a code for your own logic; give it an
 already-translated `message` (`{ state: "unavailable", reason: "filter-gone", message }`) and the
 legend shows it under the layer's name in place of the generic "Isn't available right now", with
-the plugin's `legendNote` below. Values are shown with the metadata's display precision, except in the
+the plugin's `legendNote` below. With a `retry()` it offers "Try again" too. Values are shown with the metadata's display precision, except in the
 monitor, cluster, and collocation tooltips, which match monitor-map: the reading and a cluster's
 average are whole numbers, and a cluster's max and min are as reported. Fire values are cut off
 rather than rounded (see `truncateValues`). On a category scale, a value that is its level's code
@@ -1532,6 +1532,14 @@ local sjvair.com stack at `http://localhost:8000`.
   reports it through `map.basemap.onFallback`.
 - **A basemap request has 45 seconds.** With no answer by then, a later switch goes back to the
   basemap that was showing, as it does when the request fails.
+- **Smoke, fire and the other layers read "Loading" until their data arrives.** The legend showed the
+  full scale and the spoken summary said "0 Fires", as if there were none. A layer that is loading or
+  failed is no longer counted.
+- **Smoke, fire, collocation sites, spray notices and methane plumes have a time limit too:** 45 seconds
+  without an answer counts as a failed load, where they used to wait for good.
+- **Spray notices and methane plumes have a Try again** in the legend after a failed load. Before, the
+  next attempt could be 6 hours away. A `DataStatus` of `unavailable` takes an optional `retry()`,
+  which shows the button for a host's own source too.
 - No new message keys. Nothing removed.
 
 ### 1.6.1

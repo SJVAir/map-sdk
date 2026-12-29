@@ -1,5 +1,11 @@
 import type { DataStatus } from "../data/types.js";
-import { DISPOSED, untilAborted, type SignalOptions } from "./abort.js";
+import {
+	DISPOSED,
+	REQUEST_TIME_LIMIT_MS,
+	untilAborted,
+	withTimeLimit,
+	type SignalOptions
+} from "./abort.js";
 
 // The init/status/retry/abort rules of `createMonitorsStore`, for data that loads once and never
 // polls (HMS smoke and fire, collocation). Generic over the loaded value.
@@ -14,7 +20,10 @@ export interface LoadOnceInitOptions extends SignalOptions {
 }
 
 export interface LoadOnce<T> {
-	/** `loading` until the first load succeeds; `error` (with `retry`) after a failed run. */
+	/**
+	 * `loading` until the first load succeeds; `error` (with `retry`) after a failed run,
+	 * or one with no answer in 45 seconds.
+	 */
 	readonly status: DataStatus;
 	/** The loaded value, or null before the first successful load. */
 	readonly value: T | null;
@@ -111,7 +120,7 @@ class LoadOnceCore<T> implements LoadOnce<T> {
 	}
 
 	async #fetch(signal: AbortSignal): Promise<void> {
-		const value = await this.#load(signal);
+		const value = await withTimeLimit(REQUEST_TIME_LIMIT_MS, (s) => this.#load(s), signal);
 		// Cancelled while a request that ignores the signal was settling: leave state to the next
 		// run.
 		if (signal.aborted) throw signal.reason;

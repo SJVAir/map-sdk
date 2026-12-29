@@ -288,7 +288,8 @@ describe("time", () => {
 		await store.init();
 
 		// Capped, not overflowing into an immediate timer.
-		expect(timeouts.mock.calls.map((call) => call[1])).toEqual([MAX_DELAY]);
+		// (Before it, the request's own time limit.)
+		expect(timeouts.mock.calls.map((call) => call[1])).toEqual([45_000, MAX_DELAY]);
 
 		await vi.advanceTimersByTimeAsync(40 * DAY - 1);
 		expect(groups(store)![0].notices[0].state).toBe("upcoming");
@@ -384,7 +385,11 @@ describe("refreshing", () => {
 		await store.init();
 
 		expect(store.initialized).toBe(true);
-		expect(store.status).toEqual({ state: "unavailable", reason: "spray-notices" });
+		expect(store.status).toEqual({
+			state: "unavailable",
+			reason: "spray-notices",
+			retry: expect.any(Function)
+		});
 		expect(features(store)).toBeNull();
 		expect(errors).toHaveBeenCalledTimes(1);
 
@@ -392,6 +397,59 @@ describe("refreshing", () => {
 		await flush();
 		expect(store.status).toEqual({ state: "ready" });
 		expect(groups(store)).toHaveLength(1);
+	});
+
+	it("an unavailable store's retry loads it, and can be used again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const down = new Error("down");
+		sdk.getActivePesticideNotices.mockRejectedValueOnce(down).mockRejectedValueOnce(down);
+		await store.init();
+		const retry = () => {
+			const { status } = store;
+			if (status.state !== "unavailable") throw new Error(status.state);
+			status.retry!();
+		};
+		const first = store.status;
+		retry();
+		expect(store.status).toEqual({ state: "loading" });
+		await flush();
+		expect(store.status.state).toBe("unavailable");
+		retry();
+		await flush();
+		expect(store.status).toEqual({ state: "ready" });
+		// An old status's retry does nothing once loaded.
+		if (first.state === "unavailable") first.retry!();
+		expect(store.status).toEqual({ state: "ready" });
+		expect(sdk.getActivePesticideNotices).toHaveBeenCalledTimes(3);
+	});
+
+	it("a retry does nothing after dispose", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getActivePesticideNotices.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		const { status } = store;
+		store.dispose();
+		if (status.state === "unavailable") status.retry!();
+		expect(store.status).toBe(status);
+		expect(sdk.getActivePesticideNotices).toHaveBeenCalledTimes(1);
+	});
+
+	it("a request with no answer in 45 seconds counts as failed, on the first load and a retry", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getActivePesticideNotices.mockReturnValue(new Promise(() => {}));
+		const loaded = store.init();
+		await vi.advanceTimersByTimeAsync(44_999);
+		expect(store.status).toEqual({ state: "loading" });
+		await vi.advanceTimersByTimeAsync(1);
+		await loaded;
+		for (let i = 0; i < 2; i++) {
+			const { status } = store;
+			if (status.state !== "unavailable") throw new Error(status.state);
+			status.retry!();
+			expect(store.status).toEqual({ state: "loading" });
+			await vi.advanceTimersByTimeAsync(45_000);
+			expect(store.status.state).toBe("unavailable");
+		}
 	});
 
 	it("a 400 response counts as failed", async () => {
@@ -402,7 +460,11 @@ describe("refreshing", () => {
 		sdk.getActivePesticideNotices.mockRejectedValueOnce(tooMany);
 		await store.init();
 
-		expect(store.status).toEqual({ state: "unavailable", reason: "spray-notices" });
+		expect(store.status).toEqual({
+			state: "unavailable",
+			reason: "spray-notices",
+			retry: expect.any(Function)
+		});
 	});
 
 	it("a failed refresh keeps the notices", async () => {
@@ -651,7 +713,11 @@ describe("meta", () => {
 		sdk.getActivePesticideNotices.mockRejectedValueOnce(new Error("down"));
 		await store.init();
 
-		expect(store.status).toEqual({ state: "unavailable", reason: "spray-notices" });
+		expect(store.status).toEqual({
+			state: "unavailable",
+			reason: "spray-notices",
+			retry: expect.any(Function)
+		});
 	});
 });
 
