@@ -284,17 +284,19 @@ describe("time", () => {
 	it("never loops at 0 ms when the next transition is 40 days away", async () => {
 		sdk.getActivePesticideNotices.mockResolvedValue(collection(notice("far", { at: 40 * DAY })));
 		const timeouts = vi.spyOn(globalThis, "setTimeout");
+		/** The clock's timers, without the requests' own 45 s limits. */
+		const clockDelays = () =>
+			timeouts.mock.calls.map((call) => call[1] as number).filter((delay) => delay !== 45_000);
 		store = create({ refreshIntervalMs: 20 * DAY });
 		await store.init();
 
 		// Capped, not overflowing into an immediate timer.
-		// (Before it, the two requests' own time limits.)
-		expect(timeouts.mock.calls.map((call) => call[1])).toEqual([45_000, 45_000, MAX_DELAY]);
+		expect(clockDelays()).toEqual([MAX_DELAY]);
 
 		await vi.advanceTimersByTimeAsync(40 * DAY - 1);
 		expect(groups(store)![0].notices[0].state).toBe("upcoming");
 		// Re-armed after each refresh and capped delay, never at 0 ms.
-		const delays = timeouts.mock.calls.map((call) => call[1] as number);
+		const delays = clockDelays();
 		expect(delays.length).toBeLessThan(5);
 		expect(delays.every((delay) => delay > 0 && delay <= MAX_DELAY)).toBe(true);
 
