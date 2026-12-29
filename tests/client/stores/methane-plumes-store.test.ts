@@ -229,7 +229,11 @@ describe("refreshing", () => {
 		await store.init();
 
 		expect(store.initialized).toBe(true);
-		expect(store.status).toEqual({ state: "unavailable", reason: "methane-plumes" });
+		expect(store.status).toEqual({
+			state: "unavailable",
+			reason: "methane-plumes",
+			retry: expect.any(Function)
+		});
 		expect(features(store)).toBeNull();
 		expect(errors).toHaveBeenCalledTimes(1);
 
@@ -237,6 +241,81 @@ describe("refreshing", () => {
 		await flush();
 		expect(store.status).toEqual({ state: "ready" });
 		expect(groups(store)).toHaveLength(1);
+	});
+
+	it("an unavailable store's retry loads it, and can be used again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		const down = new Error("down");
+		sdk.getRecentMethaneSources.mockRejectedValueOnce(down).mockRejectedValueOnce(down);
+		await store.init();
+		const retry = () => {
+			const { status } = store;
+			if (status.state !== "unavailable") throw new Error(status.state);
+			status.retry!();
+		};
+		const first = store.status;
+		retry();
+		expect(store.status).toEqual({ state: "loading" });
+		await flush();
+		expect(store.status.state).toBe("unavailable");
+		retry();
+		await flush();
+		expect(store.status).toEqual({ state: "ready" });
+		// An old status's retry does nothing once loaded.
+		if (first.state === "unavailable") first.retry!();
+		expect(store.status).toEqual({ state: "ready" });
+		expect(sdk.getRecentMethaneSources).toHaveBeenCalledTimes(3);
+	});
+
+	it("a retry does nothing after dispose", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getRecentMethaneSources.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		const { status } = store;
+		store.dispose();
+		if (status.state === "unavailable") status.retry!();
+		expect(store.status).toBe(status);
+		expect(sdk.getRecentMethaneSources).toHaveBeenCalledTimes(1);
+	});
+
+	it("a short refresh interval doesn't keep a hung retry loading", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		store = create({ refreshIntervalMs: 30_000 });
+		sdk.getRecentMethaneSources.mockRejectedValueOnce(new Error("down"));
+		await store.init();
+		sdk.getRecentMethaneSources.mockReturnValue(new Promise(() => {}));
+		if (store.status.state === "unavailable") store.status.retry!();
+		await vi.advanceTimersByTimeAsync(45_000);
+		expect(store.status.state).toBe("unavailable");
+	});
+
+	it("a meta request with no answer counts as failed, and is asked for again", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getEmissionsMeta.mockReturnValueOnce(new Promise(() => {}));
+		await store.init();
+		await vi.advanceTimersByTimeAsync(45_000);
+		expect(store.meta).toBeNull();
+		await vi.advanceTimersByTimeAsync(60_000);
+		expect(store.meta).not.toBeNull();
+		expect(sdk.getEmissionsMeta).toHaveBeenCalledTimes(2);
+	});
+
+	it("a request with no answer in 45 seconds counts as failed, on the first load and a retry", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		sdk.getRecentMethaneSources.mockReturnValue(new Promise(() => {}));
+		const loaded = store.init();
+		await vi.advanceTimersByTimeAsync(44_999);
+		expect(store.status).toEqual({ state: "loading" });
+		await vi.advanceTimersByTimeAsync(1);
+		await loaded;
+		for (let i = 0; i < 2; i++) {
+			const { status } = store;
+			if (status.state !== "unavailable") throw new Error(status.state);
+			status.retry!();
+			expect(store.status).toEqual({ state: "loading" });
+			await vi.advanceTimersByTimeAsync(45_000);
+			expect(store.status.state).toBe("unavailable");
+		}
 	});
 
 	it("a 404 (the server has no methane data) counts as failed", async () => {
@@ -247,7 +326,11 @@ describe("refreshing", () => {
 		sdk.getRecentMethaneSources.mockRejectedValueOnce(missing);
 		await store.init();
 
-		expect(store.status).toEqual({ state: "unavailable", reason: "methane-plumes" });
+		expect(store.status).toEqual({
+			state: "unavailable",
+			reason: "methane-plumes",
+			retry: expect.any(Function)
+		});
 	});
 
 	it("a failed refresh keeps the plumes", async () => {
@@ -474,7 +557,11 @@ describe("meta", () => {
 		sdk.getRecentMethaneSources.mockRejectedValueOnce(new Error("down"));
 		await store.init();
 
-		expect(store.status).toEqual({ state: "unavailable", reason: "methane-plumes" });
+		expect(store.status).toEqual({
+			state: "unavailable",
+			reason: "methane-plumes",
+			retry: expect.any(Function)
+		});
 	});
 });
 
@@ -529,7 +616,8 @@ describe("rules that keep requests apart", () => {
 		sdk.getRecentMethaneSources.mockReturnValueOnce(slow.promise);
 		await vi.advanceTimersByTimeAsync(SIX_HOURS);
 		sdk.getRecentMethaneSources.mockResolvedValue(collection(source("b")));
-		await vi.advanceTimersByTimeAsync(SIX_HOURS);
+		store.pauseAutoUpdate();
+		store.resumeAutoUpdate();
 		await flush();
 
 		expect(sdk.getRecentMethaneSources.mock.calls[1][1].signal.aborted).toBe(true);

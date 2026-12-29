@@ -660,6 +660,10 @@ export function shapesPlugin<P extends MapFeatureProperties>(options: ShapesOpti
 		get shown() {
 			return range.shown;
 		},
+		get scaled() {
+			const scale = currentScale();
+			return scale !== null && scale !== "unavailable";
+		},
 		get live() {
 			return setUp;
 		},

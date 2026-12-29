@@ -101,6 +101,12 @@
 	});
 </script>
 
+{#snippet tryAgain(retry: () => void)}
+	<button type="button" class="mapsdk-retry mapsdk-focus mapsdk-motion text-sm" onclick={retry}>
+		{map.messages("mapsdk_error_retry")}
+	</button>
+{/snippet}
+
 <section
 	bind:this={root}
 	class={["mapsdk-legend", !framed && "mapsdk-legend-frameless"]}
@@ -168,19 +174,16 @@
 					<h3 class="text-sm">{entry.layer}</h3>
 					<!-- Under the layer's heading, so the generic line doesn't repeat the name. -->
 					<p>{status.message ?? map.messages("mapsdk_unavailable_line")}</p>
+					{#if status.retry}
+						{@render tryAgain(() => status.retry?.())}
+					{/if}
 					{#if entry.note}
 						<div class="mapsdk-legend-note text-xs">{@render entry.note()}</div>
 					{/if}
 				{:else}
 					<p>{map.messages("mapsdk_unavailable", { layer: entry.layer })}</p>
 					{#if status.state === "error"}
-						<button
-							type="button"
-							class="mapsdk-retry mapsdk-focus mapsdk-motion text-sm"
-							onclick={() => status.retry()}
-						>
-							{map.messages("mapsdk_error_retry")}
-						</button>
+						{@render tryAgain(() => status.retry?.())}
 					{/if}
 				{/if}
 			</div>

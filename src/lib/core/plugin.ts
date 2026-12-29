@@ -114,6 +114,8 @@ export type LegendData =
 			title: string;
 			units: string;
 			scale: Scale;
+			/** The source is loading, a new pollutant say: nothing drawn doesn't mean there is none. */
+			loading?: true;
 			/**
 			 * `"gradient"` or `"blocks"` (labeled swatches with the levels' own labels). Absent: a
 			 * gradient for range scales and blocks for category scales.

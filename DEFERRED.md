@@ -30,17 +30,31 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
 - **Three stores repeat the same refresh code.** _Deferred 2026-12-24 (methane plumes)._ The weather
   stations, spray notices and methane plumes stores each hold their own copy of the shared init run,
   the refresh timer, pausing, and the refetch on returning to the tab (the last two, also the meta
-  retry). Why: sharing it would rework two shipped stores in a release that is about neither.
-  **Revisit when** a fourth refreshing store is added, or one of those rules changes.
+  retry). Why: sharing it would rework two shipped stores in a release that is about neither. 1.7.0
+  (2026-12-28) gave the spray and methane copies the same retry and time limit. **Revisit when** a
+  fourth refreshing store is added, or one of those rules changes.
 
-- **The other stores wait without a time limit.** _Deferred 2026-12-27 (1.6.1, the user)._ HMS smoke
-  and fire, collocation sites, weather stations, spray notices and methane plumes keep waiting for a
-  request that gets no answer, so that layer reads "Loading" until the page reloads. Only the
-  monitors store and the default metadata provider have a limit (`stores/abort.ts`'s
-  `withTimeLimit`). Why: a stuck layer leaves the map usable. `load-once` (smoke, fire, collocation)
-  would need one line; the other three would also need their refresh rules changed, which is the
-  trigger of the entry above. **Revisit when** a layer is reported stuck on "Loading", or that
-  refresh code is next changed.
+- **The spoken summary counts an empty layer with no scale while it loads.** _Deferred 2026-12-28
+  (the user; found in 1.7.0's review)._ `ViewSummary` learns that a layer is loading or failed from its legend, and a layer
+  with no scale has none, so it can say "0 Monitors" during a reload (on the first load too for shapes
+  with no level colors). Why: every layer map-sdk's own stores feed has a scale or a status line, and
+  monitor-map's layers without one load only once. **Revisit when** a host has a layer with no scale
+  that reloads, or `MapPlugin` gains a status of its own.
+
+- **Two tile reloads can still overlap and leave markers ignoring the pointer.** _Deferred 2026-12-29
+  (the user; found in 1.7.0's review, by reading)._ MapLibre 5.24 loses a tile's raw data when two
+  reloads come while it is parsed (`docs/working-notes.md`). `pointsPlugin` puts images on the map before
+  their markers, which leaves two ways: several images arriving one by one after the 5 s limit, or the
+  selection changing twice within one parse on an `enlarge` layer. The next data load clears it. Why:
+  neither has been seen, and the fault is MapLibre's. **Revisit when** "Out of bounds. Index requested"
+  shows up again, or `@maptiler/sdk` moves to a newer MapLibre.
+
+- **The weather stations store waits without a time limit.** _Deferred 2026-12-27 (1.6.1, the user);
+  narrowed 2026-12-28 (1.7.0), when the other stores got one._ A weather request that gets no answer
+  leaves the layer reading "Loading": for good on the first load, since polling starts after it, else
+  until the next poll replaces the request. Why: a stuck layer leaves the map
+  usable, and its polling and reading changes have their own rules for what a failure blanks.
+  **Revisit when** the layer is reported stuck on "Loading", or that refresh code is next changed.
 
 - **Other CIMIS readings** (soil temperature, radiation, ETo). _Deferred 2026-12-14._ Why: not
   asked for. **Revisit** on request.
@@ -48,10 +62,14 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
 - **Weather metadata is fetched twice per load.** _Deferred 2026-12-14 (weather stations final
   review)._ The weather stations store and the default metadata provider each fetch
   `monitors/weather/meta/` and `meta/datasets/` on their own, so a load makes two requests to
-  each. If only the provider's fetch fails, its scale resolver caches `"unavailable"` for that
-  `ScaleRef` until the page reloads, while the store's stations draw. Why: rare, since both hit
-  the same endpoint at the same moment. **Revisit if** users report a legend stuck on
-  "unavailable", or when a shared metadata cache lands.
+  each. (Since 1.7.0 a scale that couldn't be fetched is asked for again, so a legend no longer
+  stays "unavailable".) Why: rare, since both hit the same endpoint at the same moment. **Revisit**
+  when a shared metadata cache lands.
+
+- **The weather reading names aren't asked for again after a failure.** _Deferred 2026-12-28
+  (1.7.0, the user)._ `weatherStationsOptions` asks for each reading's label once per map; when the metadata
+  fails, the choices keep map-sdk's own names for the readings. Why: those names are already right.
+  **Revisit if** the server's labels come to differ from them.
 
 - **A `label.font` option for `pointsPlugin`.** _Deferred 2026-12-14 (weather stations final
   review)._ Marker labels use the MapTiler basemaps' `["Roboto Bold", "Noto Sans Bold"]`, so a host

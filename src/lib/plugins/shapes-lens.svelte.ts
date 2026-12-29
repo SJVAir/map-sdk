@@ -109,10 +109,13 @@ export function shapesLens<C extends MapFeatureProperties>(
 	});
 
 	const showing = $derived(state.center !== null);
-	/** The children's scale has resolved, so their layers are built. */
+	/** The children's scale has resolved, so their layers are built, and their source hasn't failed. */
 	const innerReady = (): boolean => {
 		const data = inner.legend?.();
-		return !!data && "scale" in data;
+		if (!data) return false;
+		if ("scale" in data) return true;
+		// Loading for the first time: the legend holds the scale back.
+		return "status" in data && data.status.state === "loading" && lensParentOf(inner)!.scaled;
 	};
 
 	const blockKeys = $derived.by(() => {

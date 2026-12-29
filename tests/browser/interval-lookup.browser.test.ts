@@ -148,6 +148,8 @@ describe("the tooltips' interval lookup", () => {
 		map.attach(gl);
 		await tick();
 		const layer = `${map.uid}:monitors:cluster-icon:purpleair`;
+		// The markers go on the map once their images have loaded.
+		await expect.poll(() => gl.layers.map((l) => l.id)).toContain(layer);
 		gl.setRenderedFeatures([
 			{
 				layer: { id: layer },

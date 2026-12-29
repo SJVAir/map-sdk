@@ -118,49 +118,104 @@ function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> 
 
 /** How long a metadata request goes unanswered before another starts alongside it. */
 const ASK_AGAIN_MS = 15_000;
-const MAX_REQUESTS_AT_ONCE = 2;
+/** The same, once something new asks: after a retry, the markers and names are what ask. */
+const ASK_AGAIN_FOR_CALLER_MS = 2_000;
+/** Callers this close together (a layer's scale and its name) are one question. */
+const SAME_MOMENT_MS = 100;
 
 type MetaRequest<T> = (options: { signal: AbortSignal }) => Promise<T>;
 
+interface Asking<T> {
+	answer: Promise<T>;
+	/** A new caller waits for the answer too. */
+	join(): void;
+}
+
 /**
- * The first answer to `request`. A request with no answer for 15 seconds gets a second one alongside
- * it: the first may be dead (a dropped connection) or only slow, so it keeps going until its own time
- * limit. This goes on until one answers, since a map without its scale draws no markers, and it
- * remembers an "unavailable". It rejects when a request fails outright with no other still going, or
- * when `stop` aborts.
+ * The first answer to `request`. An unanswered request may be dead (a dropped connection) or only
+ * slow, so another goes out alongside it 15 seconds after the last, until one answers: a map without
+ * its scale draws no markers. Two go at most. The oldest keeps going until its own time limit, so a
+ * slow answer can still arrive, and each new one takes the place of the newer.
+ *
+ * The requests going may all have been sent before the connection came back, so for a caller that
+ * joins later the next one goes out 2 seconds after the last, or as soon as all have failed.
+ *
+ * `answer` rejects when a request fails outright with no other still going, or when `stop` aborts.
  */
-function firstAnswer<T>(request: MetaRequest<T>, stop: AbortSignal | undefined): Promise<T> {
-	if (stop?.aborted) return Promise.reject(stop.reason);
-	return new Promise<T>((resolve, reject) => {
-		const done = new AbortController();
-		let running = 0;
+function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefined): Asking<T> {
+	if (stop?.aborted) return { answer: Promise.reject(stop.reason), join() {} };
 
-		const finish = (settle: () => void) => {
-			if (done.signal.aborted) return;
-			clearInterval(timer);
-			stop?.removeEventListener("abort", onStop);
-			settle();
-			done.abort();
-		};
-		const onStop = () => finish(() => reject(stop!.reason));
+	/** Oldest first; two at most. */
+	let going: AbortController[] = [];
+	let done = false;
+	let askedAt = 0;
+	let askedForCaller = false;
+	/** Someone joined since the last request went out. */
+	let callerWaiting = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const { promise, resolve, reject } = deferred<T>();
 
-		const ask = () => {
-			if (running >= MAX_REQUESTS_AT_ONCE) return;
-			running++;
-			withTimeLimit(REQUEST_TIME_LIMIT_MS, (signal) => request({ signal }), done.signal).then(
-				(value) => finish(() => resolve(value)),
-				(error: unknown) => {
-					running--;
-					const timedOut = error instanceof DOMException && error.name === "TimeoutError";
-					if (running === 0 && !timedOut) finish(() => reject(error));
-				}
-			);
-		};
+	const finish = (settle: () => void) => {
+		if (done) return;
+		done = true;
+		clearTimeout(timer);
+		stop?.removeEventListener("abort", onStop);
+		settle();
+		for (const controller of going.splice(0)) controller.abort();
+	};
+	const onStop = () => finish(() => reject(stop!.reason));
 
-		const timer = setInterval(ask, ASK_AGAIN_MS);
-		stop?.addEventListener("abort", onStop, { once: true });
-		ask();
+	/** Counted from the last request, not the newest still going: one that fails at once can't loop. */
+	const schedule = () => {
+		clearTimeout(timer);
+		const wait = callerWaiting ? ASK_AGAIN_FOR_CALLER_MS : ASK_AGAIN_MS;
+		timer = setTimeout(() => ask(callerWaiting), askedAt + wait - performance.now());
+	};
+
+	const ask = (forCaller: boolean) => {
+		const mine = new AbortController();
+		const replaced = going.length > 1 ? going.pop() : undefined;
+		going.push(mine);
+		askedAt = performance.now();
+		askedForCaller = forCaller;
+		callerWaiting = false;
+		schedule();
+		replaced?.abort();
+		withTimeLimit(REQUEST_TIME_LIMIT_MS, (signal) => request({ signal }), mine.signal).then(
+			(value) => finish(() => resolve(value)),
+			(error: unknown) => {
+				// Replaced, or the answer is in.
+				if (!going.includes(mine)) return;
+				going = going.filter((other) => other !== mine);
+				if (going.length > 0) return;
+				const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+				// A caller still waiting for its own request isn't failed by the ones before it.
+				if (callerWaiting || timedOut) ask(callerWaiting);
+				else finish(() => reject(error));
+			}
+		);
+	};
+
+	const join = () => {
+		if (done || (askedForCaller && performance.now() - askedAt < SAME_MOMENT_MS)) return;
+		callerWaiting = true;
+		if (performance.now() - askedAt >= ASK_AGAIN_FOR_CALLER_MS) ask(true);
+		else schedule();
+	};
+
+	stop?.addEventListener("abort", onStop, { once: true });
+	ask(true);
+	return { answer: promise, join };
+}
+
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (reason: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
 	});
+	return { promise, resolve, reject };
 }
 
 /**
@@ -171,16 +226,18 @@ function memoize<T>(
 	request: MetaRequest<T>,
 	stop: AbortSignal | undefined
 ): (signal?: AbortSignal) => Promise<T> {
-	let cached: Promise<T> | undefined;
+	let cached: Asking<T> | undefined;
 	return (signal) => {
-		if (!cached) {
-			const p = firstAnswer(request, stop);
-			cached = p;
-			p.catch(() => {
-				if (cached === p) cached = undefined;
+		if (cached) {
+			cached.join();
+		} else {
+			const asking = askUntilAnswered(request, stop);
+			cached = asking;
+			asking.answer.catch(() => {
+				if (cached === asking) cached = undefined;
 			});
 		}
-		return untilAborted(cached, signal);
+		return untilAborted(cached.answer, signal);
 	};
 }
 

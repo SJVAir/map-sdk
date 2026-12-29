@@ -114,9 +114,9 @@ export function maptilerKeyTransform(key: string): (url: string) => { url: strin
 
 type SetStyle = MaptilerMap["setStyle"];
 /**
- * A private field of MapTiler's `Map` (SDK 4.2). `GlMap` depends on 4.2 internals (this field and
- * `setStyle(null)`'s fallback), which is why package.json pins `~4.2.0`: re-check both on any SDK
- * upgrade.
+ * A private field of MapTiler's `Map` (SDK 4.2). `GlMap` depends on 4.2 internals: this field,
+ * `setStyle(null)`'s fallback, `monitorStyleUrl` and `styleInProcess`. That is why package.json pins
+ * `~4.2.0`: check all four again on any SDK upgrade.
  */
 type SpaceboxLoadingState = { styleLoadedCallbackFired: boolean };
 
@@ -224,7 +224,12 @@ class GlMap extends MaptilerMap {
 	}
 
 	override setStyle(...args: Parameters<SetStyle>): this {
-		if (args[0] !== null) return super.setStyle(...args);
+		if (args[0] !== null) {
+			super.setStyle(...args);
+			// No fallback of the SDK's own (see `monitorStyleUrl` below).
+			Object.assign(this, { styleInProcess: false });
+			return this;
+		}
 		const pending = (this as unknown as { spaceboxLoadingState?: SpaceboxLoadingState })
 			.spaceboxLoadingState;
 		if (pending) pending.styleLoadedCallbackFired = true;
@@ -240,6 +245,14 @@ class GlMap extends MaptilerMap {
 		return super.isGlobeProjection();
 	}
 }
+
+/**
+ * MapTiler loads its default Streets style when a style fails and the map has none. `BasemapState`
+ * decides what a failure leads to, so the SDK is kept from noticing one: it never notes which URLs to
+ * watch (this method, which its constructor calls too), nor that a style is loading (`setStyle`
+ * above). Set here, not in the class, since TypeScript doesn't let a private method be overridden.
+ */
+Object.defineProperty(GlMap.prototype, "monitorStyleUrl", { value: () => {} });
 
 /** The style of `ctx`'s current basemap. Throws when there is none, rather than letting MapTiler fall back to its own default style. */
 function styleOf(ctx: MapContext): string | StyleSpecification {

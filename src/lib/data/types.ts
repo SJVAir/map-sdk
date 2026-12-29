@@ -61,6 +61,8 @@ export type DataStatus =
 			reason: string;
 			/** Already-translated text the legend shows for it; without one, a generic line. */
 			message?: string;
+			/** Tries again; with it, the legend shows a Try again button. */
+			retry?(): void;
 	  };
 
 export interface DataSource<P extends MapFeatureProperties = MapFeatureProperties> {

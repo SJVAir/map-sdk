@@ -68,7 +68,10 @@ person too.
   so its failure isn't reported and `status` stays `loading`. `withTimeLimit` aborts only the request.
 - **Test a store's hang together with the map's metadata.** The provider has its own requests, and
   markers aren't drawn while the scale is pending. Answering "unavailable" on a timeout is no way
-  out: the scale resolver and the toolbar remember it.
+  out: the layer and the toolbar then wait 15 seconds or more before they ask again.
+- **Test a retry with an entry type set before the first load** (a saved pollutant): the markers then
+  ask for their scale as the map opens, so its failure is theirs too. And drop the held requests both
+  just before and just after the retry.
 - **To test an unanswered request in a browser,** hold it with `page.route` and move time with
   `page.clock` (`e2e/held-requests.spec.ts`).
 
@@ -85,6 +88,14 @@ person too.
   (`shiftNotices`). Do the same for any fixture the code filters by the clock.
 - **Opening the List closes an open toolbar menu** (focus leaves it). Reopen the menu before using
   its rows again.
+- **Before a `page.reload()`, wait for the maps' usage reports.** WebKit makes a page error ("due to
+  access control checks") of a request sent just as the page starts to reload, and MapTiler's SDK
+  sends one per map 2 seconds after it is made. The keyboard test failed once in CI by it (1.7.0);
+  reproduced by calling `location.reload()` as the report was sent, never a millisecond later.
+- **WebKit runs locally in CI's Playwright image:** `podman run --rm --network none -e HOME=/root -v
+  "$PWD":/w:O <image in ci.yml>`, then `npx playwright test --project webkit` in `/w` (`:O` keeps the
+  container's writes out of the worktree).
+- **CI passes with a flaky test** (one retry), so read the log for "flaky" before merging.
 - **`npx playwright test --project chromium e2e/x.spec.ts` reads the file as a project name.**
   Write `--project=chromium`.
 
@@ -106,6 +117,13 @@ person too.
 
 ## MapLibre and MapTiler
 
+- **Add an image before the layer or data that uses it.** MapLibre 5.24 reloads the tiles that use an
+  image added late, and two reloads while a tile waits for its icons lose the tile's raw data: its
+  symbols draw, but `queryRenderedFeatures` throws "Out of bounds. Index requested n=0" there, so no
+  hover or click works until the next `setData`. Found as a WebKit flake in CI (1.7.0). `pointsPlugin`
+  waits through `marker-images.svelte.ts`. A shapes layer's late check mark has its own source, which
+  nothing asks about, so it isn't affected.
+- **A test's stand-in for `Image` must call `onload`,** or the markers wait for it.
 - **Box zoom swallows Shift-clicks.** `interactions.svelte.ts` handles it for `"modifier"` plugins.
 - **`AttributionControl` reopens itself** when it first goes compact, and again when
   `setDataCredits` replaces it. Test with the control's defaults: `compact: true` skips the

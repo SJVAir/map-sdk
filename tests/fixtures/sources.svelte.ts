@@ -94,3 +94,12 @@ export class ItemsBox<T> {
 		this.items = items;
 	}
 }
+
+/** A reactive value for tests, replaced whole. */
+export class Box<T> {
+	value = $state.raw() as T;
+
+	constructor(value: T) {
+		this.value = value;
+	}
+}

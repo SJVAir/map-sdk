@@ -694,7 +694,7 @@ provider. The plugin id is `spray-notices` by default.
   a minute later, on the next refresh and on a return to the tab). Each notice's state follows the
   clock with no request: "upcoming" before its scheduled time, "open" until its window ends, then
   it drops off; one timer waits for the next change. A failed load (including the server's
-  2,000-notice cap) is `{ state: "unavailable", reason: "spray-notices" }` and the next refresh
+  2,000-notice cap) is `{ state: "unavailable", reason: "spray-notices", retry }` and the next refresh
   tries again; a failed refresh keeps the notices it had. No notices is `ready` with an empty
   collection.
 - **`sprayNoticesOptions(map, { key?, icons? })`** gives the toolbar row, a "Pesticide Sprays"
@@ -763,7 +763,7 @@ Carbon Mapper's credit goes in the map's credits by itself, linked, while the pl
   `resumeAutoUpdate()` and `dispose()` work as the spray notices store's do, it refetches every 6
   hours, and `meta` is the server's `methane` metadata or null; the plumes never wait for it. A
   failed first load (a server without the data answers 404) is
-  `{ state: "unavailable", reason: "methane-plumes" }` and the next refresh tries again; a failed
+  `{ state: "unavailable", reason: "methane-plumes", retry }` and the next refresh tries again; a failed
   refresh keeps the plumes shown.
 - **`MethanePlumeCard`** is the card, for a host's own popup: props `source` (`featureclick`'s
   `properties`), `meta`, `messages`, `format` and `link`. With `link`, it adds "See this area in the
@@ -1077,7 +1077,7 @@ source loads, fails, or is unavailable, the legend says so (a failure offers "Tr
 calls `status.retry()`). An unavailable status's `reason` is a code for your own logic; give it an
 already-translated `message` (`{ state: "unavailable", reason: "filter-gone", message }`) and the
 legend shows it under the layer's name in place of the generic "Isn't available right now", with
-the plugin's `legendNote` below. Values are shown with the metadata's display precision, except in the
+the plugin's `legendNote` below. With a `retry()` it offers "Try again" too. Values are shown with the metadata's display precision, except in the
 monitor, cluster, and collocation tooltips, which match monitor-map: the reading and a cluster's
 average are whole numbers, and a cluster's max and min are as reported. Fire values are cut off
 rather than rounded (see `truncateValues`). On a category scale, a value that is its level's code
@@ -1407,7 +1407,25 @@ $effect(() => map.setCooperativeGestures(!fullscreen));
 `map.ready` is reactive: true once the attached map's style has loaded, the map has gone idle
 for the first time, and any queued plugin setups have run; false again on detach and while a
 basemap switch reloads the style. Adding a plugin to a ready map leaves it true. Show a load screen
-until it is true. `map.gl` is the attached GL map (or `null`), reactive.
+until it is true, or until `map.basemap.failed` is: the basemap couldn't be loaded, so `ready` stays
+false until it is loaded again. `map.gl` is the attached GL map (or `null`), reactive.
+
+`map.basemap.failed` is reactive too. It turns true when the first basemap fails to load (the map was
+opened offline, for example) or has no answer after 45 seconds, and when a later basemap and the one
+the map goes back to both fail. `map.basemap.select(map.basemap.current)` loads it again, as often as
+needed; `failed` is false while it loads. A basemap that arrives after the 45 seconds is still used,
+and clears `failed` by itself. When the server says the first basemap doesn't exist (a 404 or 410),
+trying again can't help: the map opens on the default basemap instead and reports it through
+`map.basemap.onFallback`. A basemap whose `style` is an object, not a URL, never sets it.
+
+```svelte
+{#if map.basemap.failed}
+	<p>The map couldn't be loaded.</p>
+	<button onclick={() => map.basemap.select(map.basemap.current)}>Try again</button>
+{:else if !map.ready}
+	<p>Loading…</p>
+{/if}
+```
 
 `maptilerMap(map)` returns it as a MapTiler `Map` (or `null` while detached). It is an escape hatch
 for markers and popups only: never add sources or layers through it, because plugins own those.
@@ -1489,6 +1507,46 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.7.0
+
+- **The map comes back whole after Try again.** When requests had gone unanswered or failed while the
+  map opened, tapping Try again brought the monitors back without the rest: no markers for up to 15
+  seconds, or none at all until the map was reopened, raw names in the toolbar, and no
+  "Reference-grade" and "Low-cost sensors" headings in the Monitors menu. All of it now follows the
+  retry.
+- **The default metadata provider asks again for a new question.** A question that joins a request
+  still unanswered after 2 seconds sends another. A first load whose metadata takes longer than that may
+  therefore ask for it more than once.
+- **A layer whose scale is `"unavailable"` asks for it again** when its source becomes ready, after 15
+  seconds, and then every minute. It used to keep that answer until the map or the basemap changed.
+  `monitorsOptions` does the same for its names and headings while the toolbar is shown. A host's own
+  `MetadataProvider` is asked at that pace for as long as it answers `"unavailable"`.
+- **`monitorsOptions` asks for the groups only once it is given `types`.**
+- **New: `map.basemap.failed`,** true while the map has no basemap because it couldn't be loaded.
+  Before, a map opened offline stayed not `ready` for good, and nothing said so. Now
+  `map.basemap.select(map.basemap.current)` loads it again (see "Ready, and reaching the GL map").
+- **MapTiler's own fallback is off.** When the first basemap failed, its SDK loaded the default Streets
+  style in its place, whatever basemap was chosen. The map now stays without one, with `failed` true.
+- **A map that opens on a basemap MapTiler has removed** (a 404 or 410) shows the default one, and
+  reports it through `map.basemap.onFallback`.
+- **A basemap request has 45 seconds.** With no answer by then, a later switch goes back to the
+  basemap that was showing, as it does when the request fails.
+- **Smoke, fire and the other layers read "Loading" until their data first arrives.** The legend showed
+  the full scale and the spoken summary said "0 Fires", as if there were none. Later loads (a new
+  pollutant or day) keep the scale. The summary no longer counts an empty layer that is loading or
+  failed; a scale's `LegendData` has an optional `loading` for that (a
+  layer with no legend is still counted).
+- **Smoke, fire, collocation sites, spray notices and methane plumes have a time limit too:** 45 seconds
+  without an answer counts as a failed load, where they used to wait for good.
+- **Spray notices and methane plumes have a Try again** in the legend after a failed load. Before, the
+  next attempt could be 6 hours away. A `DataStatus` of `unavailable` takes an optional `retry()`,
+  which shows the button for a host's own source too.
+- **Markers that were drawn but took no hover, click or tap.** When a marker's images loaded slowly, one
+  by one, some markers could ignore the pointer until the data next reloaded. A layer's markers now go
+  on the map once their images are there (a failed image doesn't hold them back, and a stuck one for 5
+  seconds at most). Until then a new pollutant's or data's markers wait, usually for a few milliseconds.
+- No new message keys. Nothing removed.
 
 ### 1.6.1
 

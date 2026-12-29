@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from "svelte";
 	import type { MapContext } from "../core/create-map.svelte.js";
+	import type { MapPlugin } from "../core/plugin.js";
 	import { inView } from "./feature-list.js";
 	import { SUMMARY_DEBOUNCE_MS, summaryText } from "./view-summary.js";
 
@@ -28,6 +29,20 @@
 	// features, the plugin list).
 	const featureLists = $derived(map.plugins.map((p) => p.features?.()));
 
+	/** A layer that is loading or couldn't be loaded isn't empty: nothing is known of it. */
+	function isUnknown(plugin: MapPlugin): boolean {
+		const data = plugin.legend?.();
+		if (!data) return false;
+		return "status" in data ? data.status.state !== "ready" : "loading" in data && !!data.loading;
+	}
+	// A layer can finish or fail with its features unchanged, so this reschedules the update too.
+	const unknownLayers = $derived(
+		map.plugins
+			.filter(isUnknown)
+			.map((p) => p.id)
+			.join(",")
+	);
+
 	function compute(): Line[] {
 		const bounds = map.bounds;
 		const out: Line[] = [];
@@ -38,7 +53,7 @@
 				const data = plugin.legend?.();
 				const scale = data && "scale" in data ? data.scale : null;
 				const shown = inView(plugin.features(), bounds);
-				if (shown.length > 0 || plugin.summarizeEmpty !== false) {
+				if (shown.length > 0 || (plugin.summarizeEmpty !== false && !isUnknown(plugin))) {
 					out.push({
 						key: `view:${plugin.id}`,
 						text: summaryText(layer, shown, scale, map.messages)
@@ -73,6 +88,7 @@
 		void map.bounds;
 		void selectionCounts;
 		void featureLists;
+		void unknownLayers;
 		if (first) {
 			first = false;
 			return;

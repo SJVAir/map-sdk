@@ -2,18 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-svelte";
 import { page } from "vitest/browser";
 import axe from "axe-core";
+import { flushSync } from "svelte";
 import { createMap, type MapContext } from "../../src/lib/core/create-map.svelte.js";
 import type { GlMapLike } from "../../src/lib/core/gl.js";
-import type { FeatureListItem, MapPlugin } from "../../src/lib/core/plugin.js";
+import type { FeatureListItem, LegendData, MapPlugin } from "../../src/lib/core/plugin.js";
 import type { MetadataProvider } from "../../src/lib/data/metadata.js";
 import MapControls from "../../src/lib/ui/MapControls.svelte";
 import DataCreditsHost from "../fixtures/DataCreditsHost.svelte";
 import SelectionBarHost from "../fixtures/SelectionBarHost.svelte";
 import SelectionBar from "../../src/lib/ui/SelectionBar.svelte";
+import type { DataStatus } from "../../src/lib/data/types.js";
 import ViewSummary from "../../src/lib/ui/ViewSummary.svelte";
 import { SUMMARY_DEBOUNCE_MS } from "../../src/lib/ui/view-summary.js";
 import { pm25Scale } from "../fixtures/scales.js";
-import { ItemsBox } from "../fixtures/sources.svelte.js";
+import { Box, ItemsBox } from "../fixtures/sources.svelte.js";
 
 const [good, moderate] = pm25Scale.levels;
 
@@ -221,6 +223,49 @@ describe("ViewSummary", () => {
 		map.updateView(camera, bounds);
 		await settle();
 		expect(lines(region)).toEqual(["monitors: 1 Good"]);
+	});
+
+	it("says nothing of an empty layer that is loading or failed, only of one that loaded", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const map = newMap();
+		for (const state of ["loading", "unavailable"] as const) {
+			map.addPlugin(
+				plugin([], {
+					id: state,
+					label: state,
+					legend: () => ({ pluginId: state, status: { state, reason: "x" } as DataStatus })
+				})
+			);
+		}
+		map.addPlugin(plugin([]));
+		render(ViewSummary, { map });
+		map.updateView(camera, bounds);
+		await settle();
+		expect(lines(document.querySelector(".mapsdk-summary")!)).toEqual(["0 monitors"]);
+	});
+
+	it("follows a layer that empties while it loads, then loads with nothing, then fails", async () => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		const map = newMap();
+		const scaled = plugin([]).legend!()!;
+		const data = new Box<LegendData>({ ...scaled, loading: true } as LegendData);
+		map.addPlugin(plugin([], { legend: () => data.value }));
+		render(ViewSummary, { map });
+		const region = document.querySelector(".mapsdk-summary")!;
+		map.updateView(camera, bounds);
+		await settle();
+		expect(lines(region)).toEqual([]);
+		data.value = scaled;
+		flushSync();
+		await settle();
+		expect(lines(region)).toEqual(["0 monitors"]);
+		data.value = {
+			pluginId: scaled.pluginId,
+			status: { state: "error", error: null, retry() {} }
+		};
+		flushSync();
+		await settle();
+		expect(lines(region)).toEqual([]);
 	});
 
 	it("still summarizes a summarizeEmpty: false plugin with something in view", async () => {

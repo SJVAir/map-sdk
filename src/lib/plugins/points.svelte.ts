@@ -20,7 +20,8 @@ import { levelFor, NO_LEVEL, numericValue } from "../data/scale.js";
 import type { Scale } from "../data/scale-types.js";
 import type { DataSource, MapFeatureProperties } from "../data/types.js";
 import { formatValue } from "../ui/value-format.js";
-import { asDataURI, SELECTED_OVERLAY_PADDING, selectedOverlay } from "./icons.js";
+import { SELECTED_OVERLAY_PADDING, selectedOverlay } from "./icons.js";
+import { IMAGE_RATIO, MarkerImages } from "./marker-images.svelte.js";
 import {
 	clusterHit,
 	clusterLeaves,
@@ -208,8 +209,6 @@ const LABEL_HALO_WIDTH = 1.5;
 /** The icon image suffix for muted features; no scale level key starts with "mapsdk:". */
 const MUTED_IMAGE = "mapsdk:muted";
 
-/** Marker images are drawn at this multiple of their size and scaled down, for sharp HiDPI. */
-const IMAGE_RATIO = 2;
 /** The icon scale of a selected feature with `selectedStyle: "enlarge"`. */
 const ENLARGE = 1.3;
 const DEFAULT_RADIUS = 6;
@@ -436,7 +435,6 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 		let chipLayerIds: string[] = [];
 		const interactiveLayers = new Set<string>();
 		const clusterLayerIds = new Set<string>();
-		const images = new Set<string>();
 		/** Group → highest sort key seen, for drawing groups in order. */
 		const groupRank = new Map<string, number>();
 		/** Source id → refKeys whose `selected` state is set there. */
@@ -444,8 +442,8 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 		/** refKey → group, from the latest data. */
 		let groupByKey = new Map<string, string>();
 		/* eslint-enable svelte/prefer-svelte-reactivity */
-		/** What the layers on the map were built for (the scale by `scaleKey`). */
-		let built: { scaleKey: string; groups: string[] } | null = null;
+		/** What the layers on the map were built for: the scale by its generation. */
+		let built: { generation: number; groups: string[] } | null = null;
 		/** Bumped per distinct scale, so a new scale's icon images never collide with the old. */
 		let scaleGeneration = -1;
 		let generationKey: string | null = null;
@@ -454,15 +452,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			? icon.size
 			: (countProp ? COUNT_RADIUS : (options.circle?.radius ?? DEFAULT_RADIUS)) * 2;
 
-		function loadImage(local: string, svg: string, size: number, height = size): void {
-			if (images.has(local) || typeof Image === "undefined") return;
-			images.add(local);
-			const image = new Image(size * IMAGE_RATIO, height * IMAGE_RATIO);
-			image.onload = () => {
-				if (!dead) ctx.addImage(local, image);
-			};
-			image.src = asDataURI(svg);
-		}
+		const images = new MarkerImages((local, image) => ctx.addImage(local, image));
 
 		function iconPrefix(): string {
 			return `icon:${scaleGeneration}:`;
@@ -476,11 +466,11 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 					const local = `${iconPrefix()}${category}:${level?.key ?? ""}`;
 					if (images.has(local)) continue;
 					const color = level?.color || theme.neutral;
-					loadImage(local, icon.draw(category, color, theme, level ? index : -1), icon.size);
+					images.load(local, icon.draw(category, color, theme, level ? index : -1), icon.size);
 				}
 				const muted = `${iconPrefix()}${category}:${MUTED_IMAGE}`;
 				if (icon.muted && !images.has(muted)) {
-					loadImage(
+					images.load(
 						muted,
 						icon.draw(category, icon.mutedColor ?? theme.mutedForeground, theme),
 						icon.size
@@ -721,8 +711,8 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			};
 		}
 
-		/** A group's cluster layers; they block what is beneath them and zoom in on click. */
-		function clusterLayers(scale: Scale, group: string, sourceId: string): void {
+		/** A group's cluster layer specs. Asks for the images they use. */
+		function clusterSpecs(scale: Scale, group: string, sourceId: string) {
 			const args: ClusterLayerArgs = {
 				group,
 				sourceId,
@@ -734,9 +724,14 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 					return iconImage(category, levelKey);
 				}
 			};
-			const added: string[] = [];
 			const make = cluster?.layers ?? (countProp ? countClusterLayers : defaultClusterLayers);
-			for (const { local, spec } of make(args)) {
+			return make(args);
+		}
+
+		/** Adds a group's cluster layers; they block what is beneath them and zoom in on click. */
+		function clusterLayers(scale: Scale, group: string, sourceId: string): void {
+			const added: string[] = [];
+			for (const { local, spec } of clusterSpecs(scale, group, sourceId)) {
 				added.push(ctx.addLayer(layerLocal(local, group), zoomed(spec)));
 			}
 			layers.push(...added);
@@ -816,7 +811,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 				for (const layerId of fresh) interactiveLayers.add(layerId);
 				ctx.interactive(fresh, toHit);
 			}
-			built = { scaleKey: scaleKey(scale), groups };
+			built = { generation: scaleGeneration, groups };
 		}
 
 		const toHit = (props: Record<string, unknown>) => hitFromProps(pluginId, props);
@@ -892,6 +887,24 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 					rank.set(group, Math.max(rank.get(group) ?? -Infinity, options.sortKey(props)));
 				}
 			}
+			if (usable) {
+				// By value: a host may hand over an equal fresh Scale on every poll.
+				const key = scaleKey(usable);
+				if (key !== generationKey) {
+					images.drop(iconPrefix());
+					generationKey = key;
+					scaleGeneration++;
+				}
+				ensureIcons(usable, categories);
+				if (cluster) {
+					for (const group of present) {
+						if (built?.generation === scaleGeneration && built.groups.includes(group)) continue;
+						clusterSpecs(usable, group, ctx.id(sourceLocal(group)));
+					}
+				}
+				// Images first (see `MarkerImages`): the effect runs again once they are on the map.
+				if (images.waiting) return;
+			}
 			for (const [group, max] of rank) groupRank.set(group, max);
 			groupByKey = byKey;
 			dataGeneration++;
@@ -915,18 +928,15 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			if (scale === null || scale === "unavailable") {
 				removeLayers();
 			} else {
-				// By value: a host may hand over an equal fresh Scale on every poll.
-				const key = scaleKey(scale);
-				if (key !== generationKey) {
-					generationKey = key;
-					scaleGeneration++;
-				}
-				ensureIcons(scale, categories);
 				// Lowest rank first, so the group with the highest sort key draws on top.
 				const groups = [...sources.keys()].sort(
 					(a, b) => (groupRank.get(a) ?? -Infinity) - (groupRank.get(b) ?? -Infinity)
 				);
-				if (!built || built.scaleKey !== key || built.groups.join("\n") !== groups.join("\n")) {
+				if (
+					!built ||
+					built.generation !== scaleGeneration ||
+					built.groups.join("\n") !== groups.join("\n")
+				) {
 					buildLayers(scale, groups);
 				}
 			}
@@ -935,12 +945,12 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 
 		if (countChip) {
 			for (let digits = 1; digits <= CHIP_MAX_DIGITS; digits++) {
-				loadImage(`chip:${digits}`, chipSvg(digits), chipWidth(digits), CHIP_HEIGHT);
+				images.load(`chip:${digits}`, chipSvg(digits), chipWidth(digits), CHIP_HEIGHT);
 			}
 		}
 
 		if (!enlarge) {
-			loadImage(
+			images.load(
 				"selected",
 				selectedOverlay(theme.highlight, theme.highlightForeground, markerSize),
 				markerSize + 2 * SELECTED_OVERLAY_PADDING
@@ -975,6 +985,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 			const scale = currentScale();
 			// The label text follows the display precision once it loads.
 			if (label) scales.precision();
+			void images.settled;
 			untrack(() => render(collection, scale));
 		});
 
@@ -985,6 +996,7 @@ export function pointsPlugin<P extends MapFeatureProperties>(options: PointsOpti
 
 		return () => {
 			dead = true;
+			images.dispose();
 			stopRange();
 			if (options.marksPlaces) gl.off("idle", onIdle);
 			providers = null;

@@ -91,7 +91,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   in-view test (`intersectsBounds`, `geometryBbox`) and the in-view anchor (`shapeAnchor`); focusing
   a shape that overlaps the view with its label point off-screen keeps the camera and sets
   `focusedAnchor` (`anchorFor` gives the same point for hover).
-  `basemap.svelte.ts`'s `BasemapState` also has `styles`, `defaultId`, `resolve(id)` (an unlisted
+  `basemap.svelte.ts`'s `BasemapState` also has `failed` (reactive: no style could be loaded, the
+  first included, or none came in 45 s; `select(current)` loads it again, a late one clears it; a first style that is gone, 404 or 410, gives way to the default),
+  `styles`, `defaultId`, `resolve(id)` (an unlisted
   id goes to its basemap's default variant, else the default) and `onFallback` (a load revert or a
   resolve; never a toolbar change). `plugin-host.svelte.ts` runs plugins' `setup` when the style is ready and tears them down on
   detach or restyle (draw order = registry order); `interactions.svelte.ts` routes clicks, hovers
@@ -104,21 +106,22 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
 - **Data** (`src/lib/data/`, entry `./data`): types (`DataSource`, `FeatureRef`,
   `SpatialSelection`, `FireFeatureProperties`), `Scale` helpers (`levelFor`, `NO_LEVEL`), refs,
   selection rules, `staticSource`, `WEATHER_DATASET` and `weatherEntryType`, and the three
-  providers (`metadata` (optional `datasetNote(ref)`), `messages`, `format`) with defaults
+  providers (`metadata` (optional `datasetNote(ref)`; the default one asks again 15 s
+  after its last request, or 2 s after it for a new question, two at most, the newer one replaced), `messages`, `format`) with defaults
   (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific; the optional
   `shortDateTime`/`shortDate` give "Mon Dec 14, 7:30 am"/"Dec 13", read through `shortDateTimeOf`/
   `shortDateOf`, which fall back to `dateTime` for a host's provider without them; the optional
   `calendarDate` gives a zoneless day as "Sep 13, 2026", through `calendarDateOf`), and
   `spray-notices.ts` (`SPRAY_NOTICES_SCALE`, the notice and group types; the default
   `MetadataProvider` reads the `pesticide-notices` scale from a memoized `getPesticidesMeta`;
-  its requests ask a second time after 15 s and the first answer wins, until one answers or the
-  map's `destroy()`).
+  requests repeat, as above, until one answers or the map's `destroy()`).
   `messages/en.json` holds every `mapsdk_*` UI string.
 - **Stores** (`src/lib/stores/`, entry `./stores`): `createMonitorsStore()` (live monitors list and
   readings with polling, `meta`; each request has `abort.ts`'s 45 s `REQUEST_TIME_LIMIT_MS` through
   `withTimeLimit`, then `error`; a poll leaves an update alone while the markers are blank),
   `createHmsSmokeStore`, `createHmsFireStore`, and
-  `createCollocationSitesStore`, the last three on the shared `load-once` core, and
+  `createCollocationSitesStore`, the last three on the shared `load-once` core (45 s time limit; the
+  spray and methane stores have it too, and a `retry()` on their `unavailable`), and
   `createWeatherStationsStore` (`weather-stations-store.svelte.ts`: one reading at a time with
   `setReading`, which blanks the markers and refetches; stations from `getMonitors` with
   `dataset: "weather"`, the monitor types from the dataset catalog, values from the bulk daily open
@@ -145,7 +148,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   an icon's top-right where the count is 2 or more, in its own layer above all the icons, never
   interactive, under the "ring" selection's check badge); `count` numbers circle
   markers and sums them in clusters as `mapsdk:count`; the number is black or white by the
-  level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`)) and
+  level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`);
+  `marker-images.svelte.ts`: data and layers wait until the images they use are on the map, 5 s at
+  most) and
   `shapesPlugin` (`zoomRange` from `zoom-range.svelte.ts`, shared with points; out of range it
   lists nothing and has no legend; `tooltip`; `noFigureLabel` (the layer's text for "No data",
   outline only) and
@@ -168,7 +173,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   status), `legendDisplay`, `noFigureLabel` and `detail`. `shapesPlugin` also has
   fill/`outline`/check overlay, `hoverable`, `noFigure: "outline"` for a no-level feature's
   unfilled `--foreground` edge, a `no-figure` line layer under `outline: "none"`, and `noFigure` on
-  those polygons' items, by the legend's rule. Plus shared style expressions, scale resolution,
+  those polygons' items, by the legend's rule. Plus shared style expressions, scale resolution
+  (`scale-resolution.svelte.ts`: an "unavailable" scale is asked for again when the source becomes
+  ready, after 15 s, then every minute; `monitorsOptions` keeps the same pace),
   and the exported marker shapes (`circle`, `square`, `triangle`, `withCrosshair`).
 - **Presets** (`src/lib/presets/`): `monitorsPlugin` (`detail`, `legendUnits`, `legendNote` and
   `tooltipOnTouch` pass through; `figureLabel` replaces the tooltip's interval note and names a
@@ -234,7 +241,7 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   (`weatherStationsOptions(map)`: a checkbox with a reading radio, labels cached per map in a
   `WeakMap`, so call it in a `$derived`). Rows bound to `basemapKey` show `map.basemap.current`.
 - **View** (`src/lib/view/`): `MapView.svelte` creates the GL map (`create-gl-map.ts`: per-map key
-  through `transformRequest`, theme watching, `active` releases WebGL). Props include `controls`
+  through `transformRequest`, the SDK's own fallback style off, theme watching, `active` releases WebGL). Props include `controls`
   (`"mapsdk"` | `"engine"` | `"none"`), `selectionBar`, `tooltip` (`"pinned"` | `"pointer"`), `card`
   (the pinned reading card, drawn by `MapTooltip` after the list so Tab reaches it; `{ actions }`
   adds the host's buttons, `ui/card.ts`), `PickNotice` (refusals), and

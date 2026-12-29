@@ -445,6 +445,7 @@ describe("monitorsPlugin", () => {
 			onload: (() => void) | null = null;
 			set src(v: string) {
 				svgs.push(decodeURIComponent(v.replace(/^data:image\/svg\+xml;utf8,/, "")));
+				this.onload?.();
 			}
 		}
 		vi.stubGlobal("Image", FakeImage);
@@ -474,6 +475,7 @@ describe("monitorsPlugin", () => {
 			onload: (() => void) | null = null;
 			set src(v: string) {
 				svgs.set(v, decodeURIComponent(v.replace(/^data:image\/svg\+xml;utf8,/, "")));
+				this.onload?.();
 			}
 		}
 		vi.stubGlobal("Image", FakeImage);

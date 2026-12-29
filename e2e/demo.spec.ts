@@ -47,6 +47,8 @@ let missing: string[] = [];
 let pageErrors: Error[] = [];
 /** MapLibre's expression-evaluation warnings, from the page and its workers (tile parsing). */
 let expressionWarnings: string[] = [];
+/** MapTiler's usage reports answered so far: each map sends one, 2 seconds after it is made. */
+let usageReports = 0;
 
 async function stubNetwork(page: Page) {
 	await page.route("**/api/**", async (route) => {
@@ -195,6 +197,10 @@ test.beforeEach(async ({ page }) => {
 	missing = [];
 	pageErrors = [];
 	expressionWarnings = [];
+	usageReports = 0;
+	page.on("requestfinished", (request) => {
+		if (new URL(request.url()).pathname === "/metrics") usageReports++;
+	});
 	page.on("pageerror", (error) => pageErrors.push(error));
 	const onConsole = (message: ConsoleMessage) => {
 		if (/^Expected value to be of type/.test(message.text())) {
@@ -383,6 +389,10 @@ test("keyboard only: Tab reaches the map, the List button, and the list; Space s
 	// Safari and WebKit skip buttons on Tab unless "Press Tab to highlight each item" is on;
 	// Option+Tab moves through every control.
 	const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+	// WebKit makes a page error of a request sent just as the page starts to reload, so wait until
+	// every map has sent its usage report.
+	const maps = await page.locator(".maplibregl-map").count();
+	await expect.poll(() => usageReports).toBe(maps);
 	// A fresh page (the list closed), driven by keys alone from the top of the document.
 	await page.reload();
 	const left = leftMap(page);
