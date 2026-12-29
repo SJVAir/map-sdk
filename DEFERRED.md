@@ -30,9 +30,16 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
 - **Three stores repeat the same refresh code.** _Deferred 2026-12-24 (methane plumes)._ The weather
   stations, spray notices and methane plumes stores each hold their own copy of the shared init run,
   the refresh timer, pausing, and the refetch on returning to the tab (the last two, also the meta
-  retry). Why: sharing it would rework two shipped stores in a release that is about neither.
-  1.7.0 (2026-12-28) gave the
-  spray and methane copies the same retry and time limit. **Revisit when** a fourth refreshing store is added, or one of those rules changes.
+  retry). Why: sharing it would rework two shipped stores in a release that is about neither. 1.7.0
+  (2026-12-28) gave the spray and methane copies the same retry and time limit. **Revisit when** a
+  fourth refreshing store is added, or one of those rules changes.
+
+- **The spoken summary counts an empty layer with no scale while it loads.** _Deferred 2026-12-28
+  (1.7.0's review)._ `ViewSummary` learns that a layer is loading or failed from its legend, and a layer
+  with no scale has none, so it can say "0 Monitors" during a reload (on the first load too for shapes
+  with no level colors). Why: every layer map-sdk's own stores feed has a scale or a status line, and
+  monitor-map's layers without one load only once. **Revisit when** a host has a layer with no scale
+  that reloads, or `MapPlugin` gains a status of its own.
 
 - **The weather stations store waits without a time limit.** _Deferred 2026-12-27 (1.6.1, the user);
   narrowed 2026-12-28 (1.7.0), when the other stores got one._ A weather request that gets no answer

@@ -1535,7 +1535,8 @@ local sjvair.com stack at `http://localhost:8000`.
 - **Smoke, fire and the other layers read "Loading" until their data first arrives.** The legend showed
   the full scale and the spoken summary said "0 Fires", as if there were none. Later loads (a new
   pollutant or day) keep the scale. The summary no longer counts an empty layer that is loading or
-  failed; a scale's `LegendData` has an optional `loading` for that.
+  failed; a scale's `LegendData` has an optional `loading` for that (a
+  layer with no legend is still counted).
 - **Smoke, fire, collocation sites, spray notices and methane plumes have a time limit too:** 45 seconds
   without an answer counts as a failed load, where they used to wait for good.
 - **Spray notices and methane plumes have a Try again** in the legend after a failed load. Before, the
