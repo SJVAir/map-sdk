@@ -35,7 +35,7 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   fourth refreshing store is added, or one of those rules changes.
 
 - **The spoken summary counts an empty layer with no scale while it loads.** _Deferred 2026-12-28
-  (1.7.0's review)._ `ViewSummary` learns that a layer is loading or failed from its legend, and a layer
+  (the user; found in 1.7.0's review)._ `ViewSummary` learns that a layer is loading or failed from its legend, and a layer
   with no scale has none, so it can say "0 Monitors" during a reload (on the first load too for shapes
   with no level colors). Why: every layer map-sdk's own stores feed has a scale or a status line, and
   monitor-map's layers without one load only once. **Revisit when** a host has a layer with no scale
