@@ -120,6 +120,8 @@ function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> 
 const ASK_AGAIN_MS = 15_000;
 /** The same, once something new asks: after a retry, the markers and names are what ask. */
 const ASK_AGAIN_FOR_CALLER_MS = 2_000;
+/** Callers this close together (a layer's scale and its name) are one question. */
+const SAME_MOMENT_MS = 100;
 const MAX_REQUESTS_AT_ONCE = 2;
 
 type MetaRequest<T> = (options: { signal: AbortSignal }) => Promise<T>;
@@ -136,8 +138,10 @@ interface Asking<T> {
  * limit. This goes on until one answers, since a map without its scale draws no markers. `answer`
  * rejects when a request fails outright with no other still going, or when `stop` aborts.
  *
- * A caller that joins after 2 seconds without an answer gets a new request at once, in place of the
- * oldest when two are going: they may all have been sent before the connection came back.
+ * The requests going may all have been sent before the connection came back, so a caller that joins
+ * later gets a new one, once the newest has gone 2 seconds without an answer or has failed. When two
+ * are going it takes the place of the oldest, which first gets its 15 seconds: replacing requests any
+ * sooner could cut off every answer of a slow connection.
  */
 function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefined): Asking<T> {
 	if (stop?.aborted) return { answer: Promise.reject(stop.reason), join() {} };
@@ -149,7 +153,6 @@ function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefi
 	}
 	/** Oldest first. */
 	let going: Going[] = [];
-	let asked = 0;
 	let done = false;
 	let interval: ReturnType<typeof setInterval> | undefined;
 	let callerTimer: ReturnType<typeof setTimeout> | undefined;
@@ -178,7 +181,6 @@ function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefi
 		const mine: Going = { controller: new AbortController(), at: performance.now(), forCaller };
 		const replaced = going.length >= MAX_REQUESTS_AT_ONCE ? going.shift() : undefined;
 		going.push(mine);
-		asked++;
 		replaced?.controller.abort();
 		withTimeLimit(
 			REQUEST_TIME_LIMIT_MS,
@@ -201,14 +203,16 @@ function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefi
 
 	const join = () => {
 		if (done) return;
+		const now = performance.now();
 		const newest = going.at(-1);
-		const age = newest ? performance.now() - newest.at : Infinity;
-		if (age >= ASK_AGAIN_FOR_CALLER_MS) ask(true);
-		// A repeat sent just before this caller came may be dead as well. The first request, and one
-		// sent for a caller, get their time.
-		else if (asked > 1 && !newest!.forCaller) {
-			callerTimer ??= setTimeout(() => ask(true), ASK_AGAIN_FOR_CALLER_MS - age);
-		}
+		const age = newest ? now - newest.at : Infinity;
+		if (age < SAME_MOMENT_MS || (newest?.forCaller && age < ASK_AGAIN_FOR_CALLER_MS)) return;
+		const wait = Math.max(
+			ASK_AGAIN_FOR_CALLER_MS - age,
+			going.length >= MAX_REQUESTS_AT_ONCE ? ASK_AGAIN_MS - (now - going[0].at) : 0
+		);
+		if (wait <= 0) ask(true);
+		else callerTimer ??= setTimeout(() => ask(true), wait);
 	};
 
 	stop?.addEventListener("abort", onStop, { once: true });

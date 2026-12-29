@@ -1514,8 +1514,8 @@ local sjvair.com stack at `http://localhost:8000`.
   "Reference-grade" and "Low-cost sensors" headings in the Monitors menu. All of it now follows the
   retry.
 - **The default metadata provider asks again for a new question.** A question that joins a request
-  unanswered for 2 seconds sends another at once, in place of the oldest when two are going. A first
-  load whose metadata takes longer than that may therefore ask for it twice.
+  unanswered for 2 seconds sends another. A first load whose metadata takes longer than that may
+  therefore ask for it twice.
 - **A layer whose scale is `"unavailable"` asks for it again** when its source becomes ready, after 15
   seconds, and then every minute. It used to keep that answer until the map or the basemap changed.
   `monitorsOptions` does the same for its names and headings while the toolbar is shown. A host's own
@@ -1524,6 +1524,8 @@ local sjvair.com stack at `http://localhost:8000`.
 - **New: `map.basemap.failed`,** true while the map has no basemap because it couldn't be loaded.
   Before, a map opened offline stayed not `ready` for good, and nothing said so. Now
   `map.basemap.select(map.basemap.current)` loads it again (see "Ready, and reaching the GL map").
+- **MapTiler's own fallback is off.** When the first basemap failed, its SDK loaded the default Streets
+  style in its place, whatever basemap was chosen. The map now stays without one, with `failed` true.
 - **A basemap request has 45 seconds.** With no answer by then, a later switch goes back to the
   basemap that was showing, as it does when the request fails.
 - No new message keys. Nothing removed.

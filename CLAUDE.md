@@ -239,7 +239,7 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   (`weatherStationsOptions(map)`: a checkbox with a reading radio, labels cached per map in a
   `WeakMap`, so call it in a `$derived`). Rows bound to `basemapKey` show `map.basemap.current`.
 - **View** (`src/lib/view/`): `MapView.svelte` creates the GL map (`create-gl-map.ts`: per-map key
-  through `transformRequest`, theme watching, `active` releases WebGL). Props include `controls`
+  through `transformRequest`, the SDK's own fallback style off, theme watching, `active` releases WebGL). Props include `controls`
   (`"mapsdk"` | `"engine"` | `"none"`), `selectionBar`, `tooltip` (`"pinned"` | `"pointer"`), `card`
   (the pinned reading card, drawn by `MapTooltip` after the list so Tab reaches it; `{ actions }`
   adds the host's buttons, `ui/card.ts`), `PickNotice` (refusals), and

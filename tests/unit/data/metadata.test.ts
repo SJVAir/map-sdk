@@ -571,13 +571,12 @@ describe("when the server stops answering", () => {
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(1);
 	});
 
-	it("asks again after 15 seconds, for a caller that joined the hung request too", async () => {
+	it("asks again after 15 seconds, for callers that came together", async () => {
 		getMonitorsMeta.mockImplementationOnce(hang).mockResolvedValue(monitorsMeta());
 		const meta = createDefaultMetadata();
 		void meta.monitorGroups!();
-		await seconds(1);
 		const scale = meta.scale(pm25);
-		await seconds(13.9);
+		await seconds(14.9);
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(1);
 		await seconds(0.2);
 		expect(await scale).toEqual(pm25Scale);
@@ -667,6 +666,43 @@ describe("when the server stops answering", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it("a caller that joins a request just before it fails gets one of its own", async () => {
+		let drop!: (e: Error) => void;
+		getMonitorsMeta
+			.mockImplementationOnce(() => new Promise<never>((_, reject) => (drop = reject)))
+			.mockResolvedValue(monitorsMeta());
+		const meta = createDefaultMetadata();
+		void meta.monitorGroups!();
+		await seconds(1);
+		const scale = meta.scale(pm25);
+		await seconds(0.5);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(1);
+		drop(new Error("dropped"));
+		expect(await scale).toEqual(pm25Scale);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("a run of new callers doesn't cut off a slow server's answers", async () => {
+		getMonitorsMeta.mockImplementation(
+			({ signal }: { signal: AbortSignal }) =>
+				new Promise((resolve, reject) => {
+					signal.addEventListener("abort", () => reject(signal.reason));
+					setTimeout(() => resolve(monitorsMeta()), 5000);
+				})
+		);
+		const meta = createDefaultMetadata();
+		const answered = vi.fn();
+		void meta.scale(pm25).then(answered);
+		await seconds(2.1);
+		void meta.scale(pm25);
+		await seconds(2.1);
+		void meta.scale(pm25);
+		await seconds(1);
+		expect(answered).toHaveBeenCalledWith(pm25Scale);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+	});
+
 	it("several callers at once get one new request, and the next retry gets another", async () => {
 		getMonitorsMeta.mockImplementation(hang);
 		const meta = createDefaultMetadata();
@@ -678,8 +714,12 @@ describe("when the server stops answering", () => {
 		void meta.monitorGroups!();
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
 		await seconds(2);
+		// The oldest gets its 15 seconds before another takes its place.
+		const next = meta.scale(pm25);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
 		getMonitorsMeta.mockResolvedValue(monitorsMeta());
-		expect(await meta.scale(pm25)).toEqual(pm25Scale);
+		await seconds(7);
+		expect(await next).toEqual(pm25Scale);
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
 	});
 
