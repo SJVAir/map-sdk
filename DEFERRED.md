@@ -41,6 +41,14 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   monitor-map's layers without one load only once. **Revisit when** a host has a layer with no scale
   that reloads, or `MapPlugin` gains a status of its own.
 
+- **Two tile reloads can still overlap and leave markers ignoring the pointer.** _Deferred 2026-12-29
+  (the user; found in 1.7.0's review, by reading)._ MapLibre 5.24 loses a tile's raw data when two
+  reloads come while it is parsed (`docs/working-notes.md`). `pointsPlugin` puts images on the map before
+  their markers, which leaves two ways: several images arriving one by one after the 5 s limit, or the
+  selection changing twice within one parse on an `enlarge` layer. The next data load clears it. Why:
+  neither has been seen, and the fault is MapLibre's. **Revisit when** "Out of bounds. Index requested"
+  shows up again, or `@maptiler/sdk` moves to a newer MapLibre.
+
 - **The weather stations store waits without a time limit.** _Deferred 2026-12-27 (1.6.1, the user);
   narrowed 2026-12-28 (1.7.0), when the other stores got one._ A weather request that gets no answer
   leaves the layer reading "Loading": for good on the first load, since polling starts after it, else
