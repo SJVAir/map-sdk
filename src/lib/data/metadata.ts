@@ -122,7 +122,6 @@ const ASK_AGAIN_MS = 15_000;
 const ASK_AGAIN_FOR_CALLER_MS = 2_000;
 /** Callers this close together (a layer's scale and its name) are one question. */
 const SAME_MOMENT_MS = 100;
-const MAX_REQUESTS_AT_ONCE = 2;
 
 type MetaRequest<T> = (options: { signal: AbortSignal }) => Promise<T>;
 
@@ -133,91 +132,79 @@ interface Asking<T> {
 }
 
 /**
- * The first answer to `request`. A request with no answer for 15 seconds gets a second one alongside
- * it: the first may be dead (a dropped connection) or only slow, so it keeps going until its own time
- * limit. This goes on until one answers, since a map without its scale draws no markers. `answer`
- * rejects when a request fails outright with no other still going, or when `stop` aborts.
+ * The first answer to `request`. An unanswered request may be dead (a dropped connection) or only
+ * slow, so another goes out alongside it 15 seconds after the last, until one answers: a map without
+ * its scale draws no markers. Two go at most. The oldest keeps going until its own time limit, so a
+ * slow answer can still arrive, and each new one takes the place of the newer.
  *
- * The requests going may all have been sent before the connection came back, so a caller that joins
- * later gets a new one, once the newest has gone 2 seconds without an answer or has failed. When two
- * are going it takes the place of the oldest, which first gets its 15 seconds: replacing requests any
- * sooner could cut off every answer of a slow connection.
+ * The requests going may all have been sent before the connection came back, so for a caller that
+ * joins later the next one goes out 2 seconds after the last, or as soon as all have failed.
+ *
+ * `answer` rejects when a request fails outright with no other still going, or when `stop` aborts.
  */
 function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefined): Asking<T> {
 	if (stop?.aborted) return { answer: Promise.reject(stop.reason), join() {} };
 
-	interface Going {
-		controller: AbortController;
-		at: number;
-		/** How old it may be for a new caller to count it as its own. */
-		sharedFor: number;
-	}
-	/** Oldest first. */
-	let going: Going[] = [];
+	/** Oldest first; two at most. */
+	let going: AbortController[] = [];
 	let done = false;
-	let interval: ReturnType<typeof setInterval> | undefined;
-	let callerTimer: ReturnType<typeof setTimeout> | undefined;
+	let askedAt = 0;
+	let askedForCaller = false;
+	/** Someone joined since the last request went out. */
+	let callerWaiting = false;
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	const { promise, resolve, reject } = deferred<T>();
 
 	const finish = (settle: () => void) => {
 		if (done) return;
 		done = true;
-		clearInterval(interval);
-		clearTimeout(callerTimer);
+		clearTimeout(timer);
 		stop?.removeEventListener("abort", onStop);
 		settle();
-		for (const { controller } of going.splice(0)) controller.abort();
+		for (const controller of going.splice(0)) controller.abort();
 	};
 	const onStop = () => finish(() => reject(stop!.reason));
 
-	const ask = (sharedFor: number) => {
-		// Counted from the newest request, whatever started it.
-		clearInterval(interval);
-		interval = setInterval(() => {
-			if (going.length < MAX_REQUESTS_AT_ONCE) ask(0);
-		}, ASK_AGAIN_MS);
-		clearTimeout(callerTimer);
-		callerTimer = undefined;
+	/** Counted from the last request, not the newest still going: one that fails at once can't loop. */
+	const schedule = () => {
+		clearTimeout(timer);
+		const wait = callerWaiting ? ASK_AGAIN_FOR_CALLER_MS : ASK_AGAIN_MS;
+		timer = setTimeout(() => ask(callerWaiting), askedAt + wait - performance.now());
+	};
 
-		const mine: Going = { controller: new AbortController(), at: performance.now(), sharedFor };
-		const replaced = going.length >= MAX_REQUESTS_AT_ONCE ? going.shift() : undefined;
+	const ask = (forCaller: boolean) => {
+		const mine = new AbortController();
+		const replaced = going.length > 1 ? going.pop() : undefined;
 		going.push(mine);
-		replaced?.controller.abort();
-		withTimeLimit(
-			REQUEST_TIME_LIMIT_MS,
-			(signal) => request({ signal }),
-			mine.controller.signal
-		).then(
+		askedAt = performance.now();
+		askedForCaller = forCaller;
+		callerWaiting = false;
+		schedule();
+		replaced?.abort();
+		withTimeLimit(REQUEST_TIME_LIMIT_MS, (signal) => request({ signal }), mine.signal).then(
 			(value) => finish(() => resolve(value)),
 			(error: unknown) => {
 				// Replaced, or the answer is in.
 				if (!going.includes(mine)) return;
 				going = going.filter((other) => other !== mine);
-				const timedOut = error instanceof DOMException && error.name === "TimeoutError";
 				if (going.length > 0) return;
+				const timedOut = error instanceof DOMException && error.name === "TimeoutError";
 				// A caller still waiting for its own request isn't failed by the ones before it.
-				if (callerTimer !== undefined) ask(ASK_AGAIN_FOR_CALLER_MS);
-				else if (!timedOut) finish(() => reject(error));
+				if (callerWaiting || timedOut) ask(callerWaiting);
+				else finish(() => reject(error));
 			}
 		);
 	};
 
 	const join = () => {
-		if (done) return;
-		const now = performance.now();
-		const newest = going.at(-1);
-		const age = newest ? now - newest.at : Infinity;
-		if (newest && age < newest.sharedFor) return;
-		const wait = Math.max(
-			ASK_AGAIN_FOR_CALLER_MS - age,
-			going.length >= MAX_REQUESTS_AT_ONCE ? ASK_AGAIN_MS - (now - going[0].at) : 0
-		);
-		if (wait <= 0) ask(ASK_AGAIN_FOR_CALLER_MS);
-		else callerTimer ??= setTimeout(() => ask(ASK_AGAIN_FOR_CALLER_MS), wait);
+		if (done || (askedForCaller && performance.now() - askedAt < SAME_MOMENT_MS)) return;
+		callerWaiting = true;
+		if (performance.now() - askedAt >= ASK_AGAIN_FOR_CALLER_MS) ask(true);
+		else schedule();
 	};
 
 	stop?.addEventListener("abort", onStop, { once: true });
-	ask(SAME_MOMENT_MS);
+	ask(true);
 	return { answer: promise, join };
 }
 

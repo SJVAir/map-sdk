@@ -114,9 +114,9 @@ export function maptilerKeyTransform(key: string): (url: string) => { url: strin
 
 type SetStyle = MaptilerMap["setStyle"];
 /**
- * A private field of MapTiler's `Map` (SDK 4.2). `GlMap` depends on 4.2 internals (this field,
- * `setStyle(null)`'s fallback, and `monitorStyleUrl` and `styleInProcess`), which is why package.json pins `~4.2.0`: re-check both on any SDK
- * upgrade.
+ * A private field of MapTiler's `Map` (SDK 4.2). `GlMap` depends on 4.2 internals: this field,
+ * `setStyle(null)`'s fallback, `monitorStyleUrl` and `styleInProcess`. That is why package.json pins
+ * `~4.2.0`: check all four again on any SDK upgrade.
  */
 type SpaceboxLoadingState = { styleLoadedCallbackFired: boolean };
 

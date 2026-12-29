@@ -106,8 +106,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
 - **Data** (`src/lib/data/`, entry `./data`): types (`DataSource`, `FeatureRef`,
   `SpatialSelection`, `FireFeatureProperties`), `Scale` helpers (`levelFor`, `NO_LEVEL`), refs,
   selection rules, `staticSource`, `WEATHER_DATASET` and `weatherEntryType`, and the three
-  providers (`metadata` (optional `datasetNote(ref)`; the default one asks again every 15 s, two at
-  most, and at once for a new question on a request unanswered for 2 s), `messages`, `format`) with defaults
+  providers (`metadata` (optional `datasetNote(ref)`; the default one asks again 15 s
+  after its last request, or 2 s after it for a new question, two at most, the newer one replaced), `messages`, `format`) with defaults
   (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific; the optional
   `shortDateTime`/`shortDate` give "Mon Dec 14, 7:30 am"/"Dec 13", read through `shortDateTimeOf`/
   `shortDateOf`, which fall back to `dateTime` for a host's provider without them; the optional

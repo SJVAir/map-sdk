@@ -1514,7 +1514,7 @@ local sjvair.com stack at `http://localhost:8000`.
   "Reference-grade" and "Low-cost sensors" headings in the Monitors menu. All of it now follows the
   retry.
 - **The default metadata provider asks again for a new question.** A question that joins a request
-  unanswered for 2 seconds sends another. A first load whose metadata takes longer than that may
+  still unanswered after 2 seconds sends another. A first load whose metadata takes longer than that may
   therefore ask for it twice.
 - **A layer whose scale is `"unavailable"` asks for it again** when its source becomes ready, after 15
   seconds, and then every minute. It used to keep that answer until the map or the basemap changed.

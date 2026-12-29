@@ -596,7 +596,7 @@ describe("when the server stops answering", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
-	it("replaces the oldest of two for a new caller, whose dropped request fails nobody", async () => {
+	it("replaces the newer of two for a new caller, and the dropped ones fail nobody", async () => {
 		const drops: Array<(e: Error) => void> = [];
 		const dropped = () => new Promise<never>((_, reject) => drops.push(reject));
 		getMonitorsMeta
@@ -609,8 +609,8 @@ describe("when the server stops answering", () => {
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
 		const scale = meta.scale(pm25);
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
-		expect(signalOf(0).aborted).toBe(true);
-		expect(signalOf(1).aborted).toBe(false);
+		expect(signalOf(0).aborted).toBe(false);
+		expect(signalOf(1).aborted).toBe(true);
 		for (const drop of drops) drop(new Error("dropped"));
 		expect(await scale).toEqual(pm25Scale);
 		expect(await first).toEqual(pm25Scale);
@@ -714,7 +714,9 @@ describe("when the server stops answering", () => {
 		void meta.scale(pm25);
 		await seconds(1);
 		expect(answered).toHaveBeenCalledWith(pm25Scale);
-		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
+		// The first request answered; only the newer one was replaced.
+		expect(signalOf(1).aborted).toBe(true);
 	});
 
 	it("several callers at once get one new request, and the next retry gets another", async () => {
@@ -724,17 +726,61 @@ describe("when the server stops answering", () => {
 		await seconds(5);
 		void meta.scale(pm25);
 		void meta.monitorGroups!();
-		await seconds(1);
-		void meta.monitorGroups!();
+		void meta.scale(pm25);
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
-		await seconds(2);
-		// The oldest gets its 15 seconds before another takes its place.
-		const next = meta.scale(pm25);
-		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		await seconds(3);
 		getMonitorsMeta.mockResolvedValue(monitorsMeta());
-		await seconds(7);
-		expect(await next).toEqual(pm25Scale);
+		expect(await meta.scale(pm25)).toEqual(pm25Scale);
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
+	});
+
+	for (const joinsAt of [0.5, 3]) {
+		it(`two hung requests don't stop the 15 s repeat (a second caller at ${joinsAt} s)`, async () => {
+			getMonitorsMeta.mockImplementation(hang);
+			const meta = createDefaultMetadata();
+			const answered = vi.fn();
+			void meta.scale(pm25).then(answered);
+			await seconds(joinsAt);
+			void meta.scale(pm25);
+			await seconds(4 - joinsAt);
+			expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+			getMonitorsMeta.mockResolvedValue(monitorsMeta());
+			await seconds(14.5);
+			expect(answered).toHaveBeenCalledWith(pm25Scale);
+			expect(vi.getTimerCount()).toBe(0);
+		});
+	}
+
+	it("a caller that joins another's young request still gets its own, hung or dropped", async () => {
+		for (const drops of [false, true]) {
+			getMonitorsMeta.mockReset();
+			const drop: Array<(e: Error) => void> = [];
+			const held = () => new Promise<never>((_, reject) => drop.push(reject));
+			getMonitorsMeta.mockImplementation(held);
+			const meta = createDefaultMetadata();
+			void meta.scale(pm25);
+			await seconds(2);
+			void meta.scale(pm25);
+			await seconds(1.5);
+			expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+			getMonitorsMeta.mockResolvedValue(monitorsMeta());
+			const answered = vi.fn();
+			void meta.scale(pm25).then(answered);
+			if (drops) for (const d of drop) d(new Error("dropped"));
+			await seconds(drops ? 0 : 0.6);
+			expect(answered).toHaveBeenCalledWith(pm25Scale);
+			expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
+		}
+	});
+
+	it("doesn't ask in a loop while one request hangs and the next ones fail at once", async () => {
+		getMonitorsMeta.mockImplementationOnce(hang).mockRejectedValue(new Error("down"));
+		const scale = createDefaultMetadata().scale(pm25);
+		await seconds(44);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
+		await seconds(2);
+		expect(await scale).toBe("unavailable");
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it("takes a slow first answer that arrives after the second request started", async () => {
