@@ -88,6 +88,14 @@ person too.
   (`shiftNotices`). Do the same for any fixture the code filters by the clock.
 - **Opening the List closes an open toolbar menu** (focus leaves it). Reopen the menu before using
   its rows again.
+- **Before a `page.reload()`, wait for the maps' usage reports.** WebKit makes a page error ("due to
+  access control checks") of a request sent just as the page starts to reload, and MapTiler's SDK
+  sends one per map 2 seconds after it is made. The keyboard test failed once in CI by it (1.7.0);
+  reproduced by calling `location.reload()` as the report was sent, never a millisecond later.
+- **WebKit runs locally in CI's Playwright image:** `podman run --rm --network none -e HOME=/root -v
+  "$PWD":/w:O <image in ci.yml>`, then `npx playwright test --project webkit` in `/w` (`:O` keeps the
+  container's writes out of the worktree).
+- **CI passes with a flaky test** (one retry), so read the log for "flaky" before merging.
 - **`npx playwright test --project chromium e2e/x.spec.ts` reads the file as a project name.**
   Write `--project=chromium`.
 
