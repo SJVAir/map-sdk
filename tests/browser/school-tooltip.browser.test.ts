@@ -80,6 +80,8 @@ describe("schoolsPlugin with a map", () => {
 		map.setCardEnabled(true);
 		render(MapTooltip, { map, card: true, project: () => ({ x: 100, y: 100 }) });
 		const id = `${map.uid}:schools:points:school`;
+		// The markers go on the map once their images have loaded.
+		await expect.poll(() => gl.layers.map((l) => l.id)).toContain(id);
 		gl.setRenderedFeatures([
 			{
 				layer: { id },

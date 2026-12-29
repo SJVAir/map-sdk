@@ -28,6 +28,8 @@ describe("hmsFirePlugin hotspot tooltips", () => {
 		map.attach(gl);
 		await tick();
 		const id = (local: string) => `${map.uid}:hms-fire:${local}`;
+		// The markers go on the map once their images have loaded.
+		await expect.poll(() => gl.layers.map((l) => l.id)).toContain(id("hotspots:points"));
 		gl.setRenderedFeatures([
 			{
 				layer: { id: id("hotspots:points") },
