@@ -1,5 +1,5 @@
 import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BasemapState, type BasemapConfig } from "../../../src/lib/core/basemap.svelte.js";
 import { createMap } from "../../../src/lib/core/create-map.svelte.js";
 import type { MapPlugin } from "../../../src/lib/core/plugin.js";
@@ -180,6 +180,99 @@ describe("BasemapState", () => {
 		flushSync();
 		expect(runs).toBe(1);
 		stop();
+	});
+});
+
+describe("BasemapState: a style that can't be loaded", () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	function opening() {
+		const gl = createFakeGl({ styleLoaded: false });
+		const basemap = new BasemapState(config);
+		const ready = vi.fn();
+		basemap.attach(gl, ready);
+		return { gl, basemap, ready, setStyle: vi.spyOn(gl, "setStyle") };
+	}
+
+	it("says the first style failed, and select(current) loads it again, as often as needed", () => {
+		const { gl, basemap, ready, setStyle } = opening();
+		expect(basemap.failed).toBe(false);
+		// A tile's failure is not the style's.
+		gl.emit("error", { error: { url: "https://tiles.test/tile.png" } });
+		expect(basemap.failed).toBe(false);
+		for (let i = 1; i <= 3; i++) {
+			gl.emit("error", failure("streets"));
+			expect(basemap.failed).toBe(true);
+			expect(basemap.current).toBe("streets");
+			basemap.select(basemap.current);
+			expect(basemap.failed).toBe(false);
+			expect(setStyle).toHaveBeenCalledTimes(i);
+		}
+		gl.fireStyleLoad();
+		expect(ready).toHaveBeenCalledTimes(1);
+		expect(basemap.failed).toBe(false);
+		basemap.select(basemap.current);
+		expect(setStyle).toHaveBeenCalledTimes(3);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("counts 45 seconds without an answer as failed, again after a retry", () => {
+		const { gl, basemap, setStyle } = opening();
+		for (let i = 0; i < 2; i++) {
+			vi.advanceTimersByTime(44_999);
+			expect(basemap.failed).toBe(false);
+			vi.advanceTimersByTime(1);
+			expect(basemap.failed).toBe(true);
+			basemap.select(basemap.current);
+		}
+		expect(setStyle).toHaveBeenCalledTimes(2);
+		gl.fireStyleLoad();
+		expect(basemap.failed).toBe(false);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("still uses a style that arrives after the limit", () => {
+		const { gl, basemap, setStyle } = opening();
+		vi.advanceTimersByTime(60_000);
+		expect(basemap.failed).toBe(true);
+		gl.fireStyleLoad();
+		expect(basemap.failed).toBe(false);
+		// It counts as shown: selecting it loads nothing.
+		basemap.select("streets");
+		expect(setStyle).not.toHaveBeenCalled();
+	});
+
+	it("a later style with no answer falls back to the one that loaded", () => {
+		const { gl, basemap } = opening();
+		gl.fireStyleLoad();
+		basemap.select("dark");
+		vi.advanceTimersByTime(45_000);
+		expect(basemap.current).toBe("streets");
+		expect(basemap.failed).toBe(false);
+		gl.fireStyleLoad();
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("detach leaves no timer or listener", () => {
+		const { gl, basemap } = opening();
+		basemap.detach();
+		expect(vi.getTimerCount()).toBe(0);
+		expect(gl.listeners).toEqual([]);
+	});
+
+	it("sets the plugins up once when a retried first style loads", () => {
+		const map = createMap({ config: { maptilerKey: "k", basemaps: config } });
+		const setup = vi.fn(() => () => {});
+		map.addPlugin({ id: "p", setup } as unknown as MapPlugin);
+		const gl = createFakeGl({ styleLoaded: false });
+		map.attach(gl);
+		gl.emit("error", failure("streets"));
+		map.basemap.select(map.basemap.current);
+		expect(setup).not.toHaveBeenCalled();
+		gl.fireStyleLoad();
+		expect(setup).toHaveBeenCalledTimes(1);
+		map.destroy();
 	});
 });
 

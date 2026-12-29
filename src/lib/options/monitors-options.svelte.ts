@@ -1,7 +1,8 @@
-import { SvelteMap } from "svelte/reactivity";
+import { createSubscriber, SvelteMap } from "svelte/reactivity";
 import type { MapContext } from "../core/create-map.svelte.js";
 import type { MonitorGroup } from "../data/metadata.js";
 import { circle, triangle } from "../plugins/icons.js";
+import { FIRST_REPEAT_MS, REPEAT_MS } from "../plugins/scale-resolution.svelte.js";
 import { monitorShape } from "../presets/monitors.js";
 import type {
 	OptionCheckbox,
@@ -117,6 +118,22 @@ export function monitorsOptions(map: MapContext): MonitorsOptions {
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, not reactive
 	const asked = new Set<string>();
 
+	// The keys answered "unavailable": a request may only have failed, so they are asked again.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- bookkeeping, not reactive
+	const unanswered = new Set<string>();
+	/**
+	 * While something that shows the options is on the page: asks for the unanswered keys again
+	 * after 15 seconds, then every minute. The reader re-runs, and that asks.
+	 */
+	const askAgainLater = createSubscriber((update) => {
+		let timer = setTimeout(function again() {
+			for (const key of unanswered) asked.delete(key);
+			if (unanswered.size > 0) update();
+			timer = setTimeout(again, REPEAT_MS);
+		}, FIRST_REPEAT_MS);
+		return () => clearTimeout(timer);
+	});
+
 	/** Starts `fetch` once per `key`, outside the reader's tracking, storing its answer with `store`. */
 	function ask<T>(key: string, fetch: () => Promise<T> | undefined, store: (v: T) => void) {
 		if (asked.has(key)) return;
@@ -130,7 +147,14 @@ export function monitorsOptions(map: MapContext): MonitorsOptions {
 				console.error("map-sdk: a metadata provider method failed", error);
 				return;
 			}
-			p?.then(store, () => asked.delete(key));
+			p?.then(
+				(v) => {
+					if (v === "unavailable") unanswered.add(key);
+					else unanswered.delete(key);
+					store(v);
+				},
+				() => asked.delete(key)
+			);
 		});
 	}
 
@@ -252,8 +276,10 @@ export function monitorsOptions(map: MapContext): MonitorsOptions {
 			const shown = input.pollutant
 				? input.types.filter((t) => typeReports(t, input.pollutant!))
 				: input.types;
-			const known = groupsKnown();
-			const color = levelColor(input.pollutant);
+			// Only asked for once there are types to show: an answer from before the monitors load could
+			// be a failure, and nothing would show it anyway.
+			const known = input.types.length > 0 ? groupsKnown() : [];
+			const color = input.types.length > 0 ? levelColor(input.pollutant) : null;
 			const keyOf = (type: string) => {
 				const key = typeGroup(type);
 				return key && known.some((g) => g.key === key) ? key : null;
@@ -327,6 +353,7 @@ export function monitorsOptions(map: MapContext): MonitorsOptions {
 				disabled: Boolean(input.none && input.pollutant === null),
 				rows
 			});
+			if (unanswered.size > 0) askAgainLater();
 			return { groups, defaults };
 		}
 	};

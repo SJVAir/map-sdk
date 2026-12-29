@@ -1,5 +1,5 @@
 import { flushSync } from "svelte";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMap } from "../../../src/lib/core/create-map.svelte.js";
 import type { MetadataProvider, MonitorGroup } from "../../../src/lib/data/metadata.js";
 import {
@@ -9,6 +9,7 @@ import {
 import type { OptionGroup, OptionRow } from "../../../src/lib/options/types.js";
 import { rootEffect } from "../../fixtures/effects.svelte.js";
 import { pm25Scale } from "../../fixtures/scales.js";
+import { Box } from "../../fixtures/sources.svelte.js";
 
 const GROUPS: MonitorGroup[] = [
 	{ key: "reference", label: "Reference-grade", order: 0 },
@@ -256,5 +257,82 @@ describe("monitorsOptions", () => {
 			pollutant: "o3"
 		});
 		expect(svg(group(result.groups, "monitors")!.rows[0])).toContain("var(--muted");
+	});
+});
+
+describe("monitorsOptions when the metadata fails", () => {
+	beforeEach(() => void vi.useFakeTimers());
+	afterEach(() => void vi.useRealTimers());
+
+	const input: MonitorsOptionsInput = {
+		types: ["airnow", "purpleair"],
+		pollutants: ["pm25"],
+		pollutant: "pm25"
+	};
+	const HEADINGS = ["[Reference-grade: AirNow]", "[Low-cost sensors: PurpleAir]"];
+
+	/** Shows the options the way a host's `$derived` does, until `stop`. */
+	function show(box: { value: MonitorsOptionsInput }, metadata: MetadataProvider) {
+		const map = createMap({ config: { maptilerKey: "k" }, metadata });
+		const options = monitorsOptions(map);
+		let rows: string[] = [];
+		const stop = rootEffect(() => {
+			rows = labels(group(options.groups(box.value).groups, "monitors")?.rows ?? []) as string[];
+		});
+		const pass = async (ms = 0) => {
+			await vi.advanceTimersByTimeAsync(ms);
+			flushSync();
+			await vi.advanceTimersByTimeAsync(0);
+			flushSync();
+		};
+		return { rows: () => rows, stop, pass };
+	}
+
+	it("asks for the groups only once there are types", async () => {
+		const monitorGroups = vi.fn(() => Promise.resolve(GROUPS));
+		const box = new Box<MonitorsOptionsInput>({ types: [], pollutants: [], pollutant: null });
+		const { rows, stop, pass } = show(box, provider({ monitorGroups }));
+		await pass();
+		expect(monitorGroups).not.toHaveBeenCalled();
+		box.value = input;
+		await pass();
+		expect(rows()).toEqual(HEADINGS);
+		expect(monitorGroups).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	it("asks again after 15 seconds, then every minute, until the groups come", async () => {
+		const monitorGroups = vi.fn<NonNullable<MetadataProvider["monitorGroups"]>>(() =>
+			Promise.resolve("unavailable")
+		);
+		const { rows, stop, pass } = show(
+			new Box<MonitorsOptionsInput>(input),
+			provider({ monitorGroups })
+		);
+		await pass();
+		expect(rows()).toEqual(["AirNow", "PurpleAir"]);
+		await pass(14_000);
+		expect(monitorGroups).toHaveBeenCalledTimes(1);
+		await pass(1_000);
+		expect(monitorGroups).toHaveBeenCalledTimes(2);
+		await pass(59_000);
+		expect(monitorGroups).toHaveBeenCalledTimes(2);
+		monitorGroups.mockResolvedValue(GROUPS);
+		await pass(1_000);
+		expect(rows()).toEqual(HEADINGS);
+		await pass(300_000);
+		expect(monitorGroups).toHaveBeenCalledTimes(3);
+		expect(vi.getTimerCount()).toBe(0);
+		stop();
+	});
+
+	it("stops asking once nothing shows the options", async () => {
+		const monitorGroups = vi.fn(() => Promise.resolve("unavailable" as const));
+		const { stop, pass } = show(new Box<MonitorsOptionsInput>(input), provider({ monitorGroups }));
+		await pass();
+		stop();
+		await pass(300_000);
+		expect(monitorGroups).toHaveBeenCalledTimes(1);
+		expect(vi.getTimerCount()).toBe(0);
 	});
 });

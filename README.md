@@ -1407,7 +1407,23 @@ $effect(() => map.setCooperativeGestures(!fullscreen));
 `map.ready` is reactive: true once the attached map's style has loaded, the map has gone idle
 for the first time, and any queued plugin setups have run; false again on detach and while a
 basemap switch reloads the style. Adding a plugin to a ready map leaves it true. Show a load screen
-until it is true. `map.gl` is the attached GL map (or `null`), reactive.
+until it is true, or until `map.basemap.failed` is: the basemap couldn't be loaded, so `ready` stays
+false until it is loaded again. `map.gl` is the attached GL map (or `null`), reactive.
+
+`map.basemap.failed` is reactive too. It turns true when the first basemap fails to load (the map was
+opened offline, for example) or has no answer after 45 seconds, and when a later basemap and the one
+the map goes back to both fail. `map.basemap.select(map.basemap.current)` loads it again, as often as
+needed; `failed` is false while it loads. A basemap that arrives after the 45 seconds is still used,
+and clears `failed` by itself. A basemap whose `style` is an object, not a URL, never sets it.
+
+```svelte
+{#if map.basemap.failed}
+	<p>The map couldn't be loaded.</p>
+	<button onclick={() => map.basemap.select(map.basemap.current)}>Try again</button>
+{:else if !map.ready}
+	<p>Loading…</p>
+{/if}
+```
 
 `maptilerMap(map)` returns it as a MapTiler `Map` (or `null` while detached). It is an escape hatch
 for markers and popups only: never add sources or layers through it, because plugins own those.
@@ -1489,6 +1505,28 @@ local sjvair.com stack at `http://localhost:8000`.
    ```
 
 ## Changes
+
+### 1.7.0
+
+- **The map comes back whole after Try again.** When requests had gone unanswered or failed while the
+  map opened, tapping Try again brought the monitors back without the rest: no markers for up to 15
+  seconds, or none at all until the map was reopened, raw names in the toolbar, and no
+  "Reference-grade" and "Low-cost sensors" headings in the Monitors menu. All of it now follows the
+  retry.
+- **The default metadata provider asks again for a new question.** A question that joins a request
+  unanswered for 2 seconds sends another at once, in place of the oldest when two are going. A first
+  load whose metadata takes longer than that may therefore ask for it twice.
+- **A layer whose scale is `"unavailable"` asks for it again** when its source becomes ready, after 15
+  seconds, and then every minute. It used to keep that answer until the map or the basemap changed.
+  `monitorsOptions` does the same for its names and headings while the toolbar is shown. A host's own
+  `MetadataProvider` is asked at that pace for as long as it answers `"unavailable"`.
+- **`monitorsOptions` asks for the groups only once it is given `types`.**
+- **New: `map.basemap.failed`,** true while the map has no basemap because it couldn't be loaded.
+  Before, a map opened offline stayed not `ready` for good, and nothing said so. Now
+  `map.basemap.select(map.basemap.current)` loads it again (see "Ready, and reaching the GL map").
+- **A basemap request has 45 seconds.** With no answer by then, a later switch goes back to the
+  basemap that was showing, as it does when the request fails.
+- No new message keys. Nothing removed.
 
 ### 1.6.1
 

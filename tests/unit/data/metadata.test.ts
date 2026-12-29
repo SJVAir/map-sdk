@@ -575,14 +575,112 @@ describe("when the server stops answering", () => {
 		getMonitorsMeta.mockImplementationOnce(hang).mockResolvedValue(monitorsMeta());
 		const meta = createDefaultMetadata();
 		void meta.monitorGroups!();
-		await seconds(10);
+		await seconds(1);
 		const scale = meta.scale(pm25);
-		await seconds(4.9);
+		await seconds(13.9);
 		expect(getMonitorsMeta).toHaveBeenCalledTimes(1);
 		await seconds(0.2);
 		expect(await scale).toEqual(pm25Scale);
 		expect(signalOf(0).aborted).toBe(true);
 		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("asks at once for a caller that joins a request unanswered for 2 seconds", async () => {
+		getMonitorsMeta.mockImplementationOnce(hang).mockResolvedValue(monitorsMeta());
+		const meta = createDefaultMetadata();
+		void meta.monitorGroups!();
+		await seconds(2);
+		const scale = meta.scale(pm25);
+		await seconds(0);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		expect(await scale).toEqual(pm25Scale);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("replaces the oldest of two for a new caller, whose dropped request fails nobody", async () => {
+		const drops: Array<(e: Error) => void> = [];
+		const dropped = () => new Promise<never>((_, reject) => drops.push(reject));
+		getMonitorsMeta
+			.mockImplementationOnce(dropped)
+			.mockImplementationOnce(dropped)
+			.mockResolvedValue(monitorsMeta());
+		const meta = createDefaultMetadata();
+		const first = meta.scale(pm25);
+		await seconds(20);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		const scale = meta.scale(pm25);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
+		expect(signalOf(0).aborted).toBe(true);
+		expect(signalOf(1).aborted).toBe(false);
+		for (const drop of drops) drop(new Error("dropped"));
+		expect(await scale).toEqual(pm25Scale);
+		expect(await first).toEqual(pm25Scale);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("gives a repeat sent just before the caller came 2 seconds, then asks again", async () => {
+		getMonitorsMeta
+			.mockImplementationOnce(hang)
+			.mockImplementationOnce(hang)
+			.mockResolvedValue(monitorsMeta());
+		const meta = createDefaultMetadata();
+		void meta.monitorGroups!();
+		await seconds(15.5);
+		const scale = meta.scale(pm25);
+		await seconds(1.4);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		await seconds(0.2);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
+		expect(await scale).toEqual(pm25Scale);
+	});
+
+	it("asks again at once when the old requests fail while a new caller waits its 2 seconds", async () => {
+		const drops: Array<(e: Error) => void> = [];
+		const dropped = () => new Promise<never>((_, reject) => drops.push(reject));
+		getMonitorsMeta
+			.mockImplementationOnce(dropped)
+			.mockImplementationOnce(dropped)
+			.mockResolvedValue(monitorsMeta());
+		const meta = createDefaultMetadata();
+		void meta.monitorGroups!();
+		await seconds(15.5);
+		const scale = meta.scale(pm25);
+		for (const drop of drops) drop(new Error("dropped"));
+		expect(await scale).toEqual(pm25Scale);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("fails when the new caller's own request fails", async () => {
+		let drop!: (e: Error) => void;
+		getMonitorsMeta
+			.mockImplementationOnce(() => new Promise<never>((_, reject) => (drop = reject)))
+			.mockRejectedValue(new Error("down"));
+		const meta = createDefaultMetadata();
+		void meta.monitorGroups!();
+		await seconds(5);
+		const scale = meta.scale(pm25);
+		await seconds(0);
+		drop(new Error("dropped"));
+		expect(await scale).toBe("unavailable");
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	it("several callers at once get one new request, and the next retry gets another", async () => {
+		getMonitorsMeta.mockImplementation(hang);
+		const meta = createDefaultMetadata();
+		void meta.scale(pm25);
+		await seconds(5);
+		void meta.scale(pm25);
+		void meta.monitorGroups!();
+		await seconds(1);
+		void meta.monitorGroups!();
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		await seconds(2);
+		getMonitorsMeta.mockResolvedValue(monitorsMeta());
+		expect(await meta.scale(pm25)).toEqual(pm25Scale);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(3);
 	});
 
 	it("takes a slow first answer that arrives after the second request started", async () => {

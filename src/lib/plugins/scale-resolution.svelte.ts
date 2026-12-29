@@ -21,6 +21,10 @@ export const NO_SCALE: Scale = {
 type ScaleInput = ScaleRef | Scale | null;
 export type Resolved = Scale | "unavailable";
 
+/** When an "unavailable" answer is asked for again: soon once, then at a steady, slow pace. */
+export const FIRST_REPEAT_MS = 15_000;
+export const REPEAT_MS = 60_000;
+
 /** The dataset of a source whose scale is a `ScaleRef`; `undefined` for a literal scale or none. */
 export function datasetOf(source: DataSource): string | undefined {
 	const input = source.scale;
@@ -71,7 +75,11 @@ export function createScaleResolver<P extends MapFeatureProperties>(
 		input: ScaleInput;
 		precision: number | null;
 		label: string | null;
+		/** The metadata had an answer; an "unavailable" one is asked for again. */
+		known: boolean;
 	} | null>(null);
+	/** Only the change matters: a poll's fresh "ready" status asks nothing again. */
+	const ready = $derived(source.status.state === "ready");
 
 	function current(): Resolved | null {
 		const input = source.scale;
@@ -113,44 +121,84 @@ export function createScaleResolver<P extends MapFeatureProperties>(
 		return scale !== null && scale !== "unavailable" && scale.kind === "range" ? 0 : 1;
 	}
 
+	/**
+	 * Asks for the scale input's metadata in a plugin effect, and again while it is "unavailable" (a
+	 * request may only have failed): after 15 seconds, then every minute. It also asks again when the
+	 * source becomes ready, so markers that come back with a retry get their scale right away.
+	 */
+	function trackAnswer<T>(
+		ctx: PluginContext,
+		isDead: () => boolean,
+		known: (input: ScaleRef) => boolean,
+		ask: (input: ScaleRef, signal: AbortSignal) => Promise<T | "unavailable">,
+		store: (input: ScaleRef, answer: T | "unavailable") => void
+	): void {
+		ctx.effect(() => {
+			const input = source.scale;
+			if (input === null || isScale(input)) return;
+			void ready;
+			if (untrack(() => known(input))) return;
+			const controller = new AbortController();
+			const gone = () => isDead() || controller.signal.aborted;
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			let delay = FIRST_REPEAT_MS;
+			let warned = false;
+			const run = () => {
+				const unavailable = () => {
+					store(input, "unavailable");
+					timer = setTimeout(run, delay);
+					delay = REPEAT_MS;
+				};
+				ask(input, controller.signal).then(
+					(answer) => {
+						if (gone()) return;
+						if (answer === "unavailable") unavailable();
+						else store(input, answer);
+					},
+					(error: unknown) => {
+						if (gone()) return;
+						if (!warned) {
+							console.warn(`map-sdk: plugin "${pluginId}" could not read its metadata`, error);
+						}
+						warned = true;
+						unavailable();
+					}
+				);
+			};
+			run();
+			return () => {
+				controller.abort();
+				clearTimeout(timer);
+			};
+		});
+	}
+
 	function track(ctx: PluginContext, isDead: () => boolean): void {
-		ctx.effect(() => {
-			const input = source.scale;
-			if (input === null || isScale(input)) return;
-			if (untrack(() => hint)?.input === input) return;
-			const controller = new AbortController();
-			// A display hint only: a failure keeps the default.
-			ctx.metadata.entryType(input, controller.signal).then(
-				(info) => {
-					if (isDead() || controller.signal.aborted) return;
-					hint =
-						info === "unavailable"
-							? { input, precision: null, label: null }
-							: { input, precision: info.precision, label: info.label };
-				},
-				() => {}
-			);
-			return () => controller.abort();
-		});
-		ctx.effect(() => {
-			const input = source.scale;
-			if (input === null || isScale(input)) return;
-			// Already resolved by an earlier setup; an "unavailable" result is retried.
-			const known = untrack(() => resolution);
-			if (known?.input === input && known.scale !== "unavailable") return;
-			const controller = new AbortController();
-			ctx.metadata.scale(input, controller.signal).then(
-				(scale) => {
-					if (!isDead() && !controller.signal.aborted) resolution = { input, scale };
-				},
-				(error: unknown) => {
-					if (isDead() || controller.signal.aborted) return;
-					console.warn(`map-sdk: plugin "${pluginId}" could not resolve its scale`, error);
-					resolution = { input, scale: "unavailable" };
+		// A display hint only: without an answer, the defaults stay.
+		trackAnswer(
+			ctx,
+			isDead,
+			(input) => hint?.input === input && hint.known,
+			(input, signal) => ctx.metadata.entryType(input, signal),
+			(input, info) => {
+				if (info !== "unavailable") {
+					hint = { input, precision: info.precision, label: info.label, known: true };
+				} else if (hint?.input !== input) {
+					hint = { input, precision: null, label: null, known: false };
 				}
-			);
-			return () => controller.abort();
-		});
+			}
+		);
+		trackAnswer(
+			ctx,
+			isDead,
+			(input) => resolution?.input === input && resolution.scale !== "unavailable",
+			(input, signal) => ctx.metadata.scale(input, signal),
+			(input, scale) => {
+				// The same "unavailable" again changes nothing on the map.
+				if (scale === "unavailable" && current() === "unavailable") return;
+				resolution = { input, scale };
+			}
+		);
 	}
 
 	return { current, legend, precision, track };

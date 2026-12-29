@@ -131,6 +131,62 @@ describe("pointsPlugin", () => {
 		expect("tooltipOnTouch" in pointsPlugin({ ...base, tooltipOnTouch: true })).toBe(false);
 	});
 
+	describe("a scale that can't be had yet", () => {
+		beforeEach(() => void vi.useFakeTimers());
+		afterEach(() => void vi.useRealTimers());
+
+		it("is asked for again when the source becomes ready, and not by later polls", async () => {
+			const source = new TestSource<Props>({ features: null, scale: PM25_REF });
+			source.status = { state: "loading" };
+			const meta = metadata("unavailable");
+			const { gl, host } = await setup({ source }, meta);
+			await settle();
+			expect(meta.scale).toHaveBeenCalledTimes(1);
+			meta.scale.mockResolvedValue(pm25Scale);
+			source.features = points(ROWS);
+			source.status = { state: "ready" };
+			flushSync();
+			await settle();
+			expect(meta.scale).toHaveBeenCalledTimes(2);
+			expect(layerIds(gl)).not.toEqual([]);
+			source.status = { state: "ready" };
+			flushSync();
+			await vi.advanceTimersByTimeAsync(300_000);
+			expect(meta.scale).toHaveBeenCalledTimes(2);
+			host.detach();
+		});
+
+		it("is asked for after 15 seconds, then every minute, and never after a teardown", async () => {
+			const source = new TestSource<Props>({ features: points(ROWS), scale: PM25_REF });
+			const meta = metadata("unavailable");
+			const { gl, host } = await setup({ source }, meta);
+			await settle();
+			await vi.advanceTimersByTimeAsync(14_900);
+			expect(meta.scale).toHaveBeenCalledTimes(1);
+			await vi.advanceTimersByTimeAsync(200);
+			expect(meta.scale).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(59_000);
+			expect(meta.scale).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(61_000);
+			expect(meta.scale).toHaveBeenCalledTimes(4);
+			expect(layerIds(gl)).toEqual([]);
+			host.detach();
+			expect(vi.getTimerCount()).toBe(0);
+		});
+
+		it("draws the markers once a later answer comes", async () => {
+			const source = new TestSource<Props>({ features: points(ROWS), scale: PM25_REF });
+			const meta = metadata("unavailable");
+			const { gl, host } = await setup({ source }, meta);
+			await settle();
+			meta.scale.mockResolvedValue(pm25Scale);
+			await vi.advanceTimersByTimeAsync(15_000);
+			await settle();
+			expect(layerIds(gl)).not.toEqual([]);
+			host.detach();
+		});
+	});
+
 	it("adds no layers and reports the status while the scale is unavailable", async () => {
 		const source = new TestSource<Props>({ features: points(ROWS), scale: PM25_REF });
 		const scale = Promise.withResolvers<"unavailable">();

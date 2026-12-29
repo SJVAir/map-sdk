@@ -48,10 +48,14 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
 - **Weather metadata is fetched twice per load.** _Deferred 2026-12-14 (weather stations final
   review)._ The weather stations store and the default metadata provider each fetch
   `monitors/weather/meta/` and `meta/datasets/` on their own, so a load makes two requests to
-  each. If only the provider's fetch fails, its scale resolver caches `"unavailable"` for that
-  `ScaleRef` until the page reloads, while the store's stations draw. Why: rare, since both hit
-  the same endpoint at the same moment. **Revisit if** users report a legend stuck on
-  "unavailable", or when a shared metadata cache lands.
+  each. (Since 1.7.0 a scale that couldn't be fetched is asked for again, so a legend no longer
+  stays "unavailable".) Why: rare, since both hit the same endpoint at the same moment. **Revisit**
+  when a shared metadata cache lands.
+
+- **The weather reading names aren't asked for again after a failure.** _Deferred 2026-12-28
+  (1.7.0)._ `weatherStationsOptions` asks for each reading's label once per map; when the metadata
+  fails, the choices keep map-sdk's own names for the readings. Why: those names are already right.
+  **Revisit if** the server's labels come to differ from them.
 
 - **A `label.font` option for `pointsPlugin`.** _Deferred 2026-12-14 (weather stations final
   review)._ Marker labels use the MapTiler basemaps' `["Roboto Bold", "Noto Sans Bold"]`, so a host

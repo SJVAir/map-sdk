@@ -91,7 +91,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   in-view test (`intersectsBounds`, `geometryBbox`) and the in-view anchor (`shapeAnchor`); focusing
   a shape that overlaps the view with its label point off-screen keeps the camera and sets
   `focusedAnchor` (`anchorFor` gives the same point for hover).
-  `basemap.svelte.ts`'s `BasemapState` also has `styles`, `defaultId`, `resolve(id)` (an unlisted
+  `basemap.svelte.ts`'s `BasemapState` also has `failed` (reactive: no style could be loaded, the
+  first included, or none came in 45 s; `select(current)` loads it again, a late one clears it),
+  `styles`, `defaultId`, `resolve(id)` (an unlisted
   id goes to its basemap's default variant, else the default) and `onFallback` (a load revert or a
   resolve; never a toolbar change). `plugin-host.svelte.ts` runs plugins' `setup` when the style is ready and tears them down on
   detach or restyle (draw order = registry order); `interactions.svelte.ts` routes clicks, hovers
@@ -104,7 +106,8 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
 - **Data** (`src/lib/data/`, entry `./data`): types (`DataSource`, `FeatureRef`,
   `SpatialSelection`, `FireFeatureProperties`), `Scale` helpers (`levelFor`, `NO_LEVEL`), refs,
   selection rules, `staticSource`, `WEATHER_DATASET` and `weatherEntryType`, and the three
-  providers (`metadata` (optional `datasetNote(ref)`), `messages`, `format`) with defaults
+  providers (`metadata` (optional `datasetNote(ref)`; the default one asks again every 15 s, two at
+  most, and at once for a new question on a request unanswered for 2 s), `messages`, `format`) with defaults
   (`format.dateTime` gives sjvair.com's "4:00 pm Friday Nov 06, 2026", in Pacific; the optional
   `shortDateTime`/`shortDate` give "Mon Dec 14, 7:30 am"/"Dec 13", read through `shortDateTimeOf`/
   `shortDateOf`, which fall back to `dateTime` for a host's provider without them; the optional
@@ -168,7 +171,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   status), `legendDisplay`, `noFigureLabel` and `detail`. `shapesPlugin` also has
   fill/`outline`/check overlay, `hoverable`, `noFigure: "outline"` for a no-level feature's
   unfilled `--foreground` edge, a `no-figure` line layer under `outline: "none"`, and `noFigure` on
-  those polygons' items, by the legend's rule. Plus shared style expressions, scale resolution,
+  those polygons' items, by the legend's rule. Plus shared style expressions, scale resolution
+  (`scale-resolution.svelte.ts`: an "unavailable" scale is asked for again when the source becomes
+  ready, after 15 s, then every minute; `monitorsOptions` keeps the same pace),
   and the exported marker shapes (`circle`, `square`, `triangle`, `withCrosshair`).
 - **Presets** (`src/lib/presets/`): `monitorsPlugin` (`detail`, `legendUnits`, `legendNote` and
   `tooltipOnTouch` pass through; `figureLabel` replaces the tooltip's interval note and names a

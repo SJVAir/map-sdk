@@ -118,49 +118,112 @@ function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> 
 
 /** How long a metadata request goes unanswered before another starts alongside it. */
 const ASK_AGAIN_MS = 15_000;
+/** The same, once something new asks: after a retry, the markers and names are what ask. */
+const ASK_AGAIN_FOR_CALLER_MS = 2_000;
 const MAX_REQUESTS_AT_ONCE = 2;
 
 type MetaRequest<T> = (options: { signal: AbortSignal }) => Promise<T>;
 
+interface Asking<T> {
+	answer: Promise<T>;
+	/** A new caller waits for the answer too. */
+	join(): void;
+}
+
 /**
  * The first answer to `request`. A request with no answer for 15 seconds gets a second one alongside
  * it: the first may be dead (a dropped connection) or only slow, so it keeps going until its own time
- * limit. This goes on until one answers, since a map without its scale draws no markers, and it
- * remembers an "unavailable". It rejects when a request fails outright with no other still going, or
- * when `stop` aborts.
+ * limit. This goes on until one answers, since a map without its scale draws no markers. `answer`
+ * rejects when a request fails outright with no other still going, or when `stop` aborts.
+ *
+ * A caller that joins after 2 seconds without an answer gets a new request at once, in place of the
+ * oldest when two are going: they may all have been sent before the connection came back.
  */
-function firstAnswer<T>(request: MetaRequest<T>, stop: AbortSignal | undefined): Promise<T> {
-	if (stop?.aborted) return Promise.reject(stop.reason);
-	return new Promise<T>((resolve, reject) => {
-		const done = new AbortController();
-		let running = 0;
+function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefined): Asking<T> {
+	if (stop?.aborted) return { answer: Promise.reject(stop.reason), join() {} };
 
-		const finish = (settle: () => void) => {
-			if (done.signal.aborted) return;
-			clearInterval(timer);
-			stop?.removeEventListener("abort", onStop);
-			settle();
-			done.abort();
-		};
-		const onStop = () => finish(() => reject(stop!.reason));
+	interface Going {
+		controller: AbortController;
+		at: number;
+		forCaller: boolean;
+	}
+	/** Oldest first. */
+	let going: Going[] = [];
+	let asked = 0;
+	let done = false;
+	let interval: ReturnType<typeof setInterval> | undefined;
+	let callerTimer: ReturnType<typeof setTimeout> | undefined;
+	const { promise, resolve, reject } = deferred<T>();
 
-		const ask = () => {
-			if (running >= MAX_REQUESTS_AT_ONCE) return;
-			running++;
-			withTimeLimit(REQUEST_TIME_LIMIT_MS, (signal) => request({ signal }), done.signal).then(
-				(value) => finish(() => resolve(value)),
-				(error: unknown) => {
-					running--;
-					const timedOut = error instanceof DOMException && error.name === "TimeoutError";
-					if (running === 0 && !timedOut) finish(() => reject(error));
-				}
-			);
-		};
+	const finish = (settle: () => void) => {
+		if (done) return;
+		done = true;
+		clearInterval(interval);
+		clearTimeout(callerTimer);
+		stop?.removeEventListener("abort", onStop);
+		settle();
+		for (const { controller } of going.splice(0)) controller.abort();
+	};
+	const onStop = () => finish(() => reject(stop!.reason));
 
-		const timer = setInterval(ask, ASK_AGAIN_MS);
-		stop?.addEventListener("abort", onStop, { once: true });
-		ask();
+	const ask = (forCaller: boolean) => {
+		// Counted from the newest request, whatever started it.
+		clearInterval(interval);
+		interval = setInterval(() => {
+			if (going.length < MAX_REQUESTS_AT_ONCE) ask(false);
+		}, ASK_AGAIN_MS);
+		clearTimeout(callerTimer);
+		callerTimer = undefined;
+
+		const mine: Going = { controller: new AbortController(), at: performance.now(), forCaller };
+		const replaced = going.length >= MAX_REQUESTS_AT_ONCE ? going.shift() : undefined;
+		going.push(mine);
+		asked++;
+		replaced?.controller.abort();
+		withTimeLimit(
+			REQUEST_TIME_LIMIT_MS,
+			(signal) => request({ signal }),
+			mine.controller.signal
+		).then(
+			(value) => finish(() => resolve(value)),
+			(error: unknown) => {
+				// Replaced, or the answer is in.
+				if (!going.includes(mine)) return;
+				going = going.filter((other) => other !== mine);
+				const timedOut = error instanceof DOMException && error.name === "TimeoutError";
+				if (going.length > 0) return;
+				// A caller still waiting for its own request isn't failed by the ones before it.
+				if (callerTimer !== undefined) ask(true);
+				else if (!timedOut) finish(() => reject(error));
+			}
+		);
+	};
+
+	const join = () => {
+		if (done) return;
+		const newest = going.at(-1);
+		const age = newest ? performance.now() - newest.at : Infinity;
+		if (age >= ASK_AGAIN_FOR_CALLER_MS) ask(true);
+		// A repeat sent just before this caller came may be dead as well. The first request, and one
+		// sent for a caller, get their time.
+		else if (asked > 1 && !newest!.forCaller) {
+			callerTimer ??= setTimeout(() => ask(true), ASK_AGAIN_FOR_CALLER_MS - age);
+		}
+	};
+
+	stop?.addEventListener("abort", onStop, { once: true });
+	ask(false);
+	return { answer: promise, join };
+}
+
+function deferred<T>() {
+	let resolve!: (value: T) => void;
+	let reject!: (reason: unknown) => void;
+	const promise = new Promise<T>((res, rej) => {
+		resolve = res;
+		reject = rej;
 	});
+	return { promise, resolve, reject };
 }
 
 /**
@@ -171,16 +234,18 @@ function memoize<T>(
 	request: MetaRequest<T>,
 	stop: AbortSignal | undefined
 ): (signal?: AbortSignal) => Promise<T> {
-	let cached: Promise<T> | undefined;
+	let cached: Asking<T> | undefined;
 	return (signal) => {
-		if (!cached) {
-			const p = firstAnswer(request, stop);
-			cached = p;
-			p.catch(() => {
-				if (cached === p) cached = undefined;
+		if (cached) {
+			cached.join();
+		} else {
+			const asking = askUntilAnswered(request, stop);
+			cached = asking;
+			asking.answer.catch(() => {
+				if (cached === asking) cached = undefined;
 			});
 		}
-		return untilAborted(cached, signal);
+		return untilAborted(cached.answer, signal);
 	};
 }
 

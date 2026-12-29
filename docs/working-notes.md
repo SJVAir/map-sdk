@@ -68,7 +68,10 @@ person too.
   so its failure isn't reported and `status` stays `loading`. `withTimeLimit` aborts only the request.
 - **Test a store's hang together with the map's metadata.** The provider has its own requests, and
   markers aren't drawn while the scale is pending. Answering "unavailable" on a timeout is no way
-  out: the scale resolver and the toolbar remember it.
+  out: the layer and the toolbar then wait 15 seconds or more before they ask again.
+- **Test a retry with an entry type set before the first load** (a saved pollutant): the markers then
+  ask for their scale as the map opens, so its failure is theirs too. And drop the held requests both
+  just before and just after the retry.
 - **To test an unanswered request in a browser,** hold it with `page.route` and move time with
   `page.clock` (`e2e/held-requests.spec.ts`).
 
