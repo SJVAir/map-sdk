@@ -117,6 +117,13 @@ person too.
 
 ## MapLibre and MapTiler
 
+- **Add an image before the layer or data that uses it.** MapLibre 5.24 reloads the tiles that use an
+  image added late, and two reloads while a tile waits for its icons lose the tile's raw data: its
+  symbols draw, but `queryRenderedFeatures` throws "Out of bounds. Index requested n=0" there, so no
+  hover or click works until the next `setData`. Found as a WebKit flake in CI (1.7.0). `pointsPlugin`
+  waits through `marker-images.svelte.ts`. A shapes layer's late check mark has its own source, which
+  nothing asks about, so it isn't affected.
+- **A test's stand-in for `Image` must call `onload`,** or the markers wait for it.
 - **Box zoom swallows Shift-clicks.** `interactions.svelte.ts` handles it for `"modifier"` plugins.
 - **`AttributionControl` reopens itself** when it first goes compact, and again when
   `setDataCredits` replaces it. Test with the control's defaults: `compact: true` skips the

@@ -79,6 +79,57 @@ test("a held monitors load ends in an error, and Try again brings the markers", 
 	await expect.poll(() => drawnMonitors(page)).toBeGreaterThan(0);
 });
 
+test("markers whose images load slowly, one by one, still answer the pointer", async ({ page }) => {
+	// Each image an <img> loads finishes 60 ms after the one before, and the engine's worker gets its
+	// icons 300 ms late, as on a slow device. Images added after their markers lost the tile's data.
+	await page.route("**/__wait/*", async (route) => {
+		await new Promise((done) => setTimeout(done, Number(route.request().url().split("/").pop())));
+		await route.fulfill({ body: "" });
+	});
+	await page.addInitScript(() => {
+		const { get, set } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "onload")!;
+		let count = 0;
+		Object.defineProperty(HTMLImageElement.prototype, "onload", {
+			configurable: true,
+			get() {
+				return get!.call(this);
+			},
+			set(listener: (event: Event) => void) {
+				const wait = (count++ % 14) * 60;
+				set!.call(this, (event: Event) => {
+					void fetch(`/__wait/${wait}`).then(() => listener.call(this as HTMLElement, event));
+				});
+			}
+		});
+	});
+	let release = () => {};
+	const held = new Promise<void>((done) => (release = done));
+	await page.route("**/api/**", (route) => route.fulfill({ status: 404, json: {} }));
+	await page.route("**/api/2.0/monitors/**", async (route) => {
+		await held;
+		await answer(route);
+	});
+	await stubBasemap(page);
+	await page.goto("/");
+	await page.waitForFunction(
+		() => (window as unknown as Partial<DemoWindow>).__mapsdkDemo?.today.ready
+	);
+	await page.evaluate(() => {
+		const { gl } = (window as unknown as DemoWindow).__mapsdkDemo.today;
+		const style = (gl as unknown as { style: { getImages(...args: unknown[]): Promise<unknown> } })
+			.style;
+		const getImages = style.getImages.bind(style);
+		style.getImages = async (...args) => {
+			const images = await getImages(...args);
+			await fetch("/__wait/300");
+			return images;
+		};
+	});
+	release();
+	await expect(page.getByTestId("today-status")).toHaveText("5 features");
+	await expect.poll(() => drawnMonitors(page)).toBeGreaterThan(0);
+});
+
 test("after a monitors load that failed at once, Try again brings the menu's headings", async ({
 	page
 }) => {

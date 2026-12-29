@@ -90,6 +90,7 @@ describe("collocationSitesPlugin", () => {
 					svg: decodeURIComponent(v.replace(/^data:image\/svg\+xml;utf8,/, "")),
 					width: this.width
 				});
+				this.onload?.();
 			}
 		}
 		vi.stubGlobal("Image", FakeImage);

@@ -1542,6 +1542,10 @@ local sjvair.com stack at `http://localhost:8000`.
 - **Spray notices and methane plumes have a Try again** in the legend after a failed load. Before, the
   next attempt could be 6 hours away. A `DataStatus` of `unavailable` takes an optional `retry()`,
   which shows the button for a host's own source too.
+- **Markers that were drawn but took no hover, click or tap.** When a marker's images loaded slowly, one
+  by one, some markers could ignore the pointer until the data next reloaded. A layer's markers now go
+  on the map once their images are there (a failed image doesn't hold them back, and a stuck one for 5
+  seconds at most). Until then a new pollutant's or data's markers wait, usually for a few milliseconds.
 - No new message keys. Nothing removed.
 
 ### 1.6.1

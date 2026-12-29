@@ -148,7 +148,9 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   an icon's top-right where the count is 2 or more, in its own layer above all the icons, never
   interactive, under the "ring" selection's check badge); `count` numbers circle
   markers and sums them in clusters as `mapsdk:count`; the number is black or white by the
-  level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`)) and
+  level's color (`readableTextExpression`), the edge `countMarkerText` (`--background`);
+  `marker-images.svelte.ts`: data and layers wait until the images they use are on the map, 5 s at
+  most) and
   `shapesPlugin` (`zoomRange` from `zoom-range.svelte.ts`, shared with points; out of range it
   lists nothing and has no legend; `tooltip`; `noFigureLabel` (the layer's text for "No data",
   outline only) and

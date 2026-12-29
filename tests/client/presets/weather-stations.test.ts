@@ -147,6 +147,7 @@ beforeEach(() => {
 			onload: (() => void) | null = null;
 			set src(v: string) {
 				svgs.push(decodeURIComponent(v.replace(/^data:image\/svg\+xml;utf8,/, "")));
+				this.onload?.();
 			}
 		}
 	);
