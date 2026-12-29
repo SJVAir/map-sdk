@@ -92,7 +92,7 @@ not shipped. Specs live in top-level `tests/`, never in `src/lib`.
   a shape that overlaps the view with its label point off-screen keeps the camera and sets
   `focusedAnchor` (`anchorFor` gives the same point for hover).
   `basemap.svelte.ts`'s `BasemapState` also has `failed` (reactive: no style could be loaded, the
-  first included, or none came in 45 s; `select(current)` loads it again, a late one clears it),
+  first included, or none came in 45 s; `select(current)` loads it again, a late one clears it; a first style that is gone, 404 or 410, gives way to the default),
   `styles`, `defaultId`, `resolve(id)` (an unlisted
   id goes to its basemap's default variant, else the default) and `onFallback` (a load revert or a
   resolve; never a toolbar change). `plugin-host.svelte.ts` runs plugins' `setup` when the style is ready and tears them down on

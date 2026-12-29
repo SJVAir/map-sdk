@@ -1414,7 +1414,9 @@ false until it is loaded again. `map.gl` is the attached GL map (or `null`), rea
 opened offline, for example) or has no answer after 45 seconds, and when a later basemap and the one
 the map goes back to both fail. `map.basemap.select(map.basemap.current)` loads it again, as often as
 needed; `failed` is false while it loads. A basemap that arrives after the 45 seconds is still used,
-and clears `failed` by itself. A basemap whose `style` is an object, not a URL, never sets it.
+and clears `failed` by itself. When the server says the first basemap doesn't exist (a 404 or 410),
+trying again can't help: the map opens on the default basemap instead and reports it through
+`map.basemap.onFallback`. A basemap whose `style` is an object, not a URL, never sets it.
 
 ```svelte
 {#if map.basemap.failed}
@@ -1526,6 +1528,8 @@ local sjvair.com stack at `http://localhost:8000`.
   `map.basemap.select(map.basemap.current)` loads it again (see "Ready, and reaching the GL map").
 - **MapTiler's own fallback is off.** When the first basemap failed, its SDK loaded the default Streets
   style in its place, whatever basemap was chosen. The map now stays without one, with `failed` true.
+- **A map that opens on a basemap MapTiler has removed** (a 404 or 410) shows the default one, and
+  reports it through `map.basemap.onFallback`.
 - **A basemap request has 45 seconds.** With no answer by then, a later switch goes back to the
   basemap that was showing, as it does when the request fails.
 - No new message keys. Nothing removed.

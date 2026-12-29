@@ -243,6 +243,59 @@ describe("BasemapState: a style that can't be loaded", () => {
 		expect(setStyle).not.toHaveBeenCalled();
 	});
 
+	describe("that its server no longer has", () => {
+		const gone = (id: string) => ({ error: { url: url(id), status: 404 } });
+
+		function openingOn(id: string) {
+			const gl = createFakeGl({ styleLoaded: false });
+			const basemap = new BasemapState(config);
+			basemap.select(id);
+			const ready = vi.fn();
+			basemap.attach(gl, ready);
+			const reports = vi.fn();
+			basemap.onFallback(reports);
+			return { gl, basemap, ready, reports, setStyle: vi.spyOn(gl, "setStyle") };
+		}
+
+		it("gives way to the default basemap, and reports it", () => {
+			const { gl, basemap, ready, reports, setStyle } = openingOn("dark");
+			gl.emit("error", gone("dark"));
+			expect(basemap.current).toBe("streets");
+			expect(basemap.failed).toBe(false);
+			expect(reports.mock.calls).toEqual([["streets"]]);
+			expect(setStyle.mock.calls.map(([style]) => style)).toEqual([url("streets")]);
+			gl.fireStyleLoad();
+			expect(ready).toHaveBeenCalledTimes(1);
+			expect(vi.getTimerCount()).toBe(0);
+		});
+
+		it("does so on a retry too, after a failure that kept the choice", () => {
+			const { gl, basemap } = openingOn("dark");
+			gl.emit("error", { error: { url: url("dark"), status: 503 } });
+			expect(basemap.current).toBe("dark");
+			expect(basemap.failed).toBe(true);
+			basemap.select(basemap.current);
+			gl.emit("error", gone("dark"));
+			expect(basemap.current).toBe("streets");
+			expect(basemap.failed).toBe(false);
+		});
+
+		it("fails when the default basemap is the one missing, or can't be loaded either", () => {
+			const missing = openingOn("streets");
+			missing.gl.emit("error", gone("streets"));
+			expect(missing.basemap.failed).toBe(true);
+			expect(missing.setStyle).not.toHaveBeenCalled();
+
+			const both = openingOn("dark");
+			both.gl.emit("error", gone("dark"));
+			both.gl.emit("error", gone("streets"));
+			expect(both.basemap.failed).toBe(true);
+			expect(both.setStyle).toHaveBeenCalledTimes(1);
+			missing.basemap.detach();
+			both.basemap.detach();
+		});
+	});
+
 	it("a later style with no answer falls back to the one that loaded", () => {
 		const { gl, basemap } = opening();
 		gl.fireStyleLoad();

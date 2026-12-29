@@ -53,7 +53,7 @@ Entries up to 2026-11-25 were kept in data-dashboard's `DEFERRED.md` and moved h
   when a shared metadata cache lands.
 
 - **The weather reading names aren't asked for again after a failure.** _Deferred 2026-12-28
-  (1.7.0)._ `weatherStationsOptions` asks for each reading's label once per map; when the metadata
+  (1.7.0, the user)._ `weatherStationsOptions` asks for each reading's label once per map; when the metadata
   fails, the choices keep map-sdk's own names for the readings. Why: those names are already right.
   **Revisit if** the server's labels come to differ from them.
 

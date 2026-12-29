@@ -40,10 +40,13 @@ const STYLE_READY_EVENTS = ["style.load", "idle"] as const;
  * that loaded and `current` reverts; if that fails too, or the first style fails, the map stays
  * unstyled and `failed` is true until the next `select`, which may name the same id. No answer for
  * 45 seconds counts as failing too; when that leaves the map `failed`, the style is still used if it
- * arrives after all. Right before each `setStyle`, `onStyleChange` is called (it tears the plugins
- * down, so nothing touches the old style while the new one loads). After each successful load,
- * `excludedLayers` are removed and `onStyleReady` is called (it sets the plugins up again). The
- * map's first style is not announced: the plugin host already waits for it.
+ * arrives after all. A style its server no longer has (404 or 410) gives way to the default basemap
+ * instead of leaving the map `failed`.
+ *
+ * Right before each `setStyle`, `onStyleChange` is called (it tears the plugins down, so nothing
+ * touches the old style while the new one loads). After each successful load, `excludedLayers` are
+ * removed and `onStyleReady` is called (it sets the plugins up again). The map's first style is not
+ * announced: the plugin host already waits for it.
  */
 export class BasemapState {
 	#current = $state("");
@@ -195,7 +198,7 @@ export class BasemapState {
 		const onError = (event: { error?: unknown }) => {
 			if (url === null || !isRequestFor(event.error, url)) return;
 			stop();
-			this.#recover(id);
+			this.#recover(id, isGone(event.error));
 		};
 		const timer =
 			url === null
@@ -247,9 +250,14 @@ export class BasemapState {
 	/**
 	 * A style that fails to load leaves the map with no style, so go back to the last one that
 	 * loaded and make `current` say so. When that one fails too there is nothing to draw on, and
-	 * the next `select` starts a fresh attempt. That is also where a failed first style ends up.
+	 * the next `select` starts a fresh attempt. That is also where a failed first style ends up,
+	 * unless it is `gone` (its server has no such style, so trying again can't help): then the
+	 * default basemap takes its place.
 	 */
-	#recover(failed: string): void {
+	#recover(failed: string, gone = false): void {
+		if (failed === this.#loaded && gone && this.#entry(this.defaultId)) {
+			this.#loaded = this.defaultId;
+		}
 		if (failed === this.#loaded) {
 			this.#applied = null;
 			this.#failed = true;
@@ -259,6 +267,12 @@ export class BasemapState {
 		this.#reportFallback(this.#loaded);
 		this.#load(this.#loaded);
 	}
+}
+
+/** Whether the server answered that there is no such style (not a lost connection or an outage). */
+function isGone(error: unknown): boolean {
+	const status = (error as { status?: unknown } | null | undefined)?.status;
+	return status === 404 || status === 410;
 }
 
 /** Whether a map "error" event's error is a failed request for `url`, ignoring the query. */

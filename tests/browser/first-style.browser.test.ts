@@ -61,4 +61,40 @@ describe("a first style that fails", () => {
 			expect(styles).toHaveLength(3);
 		});
 	}
+
+	it("a style the server no longer has: opens on the default basemap", async () => {
+		const styles: string[] = [];
+		const realFetch = window.fetch;
+		vi.spyOn(window, "fetch").mockImplementation((input, init) => {
+			const url = input instanceof Request ? input.url : String(input);
+			if (!url.includes("style.json")) return realFetch(input, init);
+			styles.push(url);
+			return Promise.resolve(
+				url.startsWith(STYLE)
+					? new Response("Not found", { status: 404 })
+					: Response.json({ version: 8, sources: {}, layers: [] })
+			);
+		});
+		const map = createMap({
+			config: {
+				maptilerKey: "k",
+				basemaps: {
+					styles: [
+						{ id: "a", style: STYLE },
+						{ id: "b", style: "https://tiles.test/b/style.json" }
+					],
+					defaultId: "b"
+				}
+			}
+		});
+		map.basemap.select("a");
+		const setup = vi.fn(() => () => {});
+		map.addPlugin({ id: "p", setup } as unknown as MapPlugin);
+		await render(MapView, { map });
+		await expect.poll(() => map.ready).toBe(true);
+		expect(map.basemap.current).toBe("b");
+		expect(map.basemap.failed).toBe(false);
+		expect(setup).toHaveBeenCalledTimes(1);
+		expect(styles).toHaveLength(2);
+	});
 });
