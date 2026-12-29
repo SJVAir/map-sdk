@@ -666,6 +666,20 @@ describe("when the server stops answering", () => {
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
+	it("a caller that comes right after a repeat still gets one of its own", async () => {
+		getMonitorsMeta
+			.mockImplementationOnce(hang)
+			.mockImplementationOnce(hang)
+			.mockResolvedValue(monitorsMeta());
+		const meta = createDefaultMetadata();
+		void meta.monitorGroups!();
+		await seconds(15);
+		expect(getMonitorsMeta).toHaveBeenCalledTimes(2);
+		const scale = meta.scale(pm25);
+		await seconds(2.1);
+		expect(await scale).toEqual(pm25Scale);
+	});
+
 	it("a caller that joins a request just before it fails gets one of its own", async () => {
 		let drop!: (e: Error) => void;
 		getMonitorsMeta

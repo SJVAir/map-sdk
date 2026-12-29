@@ -149,7 +149,8 @@ function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefi
 	interface Going {
 		controller: AbortController;
 		at: number;
-		forCaller: boolean;
+		/** How old it may be for a new caller to count it as its own. */
+		sharedFor: number;
 	}
 	/** Oldest first. */
 	let going: Going[] = [];
@@ -169,16 +170,16 @@ function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefi
 	};
 	const onStop = () => finish(() => reject(stop!.reason));
 
-	const ask = (forCaller: boolean) => {
+	const ask = (sharedFor: number) => {
 		// Counted from the newest request, whatever started it.
 		clearInterval(interval);
 		interval = setInterval(() => {
-			if (going.length < MAX_REQUESTS_AT_ONCE) ask(false);
+			if (going.length < MAX_REQUESTS_AT_ONCE) ask(0);
 		}, ASK_AGAIN_MS);
 		clearTimeout(callerTimer);
 		callerTimer = undefined;
 
-		const mine: Going = { controller: new AbortController(), at: performance.now(), forCaller };
+		const mine: Going = { controller: new AbortController(), at: performance.now(), sharedFor };
 		const replaced = going.length >= MAX_REQUESTS_AT_ONCE ? going.shift() : undefined;
 		going.push(mine);
 		replaced?.controller.abort();
@@ -195,7 +196,7 @@ function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefi
 				const timedOut = error instanceof DOMException && error.name === "TimeoutError";
 				if (going.length > 0) return;
 				// A caller still waiting for its own request isn't failed by the ones before it.
-				if (callerTimer !== undefined) ask(true);
+				if (callerTimer !== undefined) ask(ASK_AGAIN_FOR_CALLER_MS);
 				else if (!timedOut) finish(() => reject(error));
 			}
 		);
@@ -206,17 +207,17 @@ function askUntilAnswered<T>(request: MetaRequest<T>, stop: AbortSignal | undefi
 		const now = performance.now();
 		const newest = going.at(-1);
 		const age = newest ? now - newest.at : Infinity;
-		if (age < SAME_MOMENT_MS || (newest?.forCaller && age < ASK_AGAIN_FOR_CALLER_MS)) return;
+		if (newest && age < newest.sharedFor) return;
 		const wait = Math.max(
 			ASK_AGAIN_FOR_CALLER_MS - age,
 			going.length >= MAX_REQUESTS_AT_ONCE ? ASK_AGAIN_MS - (now - going[0].at) : 0
 		);
-		if (wait <= 0) ask(true);
-		else callerTimer ??= setTimeout(() => ask(true), wait);
+		if (wait <= 0) ask(ASK_AGAIN_FOR_CALLER_MS);
+		else callerTimer ??= setTimeout(() => ask(ASK_AGAIN_FOR_CALLER_MS), wait);
 	};
 
 	stop?.addEventListener("abort", onStop, { once: true });
-	ask(false);
+	ask(SAME_MOMENT_MS);
 	return { answer: promise, join };
 }
 
