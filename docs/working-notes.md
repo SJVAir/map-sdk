@@ -239,7 +239,7 @@ person too.
 
 ## Releasing
 
-Every push, merge, tag and release needs the user's own yes (`CLAUDE.md`).
+Every merge, tag and release needs the user's own yes (`CLAUDE.md`).
 
 - **The version bump goes in the PR with the changes it releases,** with the README's "Changes".
 - **`gh release create --target` needs the full commit SHA.**

@@ -346,11 +346,11 @@ Playwright version (`tests/unit/ci-playwright-image.test.ts`). NEVER create a Gi
 without the user's explicit permission for that specific release — every single time. Approval for
 one release does not carry forward to the next, even later in the same session or as the natural
 next step of a task already in progress (e.g. bumping a dependency and then "finishing" by
-releasing it). Always stop and ask first, and wait for an explicit yes. The same goes for pushing
-and tagging.
+releasing it). Always stop and ask first, and wait for an explicit yes. The same goes for merging
+and tagging. Pushing needs no yes (the user, 2026-12-29).
 
 **Docs-only changes don't need a PR** (the user, 2026-12-29): commit them straight to an up-to-date
-`main`. The push still needs the user's yes, like every push here.
+`main` and push. Code still goes through a PR.
 
 **No PR just for a version bump.** The bump goes in the PR that carries the work.
 
