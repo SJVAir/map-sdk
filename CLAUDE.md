@@ -349,6 +349,9 @@ next step of a task already in progress (e.g. bumping a dependency and then "fin
 releasing it). Always stop and ask first, and wait for an explicit yes. The same goes for pushing
 and tagging.
 
+**Docs-only changes don't need a PR** (the user, 2026-12-29): commit them straight to an up-to-date
+`main`. The push still needs the user's yes, like every push here.
+
 **No PR just for a version bump.** The bump goes in the PR that carries the work.
 
 The workflow publishes with npm trusted publishing (OIDC, `--provenance`, no token secret), like
